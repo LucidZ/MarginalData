@@ -43,6 +43,14 @@ export const ROUTES: RouteEntry[] = [
     group: "Government & Politics",
   },
   {
+    path: "/2026/DebtSpin",
+    title: "Same Debt, Two Stories — Marginal Data",
+    description:
+      "The same U.S. federal debt data, spun both partisan directions with real numbers — a look at how the framing tricks work.",
+    component: () => import("./2026/DebtSpin"),
+    group: "Government & Politics",
+  },
+  {
     path: "/2026/MarginalTax",
     title: "How Marginal Tax Rates Actually Work — Marginal Data",
     description:

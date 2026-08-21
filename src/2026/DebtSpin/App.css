@@ -1,0 +1,272 @@
+.ds-root {
+  max-width: 1100px;
+  margin: 0 auto;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #222;
+  background: #fafaf8;
+  min-height: 100vh;
+}
+
+.ds-loading {
+  padding: 60px;
+  text-align: center;
+  color: #888;
+}
+
+/* Story header */
+.ds-story-header {
+  padding: 24px 20px 16px;
+  max-width: 700px;
+}
+
+.ds-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0 0 5px;
+}
+
+.ds-subtitle {
+  font-size: 0.82rem;
+  color: #555;
+  margin: 0;
+  font-weight: 500;
+}
+
+/* ─── Scrollytelling layout ─────────────────────────────── */
+
+.ds-scrolly-container {
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+}
+
+.ds-scrolly-viz {
+  position: sticky;
+  top: 0;
+  width: 58%;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #fafaf8;
+}
+
+.ds-scrolly-viz .ds-chart-component {
+  width: 100%;
+  position: relative;
+}
+
+.ds-scrolly-steps {
+  width: 42%;
+  padding-left: 1.5rem;
+  padding-right: 1rem;
+}
+
+.ds-scrolly-step {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: 3rem 0;
+}
+
+.ds-step-inner {
+  max-width: 380px;
+}
+
+.ds-step-number {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #aaa;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.ds-step-headline {
+  font-size: clamp(1rem, 2.5vw, 1.3rem);
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0 0 14px;
+  color: #111;
+}
+
+.ds-step-body p {
+  font-size: clamp(0.85rem, 1.6vw, 1rem);
+  line-height: 1.65;
+  color: #333;
+  margin: 0 0 10px;
+}
+
+.ds-step-body p:last-child {
+  margin-bottom: 0;
+}
+
+.ds-step-callout {
+  font-style: italic;
+  color: #555 !important;
+  border-left: 3px solid #d4a800;
+  padding: 6px 10px;
+  background: #fffbee;
+  border-radius: 0 4px 4px 0;
+}
+
+/* ─── Chart ─────────────────────────────────────────────── */
+
+.ds-chart-component {
+  width: 100%;
+}
+
+.ds-axis-label {
+  font-size: 10px;
+  fill: #777;
+}
+
+.ds-term-label {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ds-trick-badge {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 12px;
+  background: #222;
+  color: #fff;
+  border-radius: 999px;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+/* ─── Compare table (reveal step) ───────────────────────── */
+
+.ds-compare-table-wrap {
+  width: 100%;
+  padding: 0 12px;
+}
+
+.ds-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border: 1px solid #e4e4e0;
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 0.85rem;
+}
+
+.ds-compare-table th,
+.ds-compare-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+}
+
+.ds-compare-table th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #888;
+  background: #f5f5f2;
+}
+
+.ds-compare-table tr:last-child td {
+  border-bottom: none;
+}
+
+.ds-th-r,
+.ds-td-r {
+  color: #c0392b;
+  font-weight: 600;
+}
+
+.ds-th-d,
+.ds-td-d {
+  color: #2f6fa8;
+  font-weight: 600;
+}
+
+/* ─── Sources footer ─────────────────────────────────────── */
+
+.ds-sources {
+  padding: 24px 20px 40px;
+  border-top: 1px solid #e4e4e4;
+  margin-top: 20px;
+  font-size: 0.72rem;
+  color: #999;
+  line-height: 1.6;
+  max-width: 700px;
+}
+
+/* ─── Mobile ─────────────────────────────────────────────── */
+
+@media (max-width: 600px) {
+  .ds-scrolly-container {
+    flex-direction: column;
+  }
+
+  .ds-scrolly-viz {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: min(60vh, 420px);
+    z-index: 10;
+  }
+
+  .ds-scrolly-steps {
+    width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .ds-scrolly-step {
+    min-height: 80vh;
+    padding: 2rem 20px;
+  }
+
+  .ds-step-inner {
+    max-width: 100%;
+  }
+
+  .ds-compare-table {
+    font-size: 0.72rem;
+  }
+
+  .ds-compare-table th,
+  .ds-compare-table td {
+    padding: 6px 6px;
+  }
+}
+
+@media (max-width: 350px) {
+  .ds-scrolly-step {
+    padding: 1.5rem 16px;
+  }
+
+  .ds-story-header {
+    padding: 16px 16px 12px;
+  }
+
+  .ds-title {
+    font-size: 1rem;
+  }
+
+  .ds-subtitle {
+    font-size: 0.75rem;
+  }
+}
+
+@media (min-width: 600px) {
+  .ds-story-header {
+    padding: 32px 24px 20px;
+  }
+
+  .ds-title {
+    font-size: 1.4rem;
+  }
+}

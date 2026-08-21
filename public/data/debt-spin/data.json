@@ -1,0 +1,761 @@
+{
+  "meta": {
+    "sources": [
+      "U.S. Treasury / FRED series GFDEBTN (Federal Debt: Total Public Debt)",
+      "FRED series FYGFDPUB (Debt Held by the Public)",
+      "FRED series GDPA (Nominal GDP, annual)"
+    ],
+    "latestReadingAsOf": "2026-01-01",
+    "fyAttributionNote": "Each president is attributed FYs starting with the FY ending in their inauguration year."
+  },
+  "terms": [
+    {
+      "name": "Nixon",
+      "party": "R",
+      "fyStart": 1969,
+      "fyEnd": 1973,
+      "ongoing": false,
+      "asOfDate": null,
+      "nominalIncreaseT": 0.11,
+      "annualizedT": 0.02,
+      "gdpPctStart": 37.7,
+      "gdpPctEnd": 32.3,
+      "gdpPctDelta": -5.4,
+      "publicIncreaseT": 0.05,
+      "nominalPath": [
+        {
+          "fy": 1968,
+          "value": 0.0
+        },
+        {
+          "fy": 1969,
+          "value": 5.9
+        },
+        {
+          "fy": 1970,
+          "value": 23.9
+        },
+        {
+          "fy": 1971,
+          "value": 57.5
+        },
+        {
+          "fy": 1972,
+          "value": 79.2
+        },
+        {
+          "fy": 1973,
+          "value": 105.9
+        }
+      ],
+      "gdpPath": [
+        {
+          "fy": 1968,
+          "value": 0.0
+        },
+        {
+          "fy": 1969,
+          "value": -2.3
+        },
+        {
+          "fy": 1970,
+          "value": -2.4
+        },
+        {
+          "fy": 1971,
+          "value": -2.3
+        },
+        {
+          "fy": 1972,
+          "value": -3.8
+        },
+        {
+          "fy": 1973,
+          "value": -5.4
+        }
+      ]
+    },
+    {
+      "name": "Ford",
+      "party": "R",
+      "fyStart": 1974,
+      "fyEnd": 1976,
+      "ongoing": false,
+      "asOfDate": null,
+      "nominalIncreaseT": 0.17,
+      "annualizedT": 0.06,
+      "gdpPctStart": 32.3,
+      "gdpPctEnd": 33.9,
+      "gdpPctDelta": 1.6,
+      "publicIncreaseT": 0.14,
+      "nominalPath": [
+        {
+          "fy": 1973,
+          "value": 0.0
+        },
+        {
+          "fy": 1974,
+          "value": 20.9
+        },
+        {
+          "fy": 1975,
+          "value": 93.0
+        },
+        {
+          "fy": 1976,
+          "value": 174.1
+        }
+      ],
+      "gdpPath": [
+        {
+          "fy": 1973,
+          "value": 0.0
+        },
+        {
+          "fy": 1974,
+          "value": -1.2
+        },
+        {
+          "fy": 1975,
+          "value": 0.5
+        },
+        {
+          "fy": 1976,
+          "value": 1.6
+        }
+      ]
+    },
+    {
+      "name": "Carter",
+      "party": "D",
+      "fyStart": 1977,
+      "fyEnd": 1980,
+      "ongoing": false,
+      "asOfDate": null,
+      "nominalIncreaseT": 0.27,
+      "annualizedT": 0.07,
+      "gdpPctStart": 33.9,
+      "gdpPctEnd": 31.8,
+      "gdpPctDelta": -2.1,
+      "publicIncreaseT": 0.23,
+      "nominalPath": [
+        {
+          "fy": 1976,
+          "value": 0.0
+        },
+        {
+          "fy": 1977,
+          "value": 64.1
+        },
+        {
+          "fy": 1978,
+          "value": 136.8
+        },
+        {
+          "fy": 1979,
+          "value": 191.8
+        },
+        {
+          "fy": 1980,
+          "value": 273.0
+        }
+      ],
+      "gdpPath": [
+        {
+          "fy": 1976,
+          "value": 0.0
+        },
+        {
+          "fy": 1977,
+          "value": -0.3
+        },
+        {
+          "fy": 1978,
+          "value": -1.1
+        },
+        {
+          "fy": 1979,
+          "value": -2.4
+        },
+        {
+          "fy": 1980,
+          "value": -2.1
+        }
+      ]
+    },
+    {
+      "name": "Reagan",
+      "party": "R",
+      "fyStart": 1981,
+      "fyEnd": 1988,
+      "ongoing": false,
+      "asOfDate": null,
+      "nominalIncreaseT": 1.69,
+      "annualizedT": 0.21,
+      "gdpPctStart": 31.8,
+      "gdpPctEnd": 49.7,
+      "gdpPctDelta": 17.9,
+      "publicIncreaseT": 1.34,
+      "nominalPath": [
+        {
+          "fy": 1980,
+          "value": 0.0
+        },
+        {
+          "fy": 1981,
+          "value": 90.2
+        },
+        {
+          "fy": 1982,
+          "value": 234.3
+        },
+        {
+          "fy": 1983,
+          "value": 469.5
+        },
+        {
+          "fy": 1984,
+          "value": 664.6
+        },
+        {
+          "fy": 1985,
+          "value": 915.4
+        },
+        {
+          "fy": 1986,
+          "value": 1217.6
+        },
+        {
+          "fy": 1987,
+          "value": 1442.6
+        },
+        {
+          "fy": 1988,
+          "value": 1694.5
+        }
+      ],
+      "gdpPath": [
+        {
+          "fy": 1980,
+          "value": 0.0
+        },
+        {
+          "fy": 1981,
+          "value": -0.7
+        },
+        {
+          "fy": 1982,
+          "value": 2.4
+        },
+        {
+          "fy": 1983,
+          "value": 6.1
+        },
+        {
+          "fy": 1984,
+          "value": 7.2
+        },
+        {
+          "fy": 1985,
+          "value": 10.2
+        },
+        {
+          "fy": 1986,
+          "value": 14.6
+        },
+        {
+          "fy": 1987,
+          "value": 16.6
+        },
+        {
+          "fy": 1988,
+          "value": 17.9
+        }
+      ]
+    },
+    {
+      "name": "Bush 41",
+      "party": "R",
+      "fyStart": 1989,
+      "fyEnd": 1992,
+      "ongoing": false,
+      "asOfDate": null,
+      "nominalIncreaseT": 1.46,
+      "annualizedT": 0.37,
+      "gdpPctStart": 49.7,
+      "gdpPctEnd": 62.3,
+      "gdpPctDelta": 12.6,
+      "publicIncreaseT": 0.95,
+      "nominalPath": [
+        {
+          "fy": 1988,
+          "value": 0.0
+        },
+        {
+          "fy": 1989,
+          "value": 255.2
+        },
+        {
+          "fy": 1990,
+          "value": 631.1
+        },
+        {
+          "fy": 1991,
+          "value": 1063.1
+        },
+        {
+          "fy": 1992,
+          "value": 1462.4
+        }
+      ],
+      "gdpPath": [
+        {
+          "fy": 1988,
+          "value": 0.0
+        },
+        {
+          "fy": 1989,
+          "value": 1.0
+        },
+        {
+          "fy": 1990,
+          "value": 4.5
+        },
+        {
+          "fy": 1991,
+          "value": 9.8
+        },
+        {
+          "fy": 1992,
+          "value": 12.6
+        }
+      ]
+    },
+    {
+      "name": "Clinton",
+      "party": "D",
+      "fyStart": 1993,
+      "fyEnd": 2000,
+      "ongoing": false,
+      "asOfDate": null,
+      "nominalIncreaseT": 1.61,
+      "annualizedT": 0.2,
+      "gdpPctStart": 62.3,
+      "gdpPctEnd": 55.4,
+      "gdpPctDelta": -7.0,
+      "publicIncreaseT": 0.41,
+      "nominalPath": [
+        {
+          "fy": 1992,
+          "value": 0.0
+        },
+        {
+          "fy": 1993,
+          "value": 346.9
+        },
+        {
+          "fy": 1994,
+          "value": 628.1
+        },
+        {
+          "fy": 1995,
+          "value": 909.4
+        },
+        {
+          "fy": 1996,
+          "value": 1160.2
+        },
+        {
+          "fy": 1997,
+          "value": 1348.5
+        },
+        {
+          "fy": 1998,
+          "value": 1461.6
+        },
+        {
+          "fy": 1999,
+          "value": 1591.6
+        },
+        {
+          "fy": 2000,
+          "value": 1609.6
+        }
+      ],
+      "gdpPath": [
+        {
+          "fy": 1992,
+          "value": 0.0
+        },
+        {
+          "fy": 1993,
+          "value": 2.0
+        },
+        {
+          "fy": 1994,
+          "value": 2.1
+        },
+        {
+          "fy": 1995,
+          "value": 2.8
+        },
+        {
+          "fy": 1996,
+          "value": 2.4
+        },
+        {
+          "fy": 1997,
+          "value": 0.8
+        },
+        {
+          "fy": 1998,
+          "value": -1.4
+        },
+        {
+          "fy": 1999,
+          "value": -3.6
+        },
+        {
+          "fy": 2000,
+          "value": -7.0
+        }
+      ]
+    },
+    {
+      "name": "Bush 43",
+      "party": "R",
+      "fyStart": 2001,
+      "fyEnd": 2008,
+      "ongoing": false,
+      "asOfDate": null,
+      "nominalIncreaseT": 4.35,
+      "annualizedT": 0.54,
+      "gdpPctStart": 55.4,
+      "gdpPctEnd": 67.9,
+      "gdpPctDelta": 12.5,
+      "publicIncreaseT": 2.39,
+      "nominalPath": [
+        {
+          "fy": 2000,
+          "value": 0.0
+        },
+        {
+          "fy": 2001,
+          "value": 133.3
+        },
+        {
+          "fy": 2002,
+          "value": 554.1
+        },
+        {
+          "fy": 2003,
+          "value": 1109.1
+        },
+        {
+          "fy": 2004,
+          "value": 1704.9
+        },
+        {
+          "fy": 2005,
+          "value": 2258.5
+        },
+        {
+          "fy": 2006,
+          "value": 2832.8
+        },
+        {
+          "fy": 2007,
+          "value": 3333.5
+        },
+        {
+          "fy": 2008,
+          "value": 4350.5
+        }
+      ],
+      "gdpPath": [
+        {
+          "fy": 2000,
+          "value": 0.0
+        },
+        {
+          "fy": 2001,
+          "value": -0.5
+        },
+        {
+          "fy": 2002,
+          "value": 1.6
+        },
+        {
+          "fy": 2003,
+          "value": 3.9
+        },
+        {
+          "fy": 2004,
+          "value": 5.0
+        },
+        {
+          "fy": 2005,
+          "value": 5.5
+        },
+        {
+          "fy": 2006,
+          "value": 6.2
+        },
+        {
+          "fy": 2007,
+          "value": 6.9
+        },
+        {
+          "fy": 2008,
+          "value": 12.5
+        }
+      ]
+    },
+    {
+      "name": "Obama",
+      "party": "D",
+      "fyStart": 2009,
+      "fyEnd": 2016,
+      "ongoing": false,
+      "asOfDate": null,
+      "nominalIncreaseT": 9.55,
+      "annualizedT": 1.19,
+      "gdpPctStart": 67.9,
+      "gdpPctEnd": 104.1,
+      "gdpPctDelta": 36.2,
+      "publicIncreaseT": 8.36,
+      "nominalPath": [
+        {
+          "fy": 2008,
+          "value": 0.0
+        },
+        {
+          "fy": 2009,
+          "value": 1885.1
+        },
+        {
+          "fy": 2010,
+          "value": 3536.9
+        },
+        {
+          "fy": 2011,
+          "value": 4765.6
+        },
+        {
+          "fy": 2012,
+          "value": 6041.5
+        },
+        {
+          "fy": 2013,
+          "value": 6713.5
+        },
+        {
+          "fy": 2014,
+          "value": 7799.3
+        },
+        {
+          "fy": 2015,
+          "value": 8125.9
+        },
+        {
+          "fy": 2016,
+          "value": 9548.7
+        }
+      ],
+      "gdpPath": [
+        {
+          "fy": 2008,
+          "value": 0.0
+        },
+        {
+          "fy": 2009,
+          "value": 14.4
+        },
+        {
+          "fy": 2010,
+          "value": 22.2
+        },
+        {
+          "fy": 2011,
+          "value": 26.9
+        },
+        {
+          "fy": 2012,
+          "value": 31.0
+        },
+        {
+          "fy": 2013,
+          "value": 31.3
+        },
+        {
+          "fy": 2014,
+          "value": 33.4
+        },
+        {
+          "fy": 2015,
+          "value": 31.3
+        },
+        {
+          "fy": 2016,
+          "value": 36.2
+        }
+      ]
+    },
+    {
+      "name": "Trump",
+      "party": "R",
+      "fyStart": 2017,
+      "fyEnd": 2020,
+      "ongoing": false,
+      "asOfDate": null,
+      "nominalIncreaseT": 7.37,
+      "annualizedT": 1.84,
+      "gdpPctStart": 104.1,
+      "gdpPctEnd": 126.1,
+      "gdpPctDelta": 22.0,
+      "publicIncreaseT": 6.85,
+      "nominalPath": [
+        {
+          "fy": 2016,
+          "value": 0.0
+        },
+        {
+          "fy": 2017,
+          "value": 671.5
+        },
+        {
+          "fy": 2018,
+          "value": 1942.6
+        },
+        {
+          "fy": 2019,
+          "value": 3146.0
+        },
+        {
+          "fy": 2020,
+          "value": 7371.9
+        }
+      ],
+      "gdpPath": [
+        {
+          "fy": 2016,
+          "value": 0.0
+        },
+        {
+          "fy": 2017,
+          "value": -0.9
+        },
+        {
+          "fy": 2018,
+          "value": 0.1
+        },
+        {
+          "fy": 2019,
+          "value": 1.4
+        },
+        {
+          "fy": 2020,
+          "value": 22.0
+        }
+      ]
+    },
+    {
+      "name": "Biden",
+      "party": "D",
+      "fyStart": 2021,
+      "fyEnd": 2024,
+      "ongoing": false,
+      "asOfDate": null,
+      "nominalIncreaseT": 8.52,
+      "annualizedT": 2.13,
+      "gdpPctStart": 126.1,
+      "gdpPctEnd": 121.0,
+      "gdpPctDelta": -5.0,
+      "publicIncreaseT": 7.18,
+      "nominalPath": [
+        {
+          "fy": 2020,
+          "value": 0.0
+        },
+        {
+          "fy": 2021,
+          "value": 1483.5
+        },
+        {
+          "fy": 2022,
+          "value": 3983.5
+        },
+        {
+          "fy": 2023,
+          "value": 6221.9
+        },
+        {
+          "fy": 2024,
+          "value": 8519.3
+        }
+      ],
+      "gdpPath": [
+        {
+          "fy": 2020,
+          "value": 0.0
+        },
+        {
+          "fy": 2021,
+          "value": -6.2
+        },
+        {
+          "fy": 2022,
+          "value": -7.4
+        },
+        {
+          "fy": 2023,
+          "value": -6.8
+        },
+        {
+          "fy": 2024,
+          "value": -5.0
+        }
+      ]
+    },
+    {
+      "name": "Trump II",
+      "party": "R",
+      "fyStart": 2025,
+      "fyEnd": null,
+      "ongoing": true,
+      "asOfDate": "2026-01-01",
+      "nominalIncreaseT": 3.6,
+      "annualizedT": 0.9,
+      "gdpPctStart": 121.0,
+      "gdpPctEnd": 127.0,
+      "gdpPctDelta": 5.9,
+      "publicIncreaseT": null,
+      "nominalPath": [
+        {
+          "fy": 2024,
+          "value": 0.0
+        },
+        {
+          "fy": 2025,
+          "value": 2172.9
+        },
+        {
+          "fy": 2026,
+          "value": 3600.7,
+          "partial": true,
+          "asOf": "2026-01-01"
+        }
+      ],
+      "gdpPath": [
+        {
+          "fy": 2024,
+          "value": 0.0
+        },
+        {
+          "fy": 2025,
+          "value": 1.3
+        }
+      ]
+    }
+  ]
+}
