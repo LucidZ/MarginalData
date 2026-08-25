@@ -3,10 +3,16 @@
     "sources": [
       "U.S. Treasury / FRED series GFDEBTN (Federal Debt: Total Public Debt)",
       "FRED series FYGFDPUB (Debt Held by the Public)",
-      "FRED series GDPA (Nominal GDP, annual)"
+      "FRED series GDPA (Nominal GDP, annual) and NGDPPOT (potential GDP)",
+      "FRED series GDPDEF (GDP price deflator)",
+      "FRED series FYOINT (federal interest outlays)",
+      "FRED series FYFRGDA188S / FYONGDA188S (federal receipts / outlays, % of GDP)",
+      "Committee for a Responsible Federal Budget, legislation-scored debt attribution (see crfb vintages below)",
+      "Blinder & Watson (2016), American Economic Review / NBER w20324"
     ],
     "latestReadingAsOf": "2026-01-01",
-    "fyAttributionNote": "Each president is attributed FYs starting with the FY ending in their inauguration year."
+    "fyAttributionNote": "Standard convention: a president is attributed every FY starting with the one ending in their inauguration year. Fork 2 (beat 3) shows what changes if that boundary shifts by one year.",
+    "controlTableNote": "House/Senate control approximated by the Congress seated as of January of each fiscal year (covers 9 of the FY's 12 months); see scripts/debt_spin/presidents.py for the full derivation and the June 2001 Jeffords-switch handling."
   },
   "terms": [
     {
@@ -47,32 +53,6 @@
           "fy": 1973,
           "value": 105.9
         }
-      ],
-      "gdpPath": [
-        {
-          "fy": 1968,
-          "value": 0.0
-        },
-        {
-          "fy": 1969,
-          "value": -2.3
-        },
-        {
-          "fy": 1970,
-          "value": -2.4
-        },
-        {
-          "fy": 1971,
-          "value": -2.3
-        },
-        {
-          "fy": 1972,
-          "value": -3.8
-        },
-        {
-          "fy": 1973,
-          "value": -5.4
-        }
       ]
     },
     {
@@ -104,24 +84,6 @@
         {
           "fy": 1976,
           "value": 174.1
-        }
-      ],
-      "gdpPath": [
-        {
-          "fy": 1973,
-          "value": 0.0
-        },
-        {
-          "fy": 1974,
-          "value": -1.2
-        },
-        {
-          "fy": 1975,
-          "value": 0.5
-        },
-        {
-          "fy": 1976,
-          "value": 1.6
         }
       ]
     },
@@ -158,28 +120,6 @@
         {
           "fy": 1980,
           "value": 273.0
-        }
-      ],
-      "gdpPath": [
-        {
-          "fy": 1976,
-          "value": 0.0
-        },
-        {
-          "fy": 1977,
-          "value": -0.3
-        },
-        {
-          "fy": 1978,
-          "value": -1.1
-        },
-        {
-          "fy": 1979,
-          "value": -2.4
-        },
-        {
-          "fy": 1980,
-          "value": -2.1
         }
       ]
     },
@@ -233,44 +173,6 @@
           "fy": 1988,
           "value": 1694.5
         }
-      ],
-      "gdpPath": [
-        {
-          "fy": 1980,
-          "value": 0.0
-        },
-        {
-          "fy": 1981,
-          "value": -0.7
-        },
-        {
-          "fy": 1982,
-          "value": 2.4
-        },
-        {
-          "fy": 1983,
-          "value": 6.1
-        },
-        {
-          "fy": 1984,
-          "value": 7.2
-        },
-        {
-          "fy": 1985,
-          "value": 10.2
-        },
-        {
-          "fy": 1986,
-          "value": 14.6
-        },
-        {
-          "fy": 1987,
-          "value": 16.6
-        },
-        {
-          "fy": 1988,
-          "value": 17.9
-        }
       ]
     },
     {
@@ -306,28 +208,6 @@
         {
           "fy": 1992,
           "value": 1462.4
-        }
-      ],
-      "gdpPath": [
-        {
-          "fy": 1988,
-          "value": 0.0
-        },
-        {
-          "fy": 1989,
-          "value": 1.0
-        },
-        {
-          "fy": 1990,
-          "value": 4.5
-        },
-        {
-          "fy": 1991,
-          "value": 9.8
-        },
-        {
-          "fy": 1992,
-          "value": 12.6
         }
       ]
     },
@@ -381,44 +261,6 @@
           "fy": 2000,
           "value": 1609.6
         }
-      ],
-      "gdpPath": [
-        {
-          "fy": 1992,
-          "value": 0.0
-        },
-        {
-          "fy": 1993,
-          "value": 2.0
-        },
-        {
-          "fy": 1994,
-          "value": 2.1
-        },
-        {
-          "fy": 1995,
-          "value": 2.8
-        },
-        {
-          "fy": 1996,
-          "value": 2.4
-        },
-        {
-          "fy": 1997,
-          "value": 0.8
-        },
-        {
-          "fy": 1998,
-          "value": -1.4
-        },
-        {
-          "fy": 1999,
-          "value": -3.6
-        },
-        {
-          "fy": 2000,
-          "value": -7.0
-        }
       ]
     },
     {
@@ -470,44 +312,6 @@
         {
           "fy": 2008,
           "value": 4350.5
-        }
-      ],
-      "gdpPath": [
-        {
-          "fy": 2000,
-          "value": 0.0
-        },
-        {
-          "fy": 2001,
-          "value": -0.5
-        },
-        {
-          "fy": 2002,
-          "value": 1.6
-        },
-        {
-          "fy": 2003,
-          "value": 3.9
-        },
-        {
-          "fy": 2004,
-          "value": 5.0
-        },
-        {
-          "fy": 2005,
-          "value": 5.5
-        },
-        {
-          "fy": 2006,
-          "value": 6.2
-        },
-        {
-          "fy": 2007,
-          "value": 6.9
-        },
-        {
-          "fy": 2008,
-          "value": 12.5
         }
       ]
     },
@@ -561,44 +365,6 @@
           "fy": 2016,
           "value": 9548.7
         }
-      ],
-      "gdpPath": [
-        {
-          "fy": 2008,
-          "value": 0.0
-        },
-        {
-          "fy": 2009,
-          "value": 14.4
-        },
-        {
-          "fy": 2010,
-          "value": 22.2
-        },
-        {
-          "fy": 2011,
-          "value": 26.9
-        },
-        {
-          "fy": 2012,
-          "value": 31.0
-        },
-        {
-          "fy": 2013,
-          "value": 31.3
-        },
-        {
-          "fy": 2014,
-          "value": 33.4
-        },
-        {
-          "fy": 2015,
-          "value": 31.3
-        },
-        {
-          "fy": 2016,
-          "value": 36.2
-        }
       ]
     },
     {
@@ -634,28 +400,6 @@
         {
           "fy": 2020,
           "value": 7371.9
-        }
-      ],
-      "gdpPath": [
-        {
-          "fy": 2016,
-          "value": 0.0
-        },
-        {
-          "fy": 2017,
-          "value": -0.9
-        },
-        {
-          "fy": 2018,
-          "value": 0.1
-        },
-        {
-          "fy": 2019,
-          "value": 1.4
-        },
-        {
-          "fy": 2020,
-          "value": 22.0
         }
       ]
     },
@@ -693,28 +437,6 @@
           "fy": 2024,
           "value": 8519.3
         }
-      ],
-      "gdpPath": [
-        {
-          "fy": 2020,
-          "value": 0.0
-        },
-        {
-          "fy": 2021,
-          "value": -6.2
-        },
-        {
-          "fy": 2022,
-          "value": -7.4
-        },
-        {
-          "fy": 2023,
-          "value": -6.8
-        },
-        {
-          "fy": 2024,
-          "value": -5.0
-        }
       ]
     },
     {
@@ -745,17 +467,952 @@
           "partial": true,
           "asOf": "2026-01-01"
         }
-      ],
-      "gdpPath": [
-        {
-          "fy": 2024,
-          "value": 0.0
-        },
-        {
-          "fy": 2025,
-          "value": 1.3
-        }
       ]
     }
-  ]
+  ],
+  "debtLevel": [
+    {
+      "fy": 1970,
+      "value": 0.379
+    },
+    {
+      "fy": 1971,
+      "value": 0.412
+    },
+    {
+      "fy": 1972,
+      "value": 0.434
+    },
+    {
+      "fy": 1973,
+      "value": 0.461
+    },
+    {
+      "fy": 1974,
+      "value": 0.481
+    },
+    {
+      "fy": 1975,
+      "value": 0.554
+    },
+    {
+      "fy": 1976,
+      "value": 0.635
+    },
+    {
+      "fy": 1977,
+      "value": 0.699
+    },
+    {
+      "fy": 1978,
+      "value": 0.772
+    },
+    {
+      "fy": 1979,
+      "value": 0.827
+    },
+    {
+      "fy": 1980,
+      "value": 0.908
+    },
+    {
+      "fy": 1981,
+      "value": 0.998
+    },
+    {
+      "fy": 1982,
+      "value": 1.142
+    },
+    {
+      "fy": 1983,
+      "value": 1.377
+    },
+    {
+      "fy": 1984,
+      "value": 1.572
+    },
+    {
+      "fy": 1985,
+      "value": 1.823
+    },
+    {
+      "fy": 1986,
+      "value": 2.125
+    },
+    {
+      "fy": 1987,
+      "value": 2.35
+    },
+    {
+      "fy": 1988,
+      "value": 2.602
+    },
+    {
+      "fy": 1989,
+      "value": 2.857
+    },
+    {
+      "fy": 1990,
+      "value": 3.233
+    },
+    {
+      "fy": 1991,
+      "value": 3.665
+    },
+    {
+      "fy": 1992,
+      "value": 4.065
+    },
+    {
+      "fy": 1993,
+      "value": 4.411
+    },
+    {
+      "fy": 1994,
+      "value": 4.693
+    },
+    {
+      "fy": 1995,
+      "value": 4.974
+    },
+    {
+      "fy": 1996,
+      "value": 5.225
+    },
+    {
+      "fy": 1997,
+      "value": 5.413
+    },
+    {
+      "fy": 1998,
+      "value": 5.526
+    },
+    {
+      "fy": 1999,
+      "value": 5.656
+    },
+    {
+      "fy": 2000,
+      "value": 5.674
+    },
+    {
+      "fy": 2001,
+      "value": 5.807
+    },
+    {
+      "fy": 2002,
+      "value": 6.228
+    },
+    {
+      "fy": 2003,
+      "value": 6.783
+    },
+    {
+      "fy": 2004,
+      "value": 7.379
+    },
+    {
+      "fy": 2005,
+      "value": 7.933
+    },
+    {
+      "fy": 2006,
+      "value": 8.507
+    },
+    {
+      "fy": 2007,
+      "value": 9.008
+    },
+    {
+      "fy": 2008,
+      "value": 10.025
+    },
+    {
+      "fy": 2009,
+      "value": 11.91
+    },
+    {
+      "fy": 2010,
+      "value": 13.562
+    },
+    {
+      "fy": 2011,
+      "value": 14.79
+    },
+    {
+      "fy": 2012,
+      "value": 16.066
+    },
+    {
+      "fy": 2013,
+      "value": 16.738
+    },
+    {
+      "fy": 2014,
+      "value": 17.824
+    },
+    {
+      "fy": 2015,
+      "value": 18.151
+    },
+    {
+      "fy": 2016,
+      "value": 19.573
+    },
+    {
+      "fy": 2017,
+      "value": 20.245
+    },
+    {
+      "fy": 2018,
+      "value": 21.516
+    },
+    {
+      "fy": 2019,
+      "value": 22.719
+    },
+    {
+      "fy": 2020,
+      "value": 26.945
+    },
+    {
+      "fy": 2021,
+      "value": 28.429
+    },
+    {
+      "fy": 2022,
+      "value": 30.929
+    },
+    {
+      "fy": 2023,
+      "value": 33.167
+    },
+    {
+      "fy": 2024,
+      "value": 35.465
+    },
+    {
+      "fy": 2025,
+      "value": 37.638
+    },
+    {
+      "fy": 2026,
+      "value": 39.065,
+      "partial": true,
+      "asOf": "2026-01-01"
+    }
+  ],
+  "panels": {
+    "red": [
+      {
+        "name": "Obama",
+        "party": "D",
+        "value": 9.55
+      },
+      {
+        "name": "Biden",
+        "party": "D",
+        "value": 8.52
+      },
+      {
+        "name": "Trump",
+        "party": "R",
+        "value": 7.37
+      },
+      {
+        "name": "Bush 43",
+        "party": "R",
+        "value": 4.35
+      },
+      {
+        "name": "Reagan",
+        "party": "R",
+        "value": 1.69
+      },
+      {
+        "name": "Clinton",
+        "party": "D",
+        "value": 1.61
+      },
+      {
+        "name": "Bush 41",
+        "party": "R",
+        "value": 1.46
+      },
+      {
+        "name": "Carter",
+        "party": "D",
+        "value": 0.27
+      },
+      {
+        "name": "Ford",
+        "party": "R",
+        "value": 0.17
+      },
+      {
+        "name": "Nixon",
+        "party": "R",
+        "value": 0.11
+      }
+    ],
+    "blueFork1": [
+      {
+        "name": "Biden",
+        "party": "D",
+        "value": 2.13
+      },
+      {
+        "name": "Trump",
+        "party": "R",
+        "value": 1.84
+      },
+      {
+        "name": "Obama",
+        "party": "D",
+        "value": 1.19
+      },
+      {
+        "name": "Bush 43",
+        "party": "R",
+        "value": 0.54
+      },
+      {
+        "name": "Bush 41",
+        "party": "R",
+        "value": 0.37
+      },
+      {
+        "name": "Reagan",
+        "party": "R",
+        "value": 0.21
+      },
+      {
+        "name": "Clinton",
+        "party": "D",
+        "value": 0.2
+      },
+      {
+        "name": "Carter",
+        "party": "D",
+        "value": 0.07
+      },
+      {
+        "name": "Ford",
+        "party": "R",
+        "value": 0.06
+      },
+      {
+        "name": "Nixon",
+        "party": "R",
+        "value": 0.02
+      }
+    ],
+    "blueFork2": [
+      {
+        "name": "Biden",
+        "party": "D",
+        "value": 2.3
+      },
+      {
+        "name": "Trump",
+        "party": "R",
+        "value": 2.05
+      },
+      {
+        "name": "Obama",
+        "party": "D",
+        "value": 1.04
+      },
+      {
+        "name": "Bush 43",
+        "party": "R",
+        "value": 0.76
+      },
+      {
+        "name": "Bush 41",
+        "party": "R",
+        "value": 0.39
+      },
+      {
+        "name": "Reagan",
+        "party": "R",
+        "value": 0.23
+      },
+      {
+        "name": "Clinton",
+        "party": "D",
+        "value": 0.17
+      },
+      {
+        "name": "Carter",
+        "party": "D",
+        "value": 0.07
+      },
+      {
+        "name": "Ford",
+        "party": "R",
+        "value": 0.07
+      },
+      {
+        "name": "Nixon",
+        "party": "R",
+        "value": 0.02
+      }
+    ],
+    "blueFork3": [
+      {
+        "name": "Trump",
+        "party": "R",
+        "value": 4.15
+      },
+      {
+        "name": "Bush 43",
+        "party": "R",
+        "value": 3.42
+      },
+      {
+        "name": "Bush 41",
+        "party": "R",
+        "value": 3.42
+      },
+      {
+        "name": "Obama",
+        "party": "D",
+        "value": 2.62
+      },
+      {
+        "name": "Reagan",
+        "party": "R",
+        "value": 2.44
+      },
+      {
+        "name": "Ford",
+        "party": "R",
+        "value": 0.8
+      },
+      {
+        "name": "Biden",
+        "party": "D",
+        "value": 0.63
+      },
+      {
+        "name": "Carter",
+        "party": "D",
+        "value": -0.61
+      },
+      {
+        "name": "Nixon",
+        "party": "R",
+        "value": -0.86
+      },
+      {
+        "name": "Clinton",
+        "party": "D",
+        "value": -1.18
+      }
+    ]
+  },
+  "crisisDuel": {
+    "Trump": {
+      "party": "R",
+      "wholeIncludeT": 7.37,
+      "wholeExcludeT": 3.15,
+      "wholePctChange": -57.3,
+      "perYearIncludeT": 1.84,
+      "perYearExcludeT": 1.05
+    },
+    "Biden": {
+      "party": "D",
+      "wholeIncludeT": 8.52,
+      "wholeExcludeT": 7.04,
+      "wholePctChange": -17.4,
+      "perYearIncludeT": 2.13,
+      "perYearExcludeT": 2.35
+    }
+  },
+  "realDollarsFootnote": {
+    "baseYear": 2024,
+    "trumpRealT": 8.88,
+    "bidenRealT": 8.91
+  },
+  "specCurve": {
+    "specs": [
+      {
+        "turn": "perYear",
+        "fy": "shifted",
+        "metric": "pctGdp",
+        "crisis": "include",
+        "worst": "Trump",
+        "worstParty": "R",
+        "value": 4.149,
+        "z": 1.425
+      },
+      {
+        "turn": "perYear",
+        "fy": "standard",
+        "metric": "pctGdp",
+        "crisis": "exclude",
+        "worst": "Bush 41",
+        "worstParty": "R",
+        "value": 3.161,
+        "z": 1.526
+      },
+      {
+        "turn": "whole",
+        "fy": "shifted",
+        "metric": "nominal",
+        "crisis": "include",
+        "worst": "Biden",
+        "worstParty": "D",
+        "value": 9208.634,
+        "z": 1.535
+      },
+      {
+        "turn": "whole",
+        "fy": "shifted",
+        "metric": "pctGdp",
+        "crisis": "exclude",
+        "worst": "Obama",
+        "worstParty": "D",
+        "value": 20.965,
+        "z": 1.539
+      },
+      {
+        "turn": "whole",
+        "fy": "shifted",
+        "metric": "pctGdp",
+        "crisis": "include",
+        "worst": "Bush 43",
+        "worstParty": "R",
+        "value": 27.38,
+        "z": 1.578
+      },
+      {
+        "turn": "perYear",
+        "fy": "shifted",
+        "metric": "pctGdp",
+        "crisis": "exclude",
+        "worst": "Bush 41",
+        "worstParty": "R",
+        "value": 3.418,
+        "z": 1.604
+      },
+      {
+        "turn": "whole",
+        "fy": "standard",
+        "metric": "pctGdp",
+        "crisis": "exclude",
+        "worst": "Obama",
+        "worstParty": "D",
+        "value": 21.826,
+        "z": 1.721
+      },
+      {
+        "turn": "whole",
+        "fy": "standard",
+        "metric": "nominal",
+        "crisis": "include",
+        "worst": "Obama",
+        "worstParty": "D",
+        "value": 9548.72,
+        "z": 1.732
+      },
+      {
+        "turn": "perYear",
+        "fy": "standard",
+        "metric": "pctGdp",
+        "crisis": "include",
+        "worst": "Trump",
+        "worstParty": "R",
+        "value": 5.493,
+        "z": 1.784
+      },
+      {
+        "turn": "whole",
+        "fy": "standard",
+        "metric": "nominal",
+        "crisis": "exclude",
+        "worst": "Obama",
+        "worstParty": "D",
+        "value": 7663.617,
+        "z": 1.869
+      },
+      {
+        "turn": "perYear",
+        "fy": "standard",
+        "metric": "nominal",
+        "crisis": "include",
+        "worst": "Biden",
+        "worstParty": "D",
+        "value": 2129.821,
+        "z": 1.981
+      },
+      {
+        "turn": "whole",
+        "fy": "shifted",
+        "metric": "nominal",
+        "crisis": "exclude",
+        "worst": "Biden",
+        "worstParty": "D",
+        "value": 9208.634,
+        "z": 1.993
+      },
+      {
+        "turn": "perYear",
+        "fy": "shifted",
+        "metric": "nominal",
+        "crisis": "include",
+        "worst": "Biden",
+        "worstParty": "D",
+        "value": 2302.158,
+        "z": 1.998
+      },
+      {
+        "turn": "whole",
+        "fy": "standard",
+        "metric": "pctGdp",
+        "crisis": "include",
+        "worst": "Obama",
+        "worstParty": "D",
+        "value": 36.214,
+        "z": 2.051
+      },
+      {
+        "turn": "perYear",
+        "fy": "shifted",
+        "metric": "nominal",
+        "crisis": "exclude",
+        "worst": "Biden",
+        "worstParty": "D",
+        "value": 2302.158,
+        "z": 2.45
+      },
+      {
+        "turn": "perYear",
+        "fy": "standard",
+        "metric": "nominal",
+        "crisis": "exclude",
+        "worst": "Biden",
+        "worstParty": "D",
+        "value": 2345.252,
+        "z": 2.533
+      }
+    ],
+    "villainCounts": {
+      "Trump": 2,
+      "Bush 41": 2,
+      "Biden": 6,
+      "Obama": 5,
+      "Bush 43": 1
+    }
+  },
+  "trifecta": {
+    "d": {
+      "years": [
+        1977,
+        1978,
+        1979,
+        1980,
+        1993,
+        1994,
+        2009,
+        2010,
+        2021,
+        2022
+      ],
+      "n": 10,
+      "totalT": 8.42,
+      "perYearT": 0.842,
+      "pctGdpPerYr": 1.48
+    },
+    "r": {
+      "years": [
+        2001,
+        2003,
+        2004,
+        2005,
+        2006,
+        2017,
+        2018,
+        2025
+      ],
+      "n": 8,
+      "totalT": 6.53,
+      "perYearT": 0.816,
+      "pctGdpPerYr": 0.69
+    },
+    "dExCrisis": {
+      "years": [
+        1977,
+        1978,
+        1979,
+        1980,
+        1993,
+        1994,
+        2010,
+        2022
+      ],
+      "n": 8,
+      "totalT": 5.05,
+      "perYearT": 0.632,
+      "pctGdpPerYr": 0.84
+    },
+    "rExCrisis": {
+      "years": [
+        2001,
+        2003,
+        2004,
+        2005,
+        2006,
+        2017,
+        2018,
+        2025
+      ],
+      "n": 8,
+      "totalT": 6.53,
+      "perYearT": 0.816,
+      "pctGdpPerYr": 0.69
+    },
+    "configBreakdown": [
+      {
+        "presidentParty": "D",
+        "congressParty": "R",
+        "years": [
+          1995,
+          1996,
+          1997,
+          1998,
+          1999,
+          2000,
+          2015,
+          2016
+        ],
+        "n": 8,
+        "pctGdpPerYr": -0.77
+      },
+      {
+        "presidentParty": "R",
+        "congressParty": "R",
+        "years": [
+          2001,
+          2003,
+          2004,
+          2005,
+          2006,
+          2017,
+          2018,
+          2025
+        ],
+        "n": 8,
+        "pctGdpPerYr": 0.69
+      },
+      {
+        "presidentParty": "R",
+        "congressParty": "D",
+        "years": [
+          1969,
+          1970,
+          1971,
+          1972,
+          1973,
+          1974,
+          1975,
+          1976,
+          1987,
+          1988,
+          1989,
+          1990,
+          1991,
+          1992,
+          2007,
+          2008
+        ],
+        "n": 16,
+        "pctGdpPerYr": 1.15
+      },
+      {
+        "presidentParty": "D",
+        "congressParty": "D",
+        "years": [
+          1977,
+          1978,
+          1979,
+          1980,
+          1993,
+          1994,
+          2009,
+          2010,
+          2021,
+          2022
+        ],
+        "n": 10,
+        "pctGdpPerYr": 1.48
+      }
+    ]
+  },
+  "crfb": {
+    "trump": {
+      "netTenYearT": 8.4,
+      "exPandemicGrossT": 4.8,
+      "exPandemicNetT": 4.8,
+      "covidT": 3.6,
+      "taxCutT": 2.5,
+      "spendingT": 2.3,
+      "vintage": "January 10, 2024",
+      "source": "https://www.crfb.org/blogs/how-much-did-president-trump-add-debt"
+    },
+    "biden": {
+      "netTenYearT": 4.7,
+      "grossIncreasingT": 6.6,
+      "grossReducingT": 1.9,
+      "exPandemicGrossT": 4.5,
+      "exPandemicNetT": 2.6,
+      "legislationT": 3.44,
+      "executiveActionsT": 1.24,
+      "vintage": "April 3, 2025",
+      "source": "https://www.crfb.org/blogs/how-much-did-president-biden-add-debt",
+      "note": "Use this $4.7T figure, not the stale $4.3T one CRFB published in June 2024 covering only 3yr 5mo of the term."
+    },
+    "exPandemicNetRatio": 1.8,
+    "houseBudgetCommitteeRebuttal": "https://budget.house.gov/press-release/fact-check-alert-debunking-crfbs-analysis-of-trump-and-biden-impacts-on-the-national-debt"
+  },
+  "interestInherited": [
+    {
+      "name": "Clinton",
+      "party": "D",
+      "interestT": 1.813,
+      "debtIncreaseT": 1.61,
+      "sharePct": 112.6
+    },
+    {
+      "name": "Nixon",
+      "party": "R",
+      "interestT": 0.075,
+      "debtIncreaseT": 0.11,
+      "sharePct": 70.6
+    },
+    {
+      "name": "Carter",
+      "party": "D",
+      "interestT": 0.161,
+      "debtIncreaseT": 0.27,
+      "sharePct": 58.8
+    },
+    {
+      "name": "Reagan",
+      "party": "R",
+      "interestT": 0.911,
+      "debtIncreaseT": 1.69,
+      "sharePct": 53.7
+    },
+    {
+      "name": "Bush 41",
+      "party": "R",
+      "interestT": 0.747,
+      "debtIncreaseT": 1.46,
+      "sharePct": 51.1
+    },
+    {
+      "name": "Ford",
+      "party": "R",
+      "interestT": 0.071,
+      "debtIncreaseT": 0.17,
+      "sharePct": 41.0
+    },
+    {
+      "name": "Bush 43",
+      "party": "R",
+      "interestT": 1.591,
+      "debtIncreaseT": 4.35,
+      "sharePct": 36.6
+    },
+    {
+      "name": "Biden",
+      "party": "D",
+      "interestT": 2.366,
+      "debtIncreaseT": 8.52,
+      "sharePct": 27.8
+    },
+    {
+      "name": "Obama",
+      "party": "D",
+      "interestT": 1.747,
+      "debtIncreaseT": 9.55,
+      "sharePct": 18.3
+    },
+    {
+      "name": "Trump",
+      "party": "R",
+      "interestT": 1.308,
+      "debtIncreaseT": 7.37,
+      "sharePct": 17.7
+    }
+  ],
+  "crisisConcentration": {
+    "years": [
+      2008,
+      2009,
+      2020,
+      2021
+    ],
+    "totalT": 8.61,
+    "totalSince1970T": 37.28,
+    "pctOfTotal": 23.1,
+    "byPartyT": {
+      "R": 5.24,
+      "D": 3.37
+    },
+    "perYear": {
+      "2008": 1.02,
+      "2009": 1.89,
+      "2020": 4.23,
+      "2021": 1.48
+    }
+  },
+  "taxCutPersistence": [
+    {
+      "name": "Reagan ERTA (1981)",
+      "beforePct": 17.14,
+      "afterPct": 17.68,
+      "persists": false
+    },
+    {
+      "name": "Bush EGTRRA/JGTRRA (2001-03)",
+      "beforePct": 18.83,
+      "afterPct": 16.43,
+      "persists": true
+    },
+    {
+      "name": "Trump TCJA (2017)",
+      "beforePct": 16.76,
+      "afterPct": 16.73,
+      "persists": false
+    }
+  ],
+  "eraGaps": [
+    {
+      "label": "1970-80",
+      "gapPp": 1.99
+    },
+    {
+      "label": "1982-2000",
+      "gapPp": 2.68
+    },
+    {
+      "label": "2002-16",
+      "gapPp": 4.15
+    },
+    {
+      "label": "2018-25",
+      "gapPp": 7.23
+    }
+  ],
+  "blinderWatson": {
+    "growthUnderD": 4.35,
+    "growthUnderR": 2.54,
+    "gapPp": 1.8,
+    "citation": "Blinder & Watson, \u201cPresidents and the US Economy: An Econometric Exploration,\u201d American Economic Review 2016 (NBER Working Paper 20324)",
+    "attributedToPolicy": false,
+    "note": "The gap is large and statistically significant but the authors attribute it mainly to luck -- benign oil shocks, superior productivity growth, a more favorable international environment, and more optimistic consumer expectations under Democratic presidents -- not fiscal or monetary policy choices."
+  }
 }

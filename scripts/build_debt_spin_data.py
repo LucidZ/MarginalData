@@ -1,154 +1,127 @@
 #!/usr/bin/env python3
 """
-Build public/data/debt-spin/data.json for the "Same Debt, Two Stories" scrollyteller.
+Build public/data/debt-spin/data.json for the DebtSpin v2 scrollyteller
+("the debt chart forks into two, then a specification curve, then the best
+available answer").
 
-Sources (raw CSVs in data/debt_spin/raw/, all pulled fresh from FRED, gitignored —
-re-fetch with the curl commands below if missing):
+Raw CSVs live in data/debt_spin/raw/ (gitignored) -- re-fetch any missing
+file with https://fred.stlouisfed.org/graph/fredgraph.csv?id=<SERIES>. See
+scripts/debt_spin/loaders.py for the series list and FRED-quirk notes.
 
-  gfdebtn.csv  <- https://fred.stlouisfed.org/graph/fredgraph.csv?id=GFDEBTN
-                  Federal Debt: Total Public Debt (gross), quarterly, $ millions.
-                  NOTE: FRED labels each quarterly row by the *start* of the
-                  quarter, but the value is the stock as of that quarter's
-                  *last* day. So the row dated "YYYY-07-01" (Q3: Jul-Sep) is
-                  the fiscal-year-end (Sept 30, YYYY) reading. Verified against
-                  known published figures (e.g. 2000-07-01 -> $5,674,179M,
-                  matches the widely-cited $5.674T end-of-FY2000 figure).
-
-  fygfdpub.csv <- https://fred.stlouisfed.org/graph/fredgraph.csv?id=FYGFDPUB
-                  Debt Held by the Public, annual, dated YYYY-09-30 directly
-                  (already fiscal-year-end, no offset needed), $ billions.
-
-  gdpa.csv     <- https://fred.stlouisfed.org/graph/fredgraph.csv?id=GDPA
-                  Nominal GDP, annual (calendar year), $ billions. Used as an
-                  approximation for the %-of-GDP framing (fiscal year ends
-                  Sept 30, so we pair it with the calendar year GDP reading
-                  nearest that date) -- fine for an illustrative comparison,
-                  not intended as a precise fiscal-year GDP series.
-
-Fiscal-year attribution convention (matches the viral "debt by president"
-chart's own stated footnote): a president is attributed every fiscal year
-starting with the FY that *ends* in their inauguration/swearing-in year,
-through the FY ending in their successor's inauguration year minus one. This
-is a real, disputed editorial choice (the first attributed FY's budget was
-usually written by the outgoing administration) -- exposing exactly that
-choice is one of the story's own steps, not an oversight here.
+Everything computed here is independently re-derivable from FRED alone
+(gross debt, GDP, interest outlays, revenue/outlays %GDP). Two things are
+NOT re-derivable from FRED and are hardcoded below with their source and
+vintage instead: the CRFB legislation-scored figures (modeled, not raw
+Treasury data) and the Blinder & Watson (2016) growth-by-party finding (an
+academic regression result). Both were re-checked against CRFB's live pages
+at build time -- see CRFB_* constants below for vintage dates.
 """
 
-import csv
 import json
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
+
+from debt_spin import control, forks, inherited, loaders, taxcuts
+from debt_spin.presidents import PRESIDENTS
 
 RAW_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "debt_spin", "raw")
 OUT_PATH = os.path.join(os.path.dirname(__file__), "..", "public", "data", "debt-spin", "data.json")
 
 
-def load_gross_debt_fyend(path):
-    """gfdebtn.csv quarterly -> {fiscal_year: $billions at FY-end}."""
-    out = {}
-    with open(path) as f:
+# ─── Hardcoded, non-FRED-derivable figures ──────────────────────────────────
+# Re-verified live against crfb.org on 2026-08-21 -- both match this session's
+# cached figures exactly, nothing to flag as stale.
+CRFB = {
+    "trump": {
+        "netTenYearT": 8.4,
+        "exPandemicGrossT": 4.8,
+        "exPandemicNetT": 4.8,  # ~no offsetting deficit-reduction laws
+        "covidT": 3.6,
+        "taxCutT": 2.5,
+        "spendingT": 2.3,
+        "vintage": "January 10, 2024",
+        "source": "https://www.crfb.org/blogs/how-much-did-president-trump-add-debt",
+    },
+    "biden": {
+        "netTenYearT": 4.7,
+        "grossIncreasingT": 6.6,
+        "grossReducingT": 1.9,
+        "exPandemicGrossT": 4.5,
+        "exPandemicNetT": 2.6,
+        "legislationT": 3.44,
+        "executiveActionsT": 1.24,
+        "vintage": "April 3, 2025",
+        "source": "https://www.crfb.org/blogs/how-much-did-president-biden-add-debt",
+        "note": "Use this $4.7T figure, not the stale $4.3T one CRFB published in June 2024 covering only 3yr 5mo of the term.",
+    },
+    "exPandemicNetRatio": 1.8,  # Trump $4.8T / Biden $2.6T, ex-pandemic, NET basis only
+    "houseBudgetCommitteeRebuttal": "https://budget.house.gov/press-release/fact-check-alert-debunking-crfbs-analysis-of-trump-and-biden-impacts-on-the-national-debt",
+}
+
+BLINDER_WATSON = {
+    "growthUnderD": 4.35,
+    "growthUnderR": 2.54,
+    "gapPp": 1.80,
+    "citation": "Blinder & Watson, “Presidents and the US Economy: An Econometric Exploration,” American Economic Review 2016 (NBER Working Paper 20324)",
+    "attributedToPolicy": False,
+    "note": "The gap is large and statistically significant but the authors attribute it mainly to luck -- benign oil shocks, superior productivity growth, a more favorable international environment, and more optimistic consumer expectations under Democratic presidents -- not fiscal or monetary policy choices.",
+}
+
+
+def build():
+    gross = loaders.load_gross_debt_fyend(os.path.join(RAW_DIR, "gfdebtn.csv"))
+    public_debt = loaders.load_annual_fyend(os.path.join(RAW_DIR, "fygfdpub.csv"))
+    gdp = loaders.load_gdp_annual(os.path.join(RAW_DIR, "gdpa.csv"))
+    latest_date, latest_gross = loaders.latest_reading(os.path.join(RAW_DIR, "gfdebtn.csv"))
+    interest = loaders.load_annual_fyend(os.path.join(RAW_DIR, "fyoint.csv"))
+    revenue_pct = loaders.load_annual_fyend(os.path.join(RAW_DIR, "revenue_gdp.csv"))
+    outlays_pct = loaders.load_annual_fyend(os.path.join(RAW_DIR, "outlays_gdp.csv"))
+
+    # gdpdef.csv is quarterly like gfdebtn.csv -- same FY-end (July-01 row) convention
+    deflator = {}
+    with open(os.path.join(RAW_DIR, "gdpdef.csv")) as f:
+        import csv
         r = csv.reader(f)
         next(r)
         for date, val in r:
             if val in (".", ""):
                 continue
             y, m, _d = date.split("-")
-            if m == "07":  # Q3 label -> value as of Sept 30 (FY-end)
-                out[int(y)] = float(val) / 1000.0  # $millions -> $billions
-    return out
+            if m == "07":
+                deflator[int(y)] = float(val)
 
+    series = forks.build_series(gross, gdp)
 
-def load_public_debt_fyend(path):
-    """fygfdpub.csv annual, already dated YYYY-09-30 -> {fiscal_year: $billions}."""
-    out = {}
-    with open(path) as f:
-        r = csv.reader(f)
-        next(r)
-        for date, val in r:
-            if val in (".", ""):
-                continue
-            y, _m, _d = date.split("-")
-            out[int(y)] = float(val)
-    return out
+    # ─── Act 1 : absolute debt level, uncut, 1970-latest ────────────────
+    debt_level = [
+        {"fy": fy, "value": round(gross[fy] / 1000, 3)}
+        for fy in sorted(gross.keys()) if fy >= 1970
+    ]
+    if latest_gross is not None and (not debt_level or debt_level[-1]["fy"] < 2026):
+        debt_level.append({"fy": 2026, "value": round(latest_gross / 1000, 3), "partial": True, "asOf": latest_date})
 
-
-def load_gdp_annual(path):
-    """gdpa.csv annual (calendar year) -> {year: $billions}."""
-    out = {}
-    with open(path) as f:
-        r = csv.reader(f)
-        next(r)
-        for date, val in r:
-            if val in (".", ""):
-                continue
-            out[int(date.split("-")[0])] = float(val)
-    return out
-
-
-def latest_reading(path):
-    """Most recent available quarterly gross-debt reading, whatever its actual as-of date."""
-    latest_date, latest_val = None, None
-    with open(path) as f:
-        r = csv.reader(f)
-        next(r)
-        for date, val in r:
-            if val in (".", ""):
-                continue
-            latest_date, latest_val = date, float(val) / 1000.0
-    return latest_date, latest_val
-
-
-PRESIDENTS = [
-    # name,      party, first attributed FY, last attributed FY (None = still ongoing)
-    ("Nixon",    "R", 1969, 1973),
-    ("Ford",     "R", 1974, 1976),
-    ("Carter",   "D", 1977, 1980),
-    ("Reagan",   "R", 1981, 1988),
-    ("Bush 41",  "R", 1989, 1992),
-    ("Clinton",  "D", 1993, 2000),
-    ("Bush 43",  "R", 2001, 2008),
-    ("Obama",    "D", 2009, 2016),
-    ("Trump",    "R", 2017, 2020),
-    ("Biden",    "D", 2021, 2024),
-    ("Trump II", "R", 2025, None),
-]
-
-
-def build():
-    gross = load_gross_debt_fyend(os.path.join(RAW_DIR, "gfdebtn.csv"))
-    public = load_public_debt_fyend(os.path.join(RAW_DIR, "fygfdpub.csv"))
-    gdp = load_gdp_annual(os.path.join(RAW_DIR, "gdpa.csv"))
-    latest_date, latest_gross = latest_reading(os.path.join(RAW_DIR, "gfdebtn.csv"))
-
+    # ─── terms[] : per-president base data + Act-1 line-chart paths ────────
     terms = []
     for name, party, fy_start, fy_end in PRESIDENTS:
         baseline_fy = fy_start - 1
         g0 = gross.get(baseline_fy)
         ongoing = fy_end is None
         g_end = latest_gross if ongoing else gross.get(fy_end)
-        p0 = public.get(baseline_fy)
-        p_end = None if ongoing else public.get(fy_end)  # public series has no partial-year reading
+        p0 = public_debt.get(baseline_fy)
+        p_end = None if ongoing else public_debt.get(fy_end)
         gdp0 = gdp.get(baseline_fy)
         gdp_end = gdp.get(fy_end) if not ongoing else gdp.get(max(y for y in gdp if y <= 2026))
 
-        # Year-by-year path within the term, both metrics, for the line-chart trajectory.
-        # x = fiscal year, y = cumulative change since the term's baseline (reset to 0 at term start).
         nominal_path = [{"fy": baseline_fy, "value": 0.0}]
-        gdp_path = [{"fy": baseline_fy, "value": 0.0}]
-        last_fy_with_data = baseline_fy
         for fy in range(fy_start, (fy_end if not ongoing else 2026) + 1):
             if fy in gross and g0 is not None:
                 nominal_path.append({"fy": fy, "value": round(gross[fy] - g0, 1)})
-                last_fy_with_data = fy
-            if fy in gdp and gdp0 is not None and g0 is not None and fy in gross:
-                pct_now = gross[fy] / gdp[fy] * 100
-                pct_base = g0 / gdp0 * 100
-                gdp_path.append({"fy": fy, "value": round(pct_now - pct_base, 1)})
-        if ongoing and (not nominal_path or nominal_path[-1]["fy"] < 2026):
-            # append the latest partial-year reading so the in-progress term shows current data
-            if g0 is not None and latest_gross is not None:
-                nominal_path.append({"fy": 2026, "value": round(latest_gross - g0, 1), "partial": True, "asOf": latest_date})
+        if ongoing and nominal_path[-1]["fy"] < 2026 and g0 is not None and latest_gross is not None:
+            nominal_path.append({"fy": 2026, "value": round(latest_gross - g0, 1), "partial": True, "asOf": latest_date})
 
-        years_in_office = (fy_end if fy_end else 2028) - fy_start + 1  # Trump II budgeted as a 4-yr term for the rate calc
+        years_in_office = (fy_end if fy_end else 2028) - fy_start + 1
         nominal_incr = (g_end - g0) if (g_end is not None and g0 is not None) else None
         annualized = (nominal_incr / years_in_office) if nominal_incr is not None else None
         gdp_pct_start = (g0 / gdp0 * 100) if (g0 and gdp0) else None
@@ -169,29 +142,88 @@ def build():
             "gdpPctEnd": round(gdp_pct_end, 1) if gdp_pct_end is not None else None,
             "gdpPctDelta": round(gdp_delta, 1) if gdp_delta is not None else None,
             "publicIncreaseT": round(public_incr / 1000, 2) if public_incr is not None else None,
-            "nominalPath": nominal_path,   # [{fy, value ($B since term start)}]
-            "gdpPath": gdp_path,           # [{fy, value (pct-point change since term start)}]
+            "nominalPath": nominal_path,
         })
+
+    # ─── Act 2 panels ────────────────────────────────────────────────────
+    # RED never changes across beats 2-6 -- it's the original viral chart
+    # (whole presidency, standard FY, nominal $) throughout. BLUE picks the
+    # opposite option at each fork, one at a time, in escalating-effect-size
+    # order, arriving at (per year, shifted FY, % of GDP) by beat 4.
+    red_panel = [
+        {"name": n, "party": p, "value": round(v / 1000, 2)}
+        for n, p, v in [(r["name"], r["party"], r["value"]) for r in forks.ranked(series, "whole", "standard", "nominal", "include")]
+    ]
+    blue_after_fork1 = forks.ranked(series, "perYear", "standard", "nominal", "include")
+    blue_after_fork2 = forks.ranked(series, "perYear", "shifted", "nominal", "include")
+    blue_after_fork3 = forks.ranked(series, "perYear", "shifted", "pctGdp", "include")
+
+    def fmt_panel(rows, unit):
+        out = []
+        for r in rows:
+            v = r["value"] / 1000 if unit == "T" else r["value"]
+            out.append({"name": r["name"], "party": r["party"], "value": round(v, 2)})
+        return out
+
+    panels = {
+        "red": red_panel,  # unit: $T, unchanging
+        "blueFork1": fmt_panel(blue_after_fork1, "T"),   # $T/yr
+        "blueFork2": fmt_panel(blue_after_fork2, "T"),   # $T/yr, shifted FY
+        "blueFork3": fmt_panel(blue_after_fork3, "pp"),  # pp GDP/yr, shifted FY -- final BLUE
+    }
+
+    crisis_duel = forks.crisis_duel(series)
+    real_dollars = forks.real_dollars_footnote(gross, deflator, base_year=2024)
+
+    spec_curve = forks.specification_curve(series)
+    villains = forks.villain_counts(spec_curve)
+
+    trifecta = control.trifecta_summary(gross, series)
+    config = control.config_breakdown(gross, series)
+
+    interest_share = inherited.interest_share(gross, interest)
+    crisis_concentration = inherited.crisis_concentration(gross, series["nominal"])
+
+    tax_persistence = taxcuts.tax_cut_persistence(revenue_pct)
+    era_gaps = taxcuts.era_gaps(outlays_pct, revenue_pct)
 
     payload = {
         "meta": {
             "sources": [
                 "U.S. Treasury / FRED series GFDEBTN (Federal Debt: Total Public Debt)",
                 "FRED series FYGFDPUB (Debt Held by the Public)",
-                "FRED series GDPA (Nominal GDP, annual)",
+                "FRED series GDPA (Nominal GDP, annual) and NGDPPOT (potential GDP)",
+                "FRED series GDPDEF (GDP price deflator)",
+                "FRED series FYOINT (federal interest outlays)",
+                "FRED series FYFRGDA188S / FYONGDA188S (federal receipts / outlays, % of GDP)",
+                "Committee for a Responsible Federal Budget, legislation-scored debt attribution (see crfb vintages below)",
+                "Blinder & Watson (2016), American Economic Review / NBER w20324",
             ],
             "latestReadingAsOf": latest_date,
-            "fyAttributionNote": "Each president is attributed FYs starting with the FY ending in their inauguration year.",
+            "fyAttributionNote": "Standard convention: a president is attributed every FY starting with the one ending in their inauguration year. Fork 2 (beat 3) shows what changes if that boundary shifts by one year.",
+            "controlTableNote": "House/Senate control approximated by the Congress seated as of January of each fiscal year (covers 9 of the FY's 12 months); see scripts/debt_spin/presidents.py for the full derivation and the June 2001 Jeffords-switch handling.",
         },
         "terms": terms,
+        "debtLevel": debt_level,
+        "panels": panels,
+        "crisisDuel": crisis_duel,
+        "realDollarsFootnote": real_dollars,
+        "specCurve": {"specs": spec_curve, "villainCounts": villains},
+        "trifecta": {**trifecta, "configBreakdown": config},
+        "crfb": CRFB,
+        "interestInherited": interest_share,
+        "crisisConcentration": crisis_concentration,
+        "taxCutPersistence": tax_persistence,
+        "eraGaps": era_gaps,
+        "blinderWatson": BLINDER_WATSON,
     }
 
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     with open(OUT_PATH, "w") as f:
         json.dump(payload, f, indent=2)
-    print(f"Wrote {OUT_PATH} ({len(terms)} terms)")
-    for t in terms:
-        print(f"  {t['name']:10} nominal +{t['nominalIncreaseT']}T  ann {t['annualizedT']}T/yr  gdpPct {t['gdpPctStart']}->{t['gdpPctEnd']} ({t['gdpPctDelta']:+}pp)  public +{t['publicIncreaseT']}T")
+    print(f"Wrote {OUT_PATH}")
+    print(f"  {len(terms)} terms, {len(spec_curve)} specs, villains: {villains}")
+    print(f"  D trifecta {trifecta['d']['totalT']}T/{trifecta['d']['n']}yr  R trifecta {trifecta['r']['totalT']}T/{trifecta['r']['n']}yr")
 
 
 if __name__ == "__main__":
