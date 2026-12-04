@@ -1,7 +1,7 @@
 // The guided tour: credits, then one card per BikeNetKit method with how it decides, then one ride
 // with the plan built. App.tsx sets the map for each step (`TOUR` order); this renders the card.
 import { useEffect, type ReactNode } from "react";
-import type { FixProps, NetworkData } from "./types";
+import type { FixProps, GrowProps, LinkProps, NetworkData, ToolId } from "./types";
 import type { RouteResult } from "./routing";
 import { toolFeatures } from "./networkLayers";
 import { EXAMPLES, offRoad } from "./RoutePanel";
@@ -10,9 +10,14 @@ import { fmtLen, fmtMi, toolName } from "./style";
 export const TOUR = ["credits", "today", "extend", "fix", "link", "agree", "ride"] as const;
 export type TourStep = (typeof TOUR)[number];
 export const TOUR_MI = 19; // Grow's build order shown in the tour (the page default)
-// Fix gap shown in the tour (1-based). #1 Harvard Lane is a 1-mile loop whose east end is a 22 m dead-end
-// cycleway stub, which reads as a data quirk; #3 (Valmont at Foothills) is a typical short gap.
-export const TOUR_FIX_RANK = 3;
+// Example recommendation each tool card zooms to: [tool, 1-based rank]. Fix #1 Harvard Lane is a 1-mile
+// loop whose east end is a 22 m dead-end cycleway stub, which reads as a data quirk; #3 (Valmont at Foothills)
+// is a typical short gap. Link #1 is the connection between the two biggest pieces.
+export const TOUR_EXAMPLE = {
+  extend: ["grow_existing", 1],
+  fix: ["fix", 3],
+  link: ["link", 1],
+} as const satisfies Partial<Record<TourStep, readonly [ToolId, number]>>;
 export const TOUR_RIDE = 1; // EXAMPLES index: North Boulder -> CU campus
 
 interface Paper {
@@ -111,51 +116,62 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
       );
       break;
     case "extend": {
-      const f = feats("grow_existing");
+      const p = feats("grow_existing")[TOUR_EXAMPLE.extend[1] - 1] as GrowProps | undefined;
       title = "Tool 1: GrowBikeNet";
       ask = "Where should the next mile of path be built?";
       body = (
         <>
-          <p>
-            <b>How it works:</b> GrowBikeNet scatters points about a mile apart across the city, plus points every half mile
-            along today's paths. It joins neighboring points into a mesh and routes each link on real streets, using existing
-            paths where it can. Then it ranks the links by how many of the shortest trips between all the points would use each
-            one. The busiest links get built first.
-          </p>
-          <p>
-            <b>What it recommends:</b> start with {list(f.slice(0, 3).map(toolName))}.
-          </p>
-          <p className="bbn-muted bbn-small">The map shows the first {TOUR_MI} mi of that build order.</p>
+          {p && (
+            <p>
+              {/* Written for link #1: its data name (Apache Road / Apache Court) is side streets it touches */}
+              <b>For example:</b> the first link it would build is {fmtLen(p.length)} of new protected path along US-36.
+            </p>
+          )}
+          <p className="bbn-muted bbn-small">Zoom out to see the first {TOUR_MI} mi of its build order.</p>
+          <details className="bbn-tour-how">
+            <summary>How it works</summary>
+            <p>
+              GrowBikeNet scatters points about a mile apart across the city, plus points every half mile along today's paths.
+              It joins neighboring points into a mesh and routes each link on real streets, using existing paths where it can.
+              Then it ranks the links by how many of the shortest trips between all the points would use each one. The busiest
+              links get built first.
+            </p>
+          </details>
         </>
       );
       break;
     }
     case "fix": {
-      const g = feats("fix")[TOUR_FIX_RANK - 1] as FixProps | undefined;
+      const g = feats("fix")[TOUR_EXAMPLE.fix[1] - 1] as FixProps | undefined;
       title = "Tool 2: FixBikeNet";
       ask = "Which gaps should we close first?";
       body = (
         <>
-          <p>
-            <b>How it works:</b> FixBikeNet looks for spots where protected paths come within half a mile of each other but the
-            street between them isn't protected yet. To rank those gaps, it simulates short rides, up to about 1.5 miles from
-            300 random starting spots, where an unprotected street counts as 1.5× its length. The gaps with the most of that
-            riding through them come first.
-          </p>
           {g && (
             <p>
-              <b>What it recommends:</b> number {TOUR_FIX_RANK} on the list is {toolName(g)}, a {fmtLen(g.length)} gap. The card on the map opens it
-              in Street View.
+              <b>For example:</b> {toolName(g)}, a {fmtLen(g.length)} gap between two protected paths, is number{" "}
+              {TOUR_EXAMPLE.fix[1]} on its list.
             </p>
           )}
+          <p className="bbn-muted bbn-small">Zoom out to see the rest of its gaps.</p>
+          <details className="bbn-tour-how">
+            <summary>How it works</summary>
+            <p>
+              FixBikeNet looks for spots where protected paths come within half a mile of each other but the street between
+              them isn't protected yet. To rank those gaps, it simulates short rides, up to about 1.5 miles from 300 random
+              starting spots, where an unprotected street counts as 1.5× its length. The gaps with the most of that riding
+              through them come first.
+            </p>
+          </details>
         </>
       );
       break;
     }
     case "link": {
-      const f = feats("link") as { link_length: number; share_after: number }[];
-      const k = f.findIndex((p) => p.share_after >= 80);
-      const km = f.slice(0, k + 1).reduce((m, p) => m + p.link_length, 0);
+      const f = feats("link") as LinkProps[];
+      const p = f[TOUR_EXAMPLE.link[1] - 1];
+      const k = f.findIndex((q) => q.share_after >= 80);
+      const km = f.slice(0, k + 1).reduce((m, q) => m + q.link_length, 0);
       title = "Tool 3: LinkBikeNet";
       ask = "How do we join up the pieces?";
       body = (
@@ -164,16 +180,24 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
             Boulder's protected paths come in many pieces, from long greenways like the Boulder Creek Path to short connectors.
             Joining them would make the whole network more useful.
           </p>
-          <p>
-            <b>How it works:</b> LinkBikeNet takes the biggest piece and the second-biggest and adds the shortest street
-            connection between them. Then it repeats, joining the next-biggest piece each time, until everything connects.
-          </p>
-          {f[0] && k >= 0 && (
+          {p && (
             <p>
-              <b>What it recommends:</b> after the first link, {Math.round(f[0].share_after)}% of the paths form one network. {k + 1} links ({fmtMi(km)} mi)
-              get it to 80%.
+              <b>For example:</b> its first connection, {toolName(p)} ({fmtLen(p.link_length)}), joins the two biggest pieces.
+              After it, {Math.round(p.share_after)}% of the paths form one network.
             </p>
           )}
+          {k >= 0 && (
+            <p className="bbn-muted bbn-small">
+              Zoom out to see the rest: {k + 1} connections ({fmtMi(km)} mi) get it to 80%.
+            </p>
+          )}
+          <details className="bbn-tour-how">
+            <summary>How it works</summary>
+            <p>
+              LinkBikeNet takes the biggest piece and the second-biggest and adds the shortest street connection between them.
+              Then it repeats, joining the next-biggest piece each time, until everything connects.
+            </p>
+          </details>
         </>
       );
       break;

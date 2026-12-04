@@ -697,6 +697,13 @@ html.bbn-shell .site-footer {
   margin-bottom: 10px;
 }
 
+.bbn-tour-how summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--bbn-muted);
+  margin-bottom: 6px;
+}
+
 .bbn-tour-cite {
   border-top: 1px solid var(--bbn-line);
   padding-top: 8px;

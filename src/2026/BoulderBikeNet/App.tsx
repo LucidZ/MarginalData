@@ -12,7 +12,7 @@ import { DEFAULT_TOOL, toolName, toolTitle } from "./style";
 import NetworkPanel from "./NetworkPanel";
 import RoutePanel, { EXAMPLES, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
-import Tour, { TOUR, TOUR_FIX_RANK, TOUR_MI, TOUR_RIDE } from "./Tour";
+import Tour, { TOUR, TOUR_EXAMPLE, TOUR_MI, TOUR_RIDE } from "./Tour";
 import "./App.css";
 
 type Mode = "network" | "route";
@@ -299,11 +299,13 @@ export default function App() {
 
   // Tour: each step sets the map from scratch, so Back and Next land on the same picture
   const anim = useRef(0);
+  const exTimer = useRef(0);
   // Core of town (the city boundary also takes in outlying open space and the reservoir)
   const fitCity = () => map?.fitBounds(L.latLngBounds([39.978, -105.285], [40.06, -105.212]), reveal());
   const goTour = (i: number) => {
     if (!data) return;
     cancelAnimationFrame(anim.current);
+    clearTimeout(exTimer.current);
     const step = TOUR[i];
     setTour(i);
     setPhoto(null);
@@ -312,10 +314,14 @@ export default function App() {
     setMode(step === "ride" ? "route" : "network");
     const tool = step === "fix" ? "fix" : step === "link" ? "link" : step === "agree" ? "agree" : DEFAULT_TOOL;
     setViewRaw({ ...INITIAL_VIEW, tool, mi: TOUR_MI });
-    if (step === "fix") {
-      const p = toolFeatures(data, DEFAULT_VERSION, "fix")[TOUR_FIX_RANK - 1];
-      if (p) return pick({ tool: "fix", p, rank: TOUR_FIX_RANK });
-    }
+    // Each tool card zooms to one example recommendation (Extend's after its build order grows in)
+    const ex = step in TOUR_EXAMPLE ? TOUR_EXAMPLE[step as keyof typeof TOUR_EXAMPLE] : null;
+    const showExample = () => {
+      if (!ex) return;
+      const p = toolFeatures(data, DEFAULT_VERSION, ex[0])[ex[1] - 1];
+      if (p) pick({ tool: ex[0], p, rank: ex[1] });
+    };
+    if (ex && step !== "extend") return showExample();
     if (step === "ride") {
       setProfile("balanced");
       setSidewalkPref("road");
@@ -330,10 +336,11 @@ export default function App() {
         const mi = Math.round(2 * TOUR_MI * Math.min(1, (t - t0) / ms)) / 2;
         setViewRaw((v) => (v.mi === mi ? v : { ...v, mi }));
         if (mi < TOUR_MI) anim.current = requestAnimationFrame(tick);
+        else exTimer.current = window.setTimeout(showExample, 600);
       };
       setViewRaw((v) => ({ ...v, mi: 0 }));
       anim.current = requestAnimationFrame(tick);
-    }
+    } else showExample();
   };
   const startTour = () => {
     if (phone) setSnap("half");
@@ -342,6 +349,7 @@ export default function App() {
   // Leaving the tour puts everything back to the page defaults; finishing opens an empty route
   const endTour = (toRoute: boolean) => {
     cancelAnimationFrame(anim.current);
+    clearTimeout(exTimer.current);
     setTour(null);
     setPhoto(null);
     setSelected(null);
