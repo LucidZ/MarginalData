@@ -12,7 +12,7 @@ import { DEFAULT_TOOL, toolName, toolTitle } from "./style";
 import NetworkPanel from "./NetworkPanel";
 import RoutePanel, { EXAMPLES, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
-import Tour, { TOUR, TOUR_MI, TOUR_RIDE } from "./Tour";
+import Tour, { TOUR, TOUR_FIX_RANK, TOUR_MI, TOUR_RIDE } from "./Tour";
 import "./App.css";
 
 type Mode = "network" | "route";
@@ -313,8 +313,8 @@ export default function App() {
     const tool = step === "fix" ? "fix" : step === "link" ? "link" : step === "agree" ? "agree" : DEFAULT_TOOL;
     setViewRaw({ ...INITIAL_VIEW, tool, mi: TOUR_MI });
     if (step === "fix") {
-      const p = toolFeatures(data, DEFAULT_VERSION, "fix")[0];
-      if (p) return pick({ tool: "fix", p, rank: 1 });
+      const p = toolFeatures(data, DEFAULT_VERSION, "fix")[TOUR_FIX_RANK - 1];
+      if (p) return pick({ tool: "fix", p, rank: TOUR_FIX_RANK });
     }
     if (step === "ride") {
       setProfile("balanced");

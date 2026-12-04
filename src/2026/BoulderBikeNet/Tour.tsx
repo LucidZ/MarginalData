@@ -9,7 +9,10 @@ import { fmtLen, fmtMi, toolName } from "./style";
 
 export const TOUR = ["credits", "today", "extend", "fix", "link", "agree", "ride"] as const;
 export type TourStep = (typeof TOUR)[number];
-export const TOUR_MI = 19; // Extend's build order shown in the tour (the page default)
+export const TOUR_MI = 19; // Grow's build order shown in the tour (the page default)
+// Fix gap shown in the tour (1-based). #1 Harvard Lane is a 1-mile loop whose east end is a 22 m dead-end
+// cycleway stub, which reads as a data quirk; #3 (Valmont at Foothills) is a typical short gap.
+export const TOUR_FIX_RANK = 3;
 export const TOUR_RIDE = 1; // EXAMPLES index: North Boulder -> CU campus
 
 interface Paper {
@@ -82,14 +85,11 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
       body = (
         <>
           <p>
-            The recommendations on this map come from{" "}
-            <a href="https://bikenetkit.org" {...ext}>BikeNetKit</a>: free, open-source tools for planning bike networks, built at
-            the Networks, Data and Society (NERDS) group at the IT University of Copenhagen by Michael Szell (lead), Carlson M.
-            Büth, Manuel Knepper, Mariana Pessoa, Clément Sebastiao and Anastassia Vybornova.
+            The ideas on this map come from <a href="https://bikenetkit.org" {...ext}>BikeNetKit</a>, a collection of free and open-source
+            bike-network planning tools from the IT University of Copenhagen.
           </p>
           <p>
-            Each tool turns a published research method into software anyone can run on their own city. This tour runs three of
-            them on Boulder and shows how each one decides.
+            I created this page to explore the tools on my home city of Boulder, Colorado. 
           </p>
         </>
       );
@@ -100,28 +100,30 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
         <>
           <p>
             The blue lines are Boulder's protected bike network: {fmtMi(data.protected_m.bike)} mi of off-street paths and
-            separated tracks, as mapped in OpenStreetMap. Painted lanes and quiet streets don't count.
+            separated tracks, as mapped in OpenStreetMap. That's the backbone that makes Boulder one of the best US cities to
+            ride in.
           </p>
-          <p>Each tool asks a different question about where protection is missing.</p>
           <p className="bbn-muted bbn-small">
-            Their answers are suggestions computed from map data, not plans by the city or by BikeNetKit.
+            Painted lanes and quiet streets help too, but the BikeNetKit tools only count protected paths.
           </p>
+          <p>Each tool takes a slightly different approach to answer the same question: where would more protection help most?</p>
         </>
       );
       break;
     case "extend": {
       const f = feats("grow_existing");
-      title = "1. Extend today's network";
-      ask = "Where should the next mile go?";
+      title = "Tool 1: GrowBikeNet";
+      ask = "Where should the next mile of path be built?";
       body = (
         <>
           <p>
-            GrowBikeNet scatters points about a mile apart across the city, plus points every half mile along today's paths. It
-            joins neighboring points into a mesh and routes each link on real streets, using existing paths where it can.
+            <b>How it works:</b> GrowBikeNet scatters points about a mile apart across the city, plus points every half mile
+            along today's paths. It joins neighboring points into a mesh and routes each link on real streets, using existing
+            paths where it can. Then it ranks the links by how many of the shortest trips between all the points would use each
+            one. The busiest links get built first.
           </p>
           <p>
-            Then it ranks the links by how many of the shortest trips between all the points would use each one. The busiest
-            links get built first: here {list(f.slice(0, 3).map(toolName))}.
+            <b>What it recommends:</b> start with {list(f.slice(0, 3).map(toolName))}.
           </p>
           <p className="bbn-muted bbn-small">The map shows the first {TOUR_MI} mi of that build order.</p>
         </>
@@ -129,20 +131,23 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
       break;
     }
     case "fix": {
-      const g = feats("fix")[0] as FixProps | undefined;
-      title = "2. Close the worst gaps";
+      const g = feats("fix")[TOUR_FIX_RANK - 1] as FixProps | undefined;
+      title = "Tool 2: FixBikeNet";
       ask = "Which gaps should we close first?";
       body = (
         <>
           <p>
-            FixBikeNet looks for spots where protected paths come within half a mile of each other but the street between them
-            has no protection at all.
+            <b>How it works:</b> FixBikeNet looks for spots where protected paths come within half a mile of each other but the
+            street between them isn't protected yet. To rank those gaps, it simulates short rides, up to about 1.5 miles from
+            300 random starting spots, where an unprotected street counts as 1.5× its length. The gaps with the most of that
+            riding through them come first.
           </p>
-          <p>
-            To rank those gaps, it simulates short rides, up to about 1.5 miles from 300 random starting spots, where an
-            unprotected street counts as 1.5× its length. The gaps with the most of that riding through them come first.
-          </p>
-          {g && <p>Top of the list: {toolName(g)}, a {fmtLen(g.length)} gap. The card on the map opens it in Street View.</p>}
+          {g && (
+            <p>
+              <b>What it recommends:</b> number {TOUR_FIX_RANK} on the list is {toolName(g)}, a {fmtLen(g.length)} gap. The card on the map opens it
+              in Street View.
+            </p>
+          )}
         </>
       );
       break;
@@ -151,20 +156,21 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
       const f = feats("link") as { link_length: number; share_after: number }[];
       const k = f.findIndex((p) => p.share_after >= 80);
       const km = f.slice(0, k + 1).reduce((m, p) => m + p.link_length, 0);
-      title = "3. Connect isolated pieces";
+      title = "Tool 3: LinkBikeNet";
       ask = "How do we join up the pieces?";
       body = (
         <>
           <p>
-            Boulder's protected paths aren't one network. They come in many separate pieces, from long greenways to short stubs.
+            Boulder's protected paths come in many pieces, from long greenways like the Boulder Creek Path to short connectors.
+            Joining them would make the whole network more useful.
           </p>
           <p>
-            LinkBikeNet takes the biggest piece and the second-biggest and adds the shortest street connection between them. Then
-            it repeats, joining the next-biggest piece each time, until everything connects.
+            <b>How it works:</b> LinkBikeNet takes the biggest piece and the second-biggest and adds the shortest street
+            connection between them. Then it repeats, joining the next-biggest piece each time, until everything connects.
           </p>
           {f[0] && k >= 0 && (
             <p>
-              After the first link, {Math.round(f[0].share_after)}% of the paths form one network. {k + 1} links ({fmtMi(km)} mi)
+              <b>What it recommends:</b> after the first link, {Math.round(f[0].share_after)}% of the paths form one network. {k + 1} links ({fmtMi(km)} mi)
               get it to 80%.
             </p>
           )}
@@ -199,7 +205,7 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
         <>
           <p>
             {x.a} to {x.b}, on the Balanced route style. The dashed black line is today's route; the solid one is the route with
-            Extend's first {TOUR_MI} mi built, new path in green.
+            Grow's first {TOUR_MI} mi built, new path in green.
           </p>
           {T && R ? (
             <div className="bbn-delta">
@@ -208,7 +214,7 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
           ) : (
             <div className="bbn-empty">{ride.loading ? "Loading Boulder's street network…" : "Couldn't route this ride."}</div>
           )}
-          <p>Now try yours: pick any two places in Boulder, a route style, and any of the methods.</p>
+          <p>Now try your own ride: pick any two places in Boulder, a route style, and any of the methods.</p>
         </>
       );
       break;

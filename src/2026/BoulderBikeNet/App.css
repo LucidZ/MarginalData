@@ -693,8 +693,7 @@ html.bbn-shell .site-footer {
 }
 
 .bbn-panel .bbn-tour-ask {
-  font-style: italic;
-  color: var(--bbn-muted);
+  font-weight: 600;
   margin-bottom: 10px;
 }
 

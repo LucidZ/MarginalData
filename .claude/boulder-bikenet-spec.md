@@ -370,13 +370,13 @@ building a winter toggle.
   styles-tie note, LODES dropped from attribution, list numbers aligned on wrapped names.
 - Tests: `tests/bikenet-plan-check.mjs` (new) + `tests/bikenet-page-check.mjs`, both pass, no errors.
 
-## Guided tour (2026-11-23, uncommitted)
+## Guided tour (2026-11-23, `976bd6d`, pushed)
 - Lucas: offer a tour for the generic Boulder redditor (offered via a button, not auto-launched), credit the BikeNetKit
   authors as the intro, explain how/why each method recommends, end on an **empty** route so people plot their own.
   Crash data stays under Advanced (not in the tour).
 - `Tour.tsx` (card) + `goTour`/`endTour` in `App.tsx` (each step sets the map from scratch, so Back = same picture).
   Steps: credits → today (recs hidden: `useNetworkLayers(..., recs)`) → Extend (slider grows 0.5 → 19 mi over 2.4 s,
-  skipped with reduced motion) → Fix (#1 gap selected + Street View card) → Link → agree → North Boulder → CU
+  skipped with reduced motion) → Fix (#3 gap Valmont @ Foothills selected + Street View card; `TOUR_FIX_RANK` — #1 Harvard Ln is a 1-mile loop at Table Mesa & Broadway whose east end is a 22 m dead-end cycleway stub, read as a quirk) → Link → agree → North Boulder → CU
   with the plan built (60% → 96% off road). "Plot your own route" = route mode, inputs empty, From focused (desktop);
   Skip / Esc = network defaults. Graph prefetched when the tour opens. Nav row sticky (phone half sheet).
   City steps frame a fixed core box (the boundary includes outlying open space -> zoom 12).

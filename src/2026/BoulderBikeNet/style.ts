@@ -28,7 +28,7 @@ export const REC_DARK = "#0f6b30"; // agree: stretches every method picked
 // Plain-language names first; the BikeNetKit tool name goes in the description
 export const TOOLS: Record<ToolId, { label: string; listTitle: string; desc: string; color: string }> = {
   grow_existing: {
-    label: "Extend today's network",
+    label: "Grow from what's there",
     listTitle: "First 10 links to build",
     desc: "GrowBikeNet, extending what exists: adds protected links one at a time, most useful first, starting from Boulder's current paths.",
     color: REC_COLOR,
@@ -40,7 +40,7 @@ export const TOOLS: Record<ToolId, { label: string; listTitle: string; desc: str
     color: REC_COLOR,
   },
   fix: {
-    label: "Close the worst gaps",
+    label: "Close the gaps between paths",
     listTitle: "Top 10 gaps",
     desc: "FixBikeNet: short missing pieces between protected paths, ranked by how much riding they'd unlock.",
     color: REC_COLOR,
@@ -54,7 +54,7 @@ export const TOOLS: Record<ToolId, { label: string; listTitle: string; desc: str
   agree: {
     label: "Where the methods agree",
     listTitle: "Stretches they agree on",
-    desc: "Streets picked by at least two of Extend, Close the gaps and Connect. Dark green: all of them.",
+    desc: "Streets picked by at least two of Grow, Close the gaps and Connect. Dark green: all of them.",
     color: REC_COLOR,
   },
 };
