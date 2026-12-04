@@ -395,9 +395,10 @@ export default function App() {
           ) : (
           <>
           <p className="bbn-muted">
-            Where should Boulder build next, and how does your own ride look today? Recommendations from{" "}
-            <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>. Click any line or spot to
-            open it in Google Street View.
+            Boulder is consistently ranked among the most bike-friendly cities in the US. So where would it build next to get
+            even better, and how does your own ride look today? Recommendations from{" "}
+            <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning
+            tools from Copenhagen. Click any line or spot to open it in Google Street View.
           </p>
           <button className="bbn-btn bbn-btn-go bbn-tour-offer" onClick={startTour} disabled={!data}>
             New here? Take the 1-minute tour
