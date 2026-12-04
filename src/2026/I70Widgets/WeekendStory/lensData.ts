@@ -5,7 +5,7 @@ import { DOW_SHORT, sum, type Dir, type Prof, type Profiles } from "../HeroCurve
 // step can lay over them. Every chart runs 3am to 3am, so the night's
 // stragglers count with the day they belong to.
 
-export type ChartId = "sat" | "friSun" | "thuMon" | "week";
+export type ChartId = "sat" | "friSun" | "thuMon" | "thuTue" | "week";
 
 /**
  * One hour's bar picked out: a departure. `tag` names it on the chart in
@@ -24,14 +24,16 @@ export interface Pick {
  * One step's gold layer. peak: each day's busiest-hour bar, or with `top`
  * just the chart's busiest hour for today and 1996. gap: the cars today adds
  * over 1996, limited to `ranges` (series hours [from, to)) when given (over a
- * shaded window unless `shade` is false). pick: whole bars at chosen hours,
+ * shaded window unless `shade` is false, or over its own `windows`). pick: whole bars at chosen hours,
  * with 1996's bar at the same hour behind each when `then`, and the holiday
- * weekend's line over `holidayLine.days` one way.
+ * weekend's line over `holidayLine.days` one way. window: shaded hours only
+ * (when the gold is a real weekend's line).
  */
 export type Highlight =
   | { kind: "peak"; dirs: Dir[]; top?: boolean }
-  | { kind: "gap"; dirs: Dir[]; ranges?: [number, number][]; shade?: boolean }
-  | { kind: "pick"; picks: Pick[]; then?: boolean; holidayLine?: { dir: Dir; days: number[] } };
+  | { kind: "gap"; dirs: Dir[]; ranges?: [number, number][]; shade?: boolean; windows?: [number, number][] }
+  | { kind: "pick"; picks: Pick[]; then?: boolean; holidayLine?: { dir: Dir; days: number[] } }
+  | { kind: "window"; windows: [number, number][] };
 
 /** Hours each chart starts after midnight. */
 export const OFFSET = 3;
@@ -41,12 +43,14 @@ export const CHARTS: Record<ChartId, { label: string; dows: number[] }> = {
   sat: { label: "Saturday", dows: [6] },
   friSun: { label: "Fri–Sun", dows: [5, 6, 0] },
   thuMon: { label: "Thu–Mon", dows: [4, 5, 6, 0, 1] },
-  // The sandbox's whole week, Wednesday to Tuesday so the weekend sits in the middle.
+  // The storm weekend's trip home ran into Tuesday.
+  thuTue: { label: "Thu–Tue", dows: [4, 5, 6, 0, 1, 2] },
+  // The whole week, Wednesday to Tuesday so the weekend sits in the middle (its last night runs into
+  // Wednesday's early hours, read from the same average Wednesday).
   week: { label: "Wed–Tue", dows: [3, 4, 5, 6, 0, 1, 2] },
 };
-/** The story's own charts (the week is the sandbox's). */
-export type StoryChart = Exclude<ChartId, "week">;
-export const CHART_IDS: StoryChart[] = ["sat", "friSun", "thuMon"];
+export type StoryChart = ChartId;
+export const CHART_IDS: StoryChart[] = ["sat", "friSun", "thuMon", "thuTue", "week"];
 
 /** Clock hour (0–23) of an index into a chart's series. */
 export const clockHour = (i: number) => (i + OFFSET) % 24;
@@ -191,7 +195,9 @@ export const buildFacts = (profiles: Profiles, holiday: Profiles, first: number,
 };
 
 // Thu–Mon days.
-export const TM = { thu: 0, fri: 1, sat: 2, sun: 3, mon: 4 };
+export const TM = { thu: 0, fri: 1, sat: 2, sun: 3, mon: 4, tue: 5 };
+// Wed–Tue days.
+export const WK = { wed: 0, thu: 1, fri: 2, sat: 3, sun: 4, mon: 5, tue: 6 };
 
 /**
  * The departure hours the day-off beats compare (series hours on Thu–Mon):

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { fmtInt } from "../../I70Crossfilter/format";
 import { fmtPct } from "../HeroCurve/heroData";
 import { POPULATION } from "../PopVsWeekend/population";
-import { clockHour, dayName, departures, TM, topPeak, type ChartId, type Facts, type Highlight } from "./lensData";
+import { clockHour, dayName, departures, TM, topPeak, WK, type ChartId, type Facts, type Highlight } from "./lensData";
+import type { Storm } from "./realData";
 
 // What the chart shows at each step and the one sentence beside it. Three
 // charts (Saturday → Fri–Sun → Thu–Mon), 1996 against today; each step adds
@@ -10,17 +11,28 @@ import { clockHour, dayName, departures, TM, topPeak, type ChartId, type Facts, 
 // and today on each chart, 3am to 3am), so they follow whichever season
 // `last` is in index.tsx.
 
+/** What a step's sentence and highlight can read besides the averages. */
+export interface Ctx {
+  first: number;
+  last: number;
+  storm: Storm | null;
+}
+
 export interface Step {
   chart: ChartId;
   /** "today" keeps 1996 as the dashed reference. */
   season: "first" | "today";
   /** A function where the hours it picks out come from the data. */
-  hl: Highlight | null | ((f: Facts) => Highlight);
+  hl: Highlight | null | ((f: Facts, c: Ctx) => Highlight | null);
+  /** Hides the dashed 1996 reference on a "today" step (beats that compare hours within today). */
+  noThen?: boolean;
+  /** Green becomes the average holiday weekend and the real storm weekend is drawn over it in gold. */
+  storm?: boolean;
   /** Scrolling from this step to the next plays the seasons from 1996 to today. */
   scrub?: boolean;
   /** Scrolling from this step to the next widens this chart's days out to the next step's chart. */
   zoom?: boolean;
-  text: (f: Facts, yrs: { first: number; last: number }) => ReactNode;
+  text: (f: Facts, c: Ctx) => ReactNode;
 }
 
 const clock = (i: number) => {
@@ -42,12 +54,27 @@ const DAY_LONG: Record<string, string> = { Fri: "Friday", Sat: "Saturday", Sun: 
 /** A Fri–Sun day index as a full name. */
 const dayLong = (d: number) => DAY_LONG[dayName("friSun", d)] ?? dayName("friSun", d);
 const Gold = ({ children }: { children: ReactNode }) => <span className="i70s-gold">{children}</span>;
+/** "1,000": to the nearest hundred, for counts quoted as "about". */
+const about = (v: number) => fmtInt(Math.round(v / 100) * 100);
+/** "16½ inches". */
+const inches = (v: number) => `${Math.floor(v)}${v % 1 >= 0.5 ? "½" : ""} inches`;
+const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 
 // Saturday hours westbound (index 0 = 3am): 7am–5pm, the high plateau, and 6–7am, the early start.
 const SAT_DAY: [number, number][] = [[4, 14]];
 const SAT_EARLY: [number, number][] = [[3, 4]];
 // Saturday eastbound: 10am–6pm, the day's return leaving early.
 const SAT_EB_MID: [number, number][] = [[7, 15]];
+// Thu–Mon: the two weekdays either side of the weekend, 3am to 3am.
+const TM_THU: [number, number] = [TM.thu * 24, (TM.thu + 1) * 24];
+const TM_MON: [number, number] = [TM.mon * 24, (TM.mon + 1) * 24];
+// Wed–Tue: the weekdays, Monday to Thursday (Wed and Thu at the start, Mon and Tue at the end).
+const WK_WEEKDAYS: [number, number][] = [
+  [WK.wed * 24, (WK.thu + 1) * 24],
+  [WK.mon * 24, (WK.tue + 1) * 24],
+];
+/** Vehicles both ways over some of a chart's days. */
+const daysTotal = (s: Facts["week"]["now"], days: number[]) => days.reduce((a, d) => a + s.dayDir.wb[d] + s.dayDir.eb[d], 0);
 
 /** City of Denver, the one population series that reaches back to 1996. */
 export const popGrowth = (first: number) => {
@@ -185,6 +212,44 @@ export const STEPS: Step[] = [
   {
     chart: "thuMon",
     season: "today",
+    hl: { kind: "gap", dirs: ["wb", "eb"], ranges: [TM_THU, TM_MON], shade: false },
+    zoom: true,
+    text: (f, { first }) => {
+      const [t, n] = [f.thuMon.then, f.thuMon.now];
+      const wkd = (s: typeof t) => [TM.fri, TM.sat, TM.sun].reduce((a, d) => a + s.dayDir.wb[d] + s.dayDir.eb[d], 0);
+      const edges = (s: typeof t) => [TM.thu, TM.mon].reduce((a, d) => a + s.dayDir.wb[d] + s.dayDir.eb[d], 0);
+      return (
+        <>
+          And the weekend is spilling over. Since {first}, Friday to Sunday traffic grew {pctWord(wkd(t), wkd(n))}, but
+          Thursday and Monday <Gold>{grew(edges(t), edges(n))}</Gold>.
+        </>
+      );
+    },
+  },
+  {
+    chart: "week",
+    season: "today",
+    hl: { kind: "gap", dirs: ["wb", "eb"], ranges: WK_WEEKDAYS, shade: false },
+    zoom: true,
+    text: (f, { first }) => {
+      const [t, n] = [f.week.then, f.week.now];
+      const weekdays = [WK.mon, WK.tue, WK.wed, WK.thu];
+      // A Wednesday today against a Friday then.
+      const wed = n.dayDir.wb[WK.wed] + n.dayDir.eb[WK.wed];
+      const fri = t.dayDir.wb[WK.fri] + t.dayDir.eb[WK.fri];
+      const likeFri = Math.abs(wed / fri - 1) < 0.08;
+      return (
+        <>
+          Over the whole week, Monday to Thursday traffic <Gold>{grew(daysTotal(t, weekdays), daysTotal(n, weekdays))}</Gold>
+          {likeFri ? `: a winter Wednesday now carries about as many cars as a Friday did in ${first}.` : "."}
+        </>
+      );
+    },
+  },
+  {
+    chart: "thuMon",
+    season: "today",
+    noThen: true,
     hl: null,
     text: () => (
       <>
@@ -195,6 +260,7 @@ export const STEPS: Step[] = [
   {
     chart: "thuMon",
     season: "today",
+    noThen: true,
     hl: (f) => {
       const d = departures(f);
       return { kind: "pick", picks: [{ dir: "wb", i: d.thuUp }, { dir: "wb", i: d.friUp }] };
@@ -213,6 +279,7 @@ export const STEPS: Step[] = [
   {
     chart: "thuMon",
     season: "today",
+    noThen: true,
     hl: (f) => {
       const d = departures(f);
       return { kind: "pick", picks: [{ dir: "eb", i: d.sunHome }, { dir: "eb", i: d.monHome }] };
@@ -234,6 +301,7 @@ export const STEPS: Step[] = [
   {
     chart: "thuMon",
     season: "today",
+    noThen: true,
     hl: (f) => {
       const d = departures(f);
       return {
@@ -259,18 +327,45 @@ export const STEPS: Step[] = [
   {
     chart: "thuMon",
     season: "today",
-    hl: (f) => {
-      const d = departures(f);
-      return { kind: "pick", picks: [{ dir: "wb", i: d.thuUp }, { dir: "eb", i: d.monHome }], then: true };
-    },
-    text: (f, { first }) => {
-      const d = departures(f);
-      const [t, n] = [f.thuMon.then, f.thuMon.now];
+    storm: true,
+    hl: null,
+    text: (_, { storm }) =>
+      storm && (
+        <>
+          But averages hide the weekends that go wrong. On MLK weekend {storm.yr}, {inches(storm.snow)} of snow fell in{" "}
+          {storm.station}.
+        </>
+      ),
+  },
+  {
+    chart: "thuMon",
+    season: "today",
+    storm: true,
+    zoom: true,
+    hl: (_, { storm }) => (storm?.shut ? { kind: "window", windows: [storm.shut] } : null),
+    text: (_, { storm }) => {
+      if (!storm) return null;
+      const n = storm.shut ? storm.shut[1] - storm.shut[0] : 0;
       return (
         <>
-          And the quiet days are filling up. Since {first}, Thursday at {clock(d.thuUp)} heading up has{" "}
-          <Gold>{grew(t.wb[d.thuUp], n.wb[d.thuUp])}</Gold>, and Monday at {clock(d.monHome)} heading home{" "}
-          <Gold>{grew(t.eb[d.monHome], n.eb[d.monHome])}</Gold>.
+          Over Sunday and Monday, <Gold>{fewer(storm.sunMon.usual, storm.sunMon.storm)}</Gold> cars headed home.
+          {n > 0 && <> Not because the drive was easy: on Monday the tunnel closed for {WORDS[n] ?? n} hours.</>}
+        </>
+      );
+    },
+  },
+  {
+    chart: "thuTue",
+    season: "today",
+    storm: true,
+    hl: { kind: "window", windows: [[TM.tue * 24, (TM.tue + 1) * 24]] },
+    text: (_, { storm }) => {
+      if (!storm) return null;
+      const r = storm.tue.storm / storm.tue.holMon;
+      return (
+        <>
+          Many waited it out. On Tuesday, <Gold>{about(storm.tue.storm)}</Gold> cars headed home,{" "}
+          {Math.abs(r - 1) < 0.08 ? "about as many as on a typical holiday Monday." : `${Math.round(r * 100)}% of a typical holiday Monday.`}
         </>
       );
     },

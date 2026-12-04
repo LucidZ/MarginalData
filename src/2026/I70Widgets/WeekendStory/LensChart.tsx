@@ -23,7 +23,7 @@ interface Props {
   showTrail: boolean;
   hl: Highlight | null;
   height: number;
-  /** Mid-zoom: t = 0 frames just `from`'s days (a run within this chart's), t = 1 the whole chart. */
+  /** Mid-zoom: t = 0 frames just `from`'s days (a run within this chart's), t = 1 the whole chart. Zooming in runs t 1 → 0. */
   zoom?: { from: ChartId; t: number } | null;
   /** Holiday-weekend profiles, keyed like `profiles`, for holiday picks and the holiday line. */
   holiday?: Profiles | null;
@@ -31,11 +31,25 @@ interface Props {
   seasonName?: (yr: number) => string;
   /** The holiday line's name in the tooltip (the page's key names it on the chart). */
   holidayName?: string;
-  /** Fixes this chart's vehicle scale (per direction), so switching profiles doesn't rescale it. */
+  /** Fixes the vehicle scale (per direction, every chart incl. mid-zoom), so switching profiles doesn't rescale it. */
   yMax?: number;
+  /** One real weekend over the averages: a gold line both ways, drawn in left to right as `reveal` goes 0 → 1. */
+  eventLine?: { wb: number[] | null; eb: number[] | null; reveal: number; name: string } | null;
+  /** What the counts are, for the axis ("Avg. vehicles per hour" by default; a real weekend's aren't averages). */
+  valueLabel?: string;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const fmtNum = (v: number | undefined) => (v != null && Number.isFinite(v) ? fmtInt(v) : "–");
+
+/** A chart's hourly scale (one direction) over every season in `profiles`, with headroom; missing hours skipped. */
+export const chartYMax = (profiles: Profiles, chart: ChartId) => {
+  let mx = 1;
+  for (const yr of profiles.keys())
+    for (const dir of ["wb", "eb"] as const)
+      for (const v of lensSeries(profiles, yr, CHARTS[chart].dows, dir) ?? []) if (v > mx) mx = v;
+  return mx * 1.08;
+};
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 export default function LensChart({
@@ -51,6 +65,8 @@ export default function LensChart({
   seasonName = String,
   holidayName = "Holiday weekends",
   yMax,
+  valueLabel = "Avg. vehicles per hour",
+  eventLine = null,
 }: Props) {
   const [hoverX, setHoverX] = useState<number | null>(null);
   const [wrapRef, width] = useContainerWidth<HTMLDivElement>();
@@ -106,16 +122,10 @@ export default function LensChart({
   // Hourly scale fixed per chart over every season, so it holds still during the scrub.
   const yMaxOf = useMemo(() => {
     const out = {} as Record<ChartId, number>;
-    for (const id of Object.keys(CHARTS) as ChartId[]) {
-      let mx = 1;
-      for (const yr of years)
-        for (const dir of ["wb", "eb"] as const)
-          for (const v of lensSeries(profiles, yr, CHARTS[id].dows, dir) ?? []) mx = Math.max(mx, v);
-      out[id] = mx * 1.08;
-    }
+    for (const id of Object.keys(CHARTS) as ChartId[]) out[id] = chartYMax(profiles, id);
     return out;
-  }, [profiles, years]);
-  const yMaxFor = (id: ChartId) => (id === chart && yMax ? yMax : yMaxOf[id]);
+  }, [profiles]);
+  const yMaxFor = (id: ChartId) => yMax ?? yMaxOf[id];
   const niceTop = (id: ChartId) => scaleLinear([-yMaxFor(id), yMaxFor(id)], [1, 0]).nice().domain()[1];
 
   // The hours in view: all of them, or mid-zoom, `from`'s days widening out to the chart's.
@@ -129,11 +139,23 @@ export default function LensChart({
   const y = zoom
     ? scaleLinear([-1, 1].map((k) => k * lerp(niceTop(zoom.from), niceTop(chart), zt)), [height - m.bottom, m.top])
     : scaleLinear([-yMaxFor(chart), yMaxFor(chart)], [height - m.bottom, m.top]).nice();
-  // Each hour's count is drawn flat across its hour, since that's what it counts: a step per hour,
-  // the last value repeated at the end so the final hour gets its full width.
+  // Each hour's count is drawn flat across its hour, since that's what it counts: a step per hour.
+  // Points are [hour, count]; one past the last hour closes its step. A missing hour (NaN) ends the
+  // step before it and breaks the line until the next recorded hour.
+  const stepPoints = (vals: number[], from: number, to: number) => {
+    const pts: [number, number][] = [];
+    for (let t = from; t < to; t++) {
+      if (Number.isFinite(vals[t])) pts.push([t, vals[t]]);
+      else if (t > from && Number.isFinite(vals[t - 1])) pts.push([t, vals[t - 1]], [t, NaN]);
+    }
+    if (to > from && Number.isFinite(vals[to - 1])) pts.push([to, vals[to - 1]]);
+    return pts;
+  };
   const path = (vals: number[] | null, sign: 1 | -1) =>
     vals
-      ? (line<number>((_, i) => x(i), (v) => y(sign * v)).curve(curveStepAfter)([...vals, vals[vals.length - 1]]) ?? "")
+      ? (line<[number, number]>((p) => x(p[0]), (p) => y(sign * p[1]))
+          .defined((p) => Number.isFinite(p[1]))
+          .curve(curveStepAfter)(stepPoints(vals, 0, vals.length)) ?? "")
       : "";
 
   const curWb = series(cur, "wb");
@@ -144,17 +166,14 @@ export default function LensChart({
   const bars = (dir: Dir, [from, to]: [number, number]) => {
     const v = series(cur, dir);
     if (!v) return "";
-    const ts: number[] = [];
-    for (let t = Math.max(from, 0); t <= Math.min(to, v.length); t++) ts.push(t);
-    // The closing point repeats the range's last hour.
-    const hr = (t: number) => Math.min(t, to - 1, v.length - 1);
     const sign = dir === "wb" ? 1 : -1;
     return (
-      area<number>()
+      area<[number, number]>()
         .curve(curveStepAfter)
-        .x((t) => x(t))
+        .defined((p) => Number.isFinite(p[1]))
+        .x((p) => x(p[0]))
         .y0(y(0))
-        .y1((t) => y(sign * v[hr(t)]))(ts) ?? ""
+        .y1((p) => y(sign * p[1]))(stepPoints(v, Math.max(from, 0), Math.min(to, v.length))) ?? ""
     );
   };
 
@@ -261,9 +280,8 @@ export default function LensChart({
             <rect x={m.left - 2} y={0} width={Math.max(0, width - m.right - m.left + 4)} height={height} />
           </clipPath>
           <g clipPath={`url(#${clipId})`}>
-            {/* gap: shaded window when it has one, under everything */}
-            {gap?.shade !== false &&
-              gap?.ranges?.map(([from, to]) => (
+            {/* gap: shaded window when it has one (its own `windows`, else its ranges), under everything */}
+            {(hl?.kind === "window" ? hl.windows : (gap?.windows ?? (gap?.shade !== false ? gap?.ranges : undefined)))?.map(([from, to]) => (
                 <rect key={from} className="i70s-window" x={x(from)} width={x(to) - x(from)} y={m.top} height={height - m.bottom - m.top} />
               ))}
 
@@ -334,12 +352,12 @@ export default function LensChart({
             textAnchor="middle"
             dominantBaseline="middle"
           >
-            Avg. vehicles per hour
+            {valueLabel}
           </text>
-          {/* day dividers and names; mid-zoom the names fade in as the other days arrive */}
-          <g clipPath={`url(#${clipId})`} opacity={zoom ? zt : 1}>
+          {/* day dividers and names; mid-zoom the names of the days outside `from`'s fade with them */}
+          <g clipPath={`url(#${clipId})`}>
             {dows.map((_, d) => (
-              <g key={d}>
+              <g key={d} opacity={zoom && !fromDows.includes(dows[d]) ? zt : 1}>
                 {d > 0 && <line x1={x(d * 24)} x2={x(d * 24)} y1={m.top} y2={height - m.bottom} stroke="var(--baseline)" />}
                 {multi && (
                   <text className="i70w-direct" x={x(d * 24 + 12)} y={m.top - 28} textAnchor="middle">
@@ -391,6 +409,19 @@ export default function LensChart({
             )}
             <path d={path(curWb, 1)} fill="none" stroke="var(--now)" strokeWidth={2.5} strokeLinejoin="round" />
             <path d={path(curEb, -1)} fill="none" stroke="var(--now)" strokeWidth={2.5} strokeLinejoin="round" />
+
+            {/* one real weekend, gold, drawn in from the left */}
+            {eventLine && eventLine.reveal > 0 && (
+              <>
+                <clipPath id={`${clipId}-ev`}>
+                  <rect x={m.left - 2} y={0} width={Math.max(0, (width - m.right - m.left + 4) * eventLine.reveal)} height={height} />
+                </clipPath>
+                <g className="i70s-event" clipPath={`url(#${clipId}-ev)`}>
+                  <path d={path(eventLine.wb, 1)} />
+                  <path d={path(eventLine.eb, -1)} />
+                </g>
+              </>
+            )}
 
             {/* the holiday weekend over its days, gold, on top of today's line */}
             {holLine && holVals && (
@@ -489,8 +520,8 @@ export default function LensChart({
           {hoverI != null && (
             <g>
               <line x1={x(hoverI + 0.5)} x2={x(hoverI + 0.5)} y1={m.top} y2={height - m.bottom} stroke="var(--baseline)" />
-              {curWb && <circle cx={x(hoverI + 0.5)} cy={y(curWb[hoverI])} r={4} fill="var(--now)" stroke="var(--surface-1)" strokeWidth={2} />}
-              {curEb && <circle cx={x(hoverI + 0.5)} cy={y(-curEb[hoverI])} r={4} fill="var(--now)" stroke="var(--surface-1)" strokeWidth={2} />}
+              {curWb && Number.isFinite(curWb[hoverI]) && <circle cx={x(hoverI + 0.5)} cy={y(curWb[hoverI])} r={4} fill="var(--now)" stroke="var(--surface-1)" strokeWidth={2} />}
+              {curEb && Number.isFinite(curEb[hoverI]) && <circle cx={x(hoverI + 0.5)} cy={y(-curEb[hoverI])} r={4} fill="var(--now)" stroke="var(--surface-1)" strokeWidth={2} />}
             </g>
           )}
         </svg>
@@ -503,10 +534,15 @@ export default function LensChart({
             const e = series(yr, "eb")?.[hoverI];
             return (
               <span key={yr} style={yr === cur ? { color: "var(--text-primary)" } : undefined}>
-                {seasonName(yr)}: {w != null ? fmtInt(w) : "–"} west · {e != null ? fmtInt(e) : "–"} east
+                {seasonName(yr)}: {w != null && Number.isFinite(w) ? fmtInt(w) : "–"} west · {e != null && Number.isFinite(e) ? fmtInt(e) : "–"} east
               </span>
             );
           })}
+          {eventLine && eventLine.reveal >= 1 && (
+            <span style={{ color: "var(--gold-ink)" }}>
+              {eventLine.name}: {fmtNum(eventLine.wb?.[hoverI])} west · {fmtNum(eventLine.eb?.[hoverI])} east
+            </span>
+          )}
           {holLine && holiday && (
             <span style={{ color: "var(--gold-ink)" }}>
               {holidayName}: {fmtInt(holSeries("wb")?.[hoverI] ?? 0)} west · {fmtInt(holSeries("eb")?.[hoverI] ?? 0)} east

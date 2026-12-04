@@ -635,52 +635,46 @@
 .i70s-key-hol::before {
   border-top: 2.25px solid var(--gold-ink);
 }
-/* A gap highlight's window. */
+/* One real weekend's line over the averages (the storm). */
+.i70s-event path {
+  fill: none;
+  stroke: var(--gold-ink);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+}
+/* A shaded window: hours a step points at. */
 .i70s-window {
-  fill: var(--gold);
-  opacity: 0.08;
+  fill: var(--then);
+  opacity: 0.1;
 }
 
-/* WeekendStory's closing sandbox: two trips side by side, then the chart and
-   one verdict line per direction. */
-.i70s-compare {
+/* WeekendStory's closing weekend finder: shortcuts, previous / next / any
+   date, the chart, then a card a day lined up under its day on the chart. */
+.i70s-finder {
   margin: 1rem 0 2rem;
 }
-.i70s-compare h2 {
+.i70s-finder h2 {
   margin-bottom: 0.25rem;
 }
-.i70s-trips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
+.i70s-finder-sub {
+  font-size: 0.95rem;
+  margin: 0 0 0.75rem;
+  max-width: 46rem;
 }
-.i70s-trip {
-  flex: 1 1 300px;
-  margin: 0;
-  padding: 0.5rem 0.75rem 0.1rem;
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--gold);
-  border-radius: 6px;
+.i70s-finder-jumps {
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
 }
-.i70s-trip.is-b {
-  border-left-color: var(--b);
+.i70s-finder-jumps .i70w-btn[aria-pressed="true"] {
+  background: var(--text-primary);
+  color: var(--page);
+  border-color: var(--text-primary);
 }
-.i70s-trip legend {
-  font-weight: 600;
-  font-size: 0.9rem;
-  padding: 0 0.3rem;
-}
-.i70s-trip .i70w-controls {
-  margin-bottom: 0.5rem;
+.i70s-finder-nav {
   gap: 0.5rem;
+  margin-bottom: 0.6rem;
 }
-.i70s-trip-dir {
-  width: 2.8rem;
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-.i70s-compare select {
+.i70s-finder-nav input {
   font: inherit;
   padding: 0.3rem 0.4rem;
   border: 1px solid var(--border);
@@ -688,179 +682,38 @@
   background: var(--surface-1);
   color: var(--text-primary);
 }
-/* Seven days to a row: tighter buttons so the hour still fits beside them. */
-.i70s-trip .i70w-controls .i70w-seg button {
-  padding: 0.35rem 0.45rem;
+.i70s-finder-range {
+  font-variant-numeric: tabular-nums;
 }
-/* Two clock panels, one a leg: the trips' days laid over each other. */
-.i70s-clocks {
+.i70s-days {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 0.5rem 1.25rem;
-  margin: 0.75rem 0 0.5rem;
-}
-.i70s-clock-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem;
-  font-size: 0.9rem;
-}
-.i70s-clock-key {
-  display: flex;
-  gap: 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.i70s-clock-key span::before {
-  content: "";
-  display: inline-block;
-  width: 16px;
-  vertical-align: middle;
-  margin-right: 0.3rem;
-  border-top: 2.5px solid var(--gold-ink);
-}
-.i70s-clock-key .is-a {
-  color: var(--gold-ink);
-}
-.i70s-clock-key .is-b,
-.i70s-clock-key .is-both {
-  color: var(--b-ink);
-}
-.i70s-clock-key .is-b::before,
-.i70s-clock-key .is-both::before {
-  border-top-color: var(--b-ink);
-}
-.i70s-clock-line {
-  fill: none;
-  stroke-width: 2.25;
-  stroke-linejoin: round;
-  stroke: var(--gold-ink);
-}
-.i70s-clock-line.is-b,
-.i70s-clock-line.is-both {
-  stroke: var(--b-ink);
-}
-.i70s-clock-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  fill: var(--gold-ink);
-  font-variant-numeric: tabular-nums;
-  paint-order: stroke;
-  stroke: var(--surface-1);
-  stroke-width: 3px;
-}
-.i70s-clock-label.is-b {
-  fill: var(--b-ink);
-}
-/* Scoreboard: a row a leg, a bar per trip. */
-.i70s-score {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  margin: 0.75rem 0 1.25rem;
-  font-variant-numeric: tabular-nums;
-}
-.i70s-score-caption {
-  margin: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  margin: 0.25rem 0 0;
   font-size: 0.8rem;
   color: var(--text-secondary);
 }
-.i70s-score-row {
-  display: grid;
-  grid-template-columns: 11rem 1fr;
-  gap: 0.25rem 1rem;
-  align-items: center;
-}
-.i70s-score-label {
+.i70s-days li {
   display: flex;
   flex-direction: column;
-  font-size: 0.85rem;
-  color: var(--text-secondary);
+  gap: 0.1rem;
+  padding: 0 0.3rem;
+  border-left: 1px solid var(--baseline);
+  min-width: 0;
 }
-.i70s-score-label strong {
+.i70s-days li:first-child {
+  border-left: none;
+}
+.i70s-days strong {
   color: var(--text-primary);
-  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
 }
-.i70s-score-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.i70s-score-bar {
-  display: grid;
-  grid-template-columns: 1rem minmax(0, 1fr) 12rem;
-  gap: 0.5rem;
-  align-items: center;
-  font-size: 0.85rem;
-}
-.i70s-score-tag {
-  font-weight: 700;
+.i70s-day-note {
   color: var(--gold-ink);
-}
-.i70s-score-bar.is-b .i70s-score-tag {
-  color: var(--b-ink);
-}
-.i70s-score-track {
-  display: block;
-  height: 14px;
-}
-.i70s-score-fill {
-  display: block;
-  height: 100%;
-  background: var(--gold-fill);
-  border-right: 2px solid var(--gold-ink);
-  transition: width 0.3s ease;
-}
-.i70s-score-bar.is-b .i70s-score-fill {
-  background: var(--b-fill);
-  border-right-color: var(--b-ink);
-}
-.i70s-score-val {
   font-weight: 600;
-  white-space: nowrap;
-}
-.i70s-score-val small {
-  font-weight: 400;
-  color: var(--text-secondary);
-  margin-left: 0.25rem;
-}
-.i70s-compare-sub {
-  font-size: 0.95rem;
-  margin: 0 0 0.25rem;
 }
 @media (max-width: 560px) {
-  /* "Up" and its hour on one line, the seven days under them. */
-  .i70s-trip .i70w-controls {
-    display: grid;
-    grid-template-columns: auto auto 1fr;
-    gap: 0.35rem 0.5rem;
-  }
-  .i70s-trip .i70w-controls .i70w-seg {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-  .i70s-trip .i70w-controls .i70w-seg button {
-    flex: 1;
-    padding: 0.35rem 0;
-  }
-  .i70s-score-row {
-    grid-template-columns: 1fr;
-  }
-  .i70s-score-bar {
-    grid-template-columns: 1rem minmax(0, 1fr) 8.5rem;
-  }
-  .i70s-score-val small {
-    display: block;
-    margin-left: 0;
+  .i70s-days {
     font-size: 0.7rem;
   }
-}
-.i70s-tag-a,
-.i70s-tag-b {
-  font-weight: 700;
-  color: var(--gold-ink);
-}
-.i70s-tag-b {
-  color: var(--b-ink);
 }

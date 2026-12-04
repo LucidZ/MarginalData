@@ -1,11 +1,11 @@
-// Smoke test for the WeekendStory scrollyteller (sticky LensChart, 3 charts, one sentence + one gold highlight per step)
-// and its closing two-trip sandbox.
+// Smoke test for the WeekendStory scrollyteller (sticky LensChart, 3 charts, one sentence + one gold highlight per step,
+// two storm-weekend beats) and its closing weekend finder.
 // Run with: BASE_URL=http://localhost:<port> node tests/i70-weekend-story-smoke.mjs
 //
 // At 1000px and 390px: scrolls each step's centre to the reading line and checks
 // the chart state (step, season, chart, highlight and its gold layer); checks the scrub
-// plays seasons forward mid-way, both zooms widen, the drift seasons flag westbound, and the
-// sandbox draws and redraws its two trips; no
+// plays seasons forward mid-way, both zooms widen, the drift seasons flag westbound, the storm
+// beats draw the real weekend (closure shaded), and the finder jumps / steps / takes a date; no
 // horizontal scroll, no console errors. Screenshots each step.
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
@@ -33,16 +33,24 @@ const EXPECT = [
   [L, "friSun", "", 0, []],
   [L, "friSun", "peak", 0, ["peak"]],
   [L, "friSun", "peak", 0, ["peak"]],
+  [L, "thuMon", "gap", 0, ["gap"]],
+  [L, "week", "gap", 0, ["gap"]],
   [L, "thuMon", "", 0, []],
   [L, "thuMon", "pick", 0, ["pick"]],
   [L, "thuMon", "pick", 0, ["pick"]],
   [L, "thuMon", "pick", 0, ["pick", "holiday"]],
-  [L, "thuMon", "pick", 0, ["pick", "then"]],
+  // Storm beats: green = the average holiday weekend (season key 0), the storm weekend's gold line, shaded hours.
+  [0, "thuMon", "", 0, ["event"]],
+  [0, "thuMon", "window", 1, ["event"]],
+  [0, "thuTue", "window", 1, ["event"]],
 ];
 // The scrub runs from this step to the next.
 const SCRUB = 2;
-// The zooms (Saturday out to Fri–Sun, Fri–Sun out to Thu–Mon) run from these steps to the next.
-const ZOOMS = [6, 9];
+// The zooms (Saturday out to Fri–Sun, Fri–Sun out to Thu–Mon, Thu–Mon out to Wed–Tue, back in to Thu–Mon,
+// the storm's Thu–Mon out to Thu–Tue)
+// run from these steps to the next; zooming in is drawn on the wider chart.
+const ZOOMS = [6, 9, 10, 11, 17];
+const ZOOM_IN = [11];
 // The gold layer each highlight draws.
 const LAYER = {
   peak: ".i70s-peak-bar:not(.i70s-pick *)",
@@ -50,7 +58,10 @@ const LAYER = {
   pick: ".i70s-pick rect",
   holiday: ".i70s-holiday",
   then: ".i70s-pick .is-then",
+  event: ".i70s-event path",
 };
+// The storm morph runs into the first storm beat and out of the last.
+const STORM_IN = 15;
 
 const browser = await chromium.launch();
 for (const [name, viewport] of [
@@ -96,9 +107,11 @@ for (const [name, viewport] of [
     for (const [l, sel] of Object.entries(LAYER)) layers[l] = await page.locator(`.i70s-viz svg ${sel}`).count();
     const layersOk = Object.entries(layers).every(([l, n]) => (n > 0) === want.includes(l));
     const win = await page.locator(".i70s-viz svg .i70s-window").count();
+    // No dashed 1996 on 1996's own steps, the day-off beats (hours within today) or the storm.
+    const pinOk = (season === 1996 || k >= 12) === (s.pin === "");
     check(
-      Number(s.step) === k && Number(s.season) === season && s.chart === chart && s.hl === hl && layersOk && win === windows,
-      `step ${k}: step=${s.step} season=${s.season} chart=${s.chart} hl=${s.hl} layers=${JSON.stringify(layers)} windows=${win}`,
+      Number(s.step) === k && Number(s.season) === season && s.chart === chart && s.hl === hl && layersOk && win === windows && pinOk,
+      `step ${k}: step=${s.step} season=${s.season} chart=${s.chart} hl=${s.hl} layers=${JSON.stringify(layers)} windows=${win} pin=${s.pin}`,
     );
     await page.screenshot({ path: `${OUT}/i70-weekend-story-${k}-${name}.png` });
   }
@@ -116,9 +129,24 @@ for (const [name, viewport] of [
       await page.waitForTimeout(250);
       const z = await state();
       const t = Number(z.zoom);
-      check(z.chart === EXPECT[k + 1][1] && t > 0 && t < 1 && z.hl === "", `zoom ${k} at ${f}: chart=${z.chart} t=${z.zoom} hl=${z.hl}`);
+      const want = ZOOM_IN.includes(k) ? EXPECT[k][1] : EXPECT[k + 1][1];
+      check(z.chart === want && t > 0 && t < 1 && z.hl === "", `zoom ${k} at ${f}: chart=${z.chart} t=${z.zoom} hl=${z.hl}`);
       await page.screenshot({ path: `${OUT}/i70-weekend-story-zoom-${k}-${Math.round(f * 10)}-${name}.png` });
     }
+
+  // Storm morph: first half eases green to the holiday average (no storm line yet), second half draws the
+  // storm line in. The storm is the story's last beat.
+  for (const [k, f, test, label] of [
+    [STORM_IN, 0.4, ([b, r]) => b > 0 && b < 1 && r === 0, "in, easing green"],
+    [STORM_IN, 0.7, ([b, r]) => b === 1 && r > 0 && r < 1, "in, drawing storm"],
+  ]) {
+    await scrollTo(k, f);
+    await page.waitForTimeout(250);
+    const s = await state();
+    const br = s.storm.split("/").map(Number);
+    check(s.storm !== "" && test(br) && s.hl === "", `storm morph ${label} at ${k}+${f}: ${s.storm} hl=${s.hl}`);
+    await page.screenshot({ path: `${OUT}/i70-weekend-story-storm-morph-${k}-${Math.round(f * 10)}-${name}.png` });
+  }
 
   // While a step's text is still being read (past centre, before the gap), nothing has started moving.
   for (const k of [SCRUB, ...ZOOMS]) {
@@ -143,44 +171,34 @@ for (const [name, viewport] of [
   }
   check(sawDrift, "drift seasons show the clock note during the scrub");
 
-  // The sandbox: four bars on the week chart (two trips, both ways), two clock panels with a bar per
-  // trip each, a scoreboard row per leg (counts only: no percentages, no total); the toggles redraw it.
-  const box = page.locator(".i70s-compare");
+  // The finder: a chart with this weekend and its typical line, five day cards, shortcuts that jump,
+  // previous / next a week, any date snapping to its Thursday; missing hours draw as gaps, never NaN.
+  const box = page.locator(".i70s-finder");
   await box.scrollIntoViewIfNeeded();
   await page.waitForTimeout(250);
-  const bars = () => box.locator(".i70s-pick rect").count();
-  const clockBars = () => box.locator(".i70s-clock rect.i70s-peak-bar").count();
-  const vals = () => box.locator(".i70s-score-val").allTextContents();
-  check((await bars()) === 4, `sandbox draws 4 trip bars (${await bars()})`);
-  check((await box.locator(".i70s-clock svg").count()) === 2 && (await clockBars()) === 4, `two clock panels, 4 bars (${await clockBars()})`);
-  const scoreText = await box.locator(".i70s-score").textContent();
-  check((await vals()).length === 4 && !/%|fewer|Both ways/.test(scoreText), `scoreboard: ${(await vals()).join(" / ")}`);
-  const days = await box.locator(".i70w-scatter svg text.i70w-direct").allTextContents();
-  check(["Wed", "Tue"].every((d) => days.includes(d)), `week chart runs Wed–Tue: ${days.filter((d) => d.length === 3).join(" ")}`);
-  await box.screenshot({ path: `${OUT}/i70-weekend-story-sandbox-${name}.png` });
-  // Trip A up Wednesday, home Tuesday: both ends of the week draw and read out.
-  await box.getByRole("group", { name: "Trip A day up" }).getByRole("button", { name: "Wed" }).click();
-  await box.getByRole("group", { name: "Trip A day home" }).getByRole("button", { name: "Tue" }).click();
-  const wt = await vals();
-  check((await bars()) === 4 && /Wednesday/.test(wt[0]) && /Tuesday/.test(wt[2]) && wt.every((v) => /\d/.test(v)), `Wed up / Tue home: ${wt[0]} / ${wt[2]}`);
-  await box.screenshot({ path: `${OUT}/i70-weekend-story-sandbox-wedtue-${name}.png` });
-  // Any home day goes, even one before the day up (a stay of a week or more): Trip B up Saturday, home Wednesday.
-  await box.getByRole("group", { name: "Trip B day up" }).getByRole("button", { name: "Sat" }).click();
-  const homeDays = box.getByRole("group", { name: "Trip B day home" }).getByRole("button");
-  const disabled = await homeDays.evaluateAll((els) => els.filter((e) => e.disabled).length);
-  await box.getByRole("group", { name: "Trip B day home" }).getByRole("button", { name: "Wed" }).click();
-  const bv = await vals();
-  check(disabled === 0 && /Saturday/.test(bv[1]) && /Wednesday/.test(bv[3]) && (await bars()) === 4, `Sat up / Wed home: ${bv[1]} / ${bv[3]}`);
-  await box.screenshot({ path: `${OUT}/i70-weekend-story-sandbox-anyday-${name}.png` });
-  await box.getByRole("button", { name: /Presidents/ }).click();
+  const range = () => box.locator(".i70s-finder-range").textContent();
+  const noNaN = async () => !(await box.locator("svg path").evaluateAll((ps) => ps.some((p) => /NaN/.test(p.getAttribute("d") ?? ""))));
+  const jumps = await box.locator(".i70s-finder-jumps button").allTextContents();
+  check(jumps.length >= 5, `shortcuts: ${jumps.join(" | ")}`);
+  check((await box.locator(".i70s-days li").count()) === 5 && (await box.locator(".i70s-key-then").count()) === 1, `5 day cards, typical line keyed (${await range()})`);
+  await box.screenshot({ path: `${OUT}/i70-weekend-story-finder-${name}.png` });
+  await box.getByRole("button", { name: "MLK 2024 storm" }).click();
+  const r1 = await range();
+  check(/Jan 11/.test(r1) && /2024/.test(r1) && (await box.locator(".i70s-day-note", { hasText: "Likely closure" }).count()) > 0, `storm shortcut: ${r1}`);
+  await box.screenshot({ path: `${OUT}/i70-weekend-story-finder-storm-${name}.png` });
+  await box.getByRole("button", { name: "Next weekend" }).click();
+  check(/Jan 18/.test(await range()), `next weekend: ${await range()}`);
+  await box.getByLabel("Any date").fill("2019-03-03");
   await page.waitForTimeout(150);
-  const key = await box.locator(".i70s-key-now").textContent();
-  check(/\d{4}–\d{2}/.test(key) && (await bars()) === 4 && (await clockBars()) === 4, `holiday weekend: key=${key}, bars=${await bars()}`);
-  await box.screenshot({ path: `${OUT}/i70-weekend-story-sandbox-holiday-${name}.png` });
-  await box.getByRole("group", { name: "Season" }).getByRole("button").nth(1).click();
-  await page.waitForTimeout(150);
-  check((await bars()) === 4 && (await box.locator(".i70s-key-then").count()) === 0, "1996 season: 4 bars, no 1996 reference");
-  await box.screenshot({ path: `${OUT}/i70-weekend-story-sandbox-1996-${name}.png` });
+  const r2 = await range();
+  check(/Feb 28/.test(r2) && /2019/.test(r2) && (await box.locator(".i70s-day-note", { hasText: "Missing hours" }).count()) > 0 && (await noNaN()), `date snaps to its Thursday, gaps drawn: ${r2}`);
+  await box.screenshot({ path: `${OUT}/i70-weekend-story-finder-gap-${name}.png` });
+  for (const j of jumps) {
+    await box.getByRole("button", { name: j }).click();
+    await page.waitForTimeout(100);
+    check((await box.locator("svg path").count()) > 4 && (await noNaN()), `shortcut ${j}: ${await range()}`);
+    await box.screenshot({ path: `${OUT}/i70-weekend-story-finder-${j.replace(/\W+/g, "-").toLowerCase()}-${name}.png` });
+  }
 
   const sw = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(sw <= 0, `no horizontal scroll (${sw}px)`);
