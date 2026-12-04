@@ -126,9 +126,11 @@ function PlanBox({ plan, R, T, classes }: { plan: PlanInfo; R: RouteResult; T: R
         </p>
       ) : grow ? (
         <p className="bbn-muted">
-          {R.planned > 0
-            ? `The first ${view.mi} mi barely touch this ride (${fmtLen(R.planned)} of new path).`
-            : `Nothing in the first ${view.mi} mi changes this ride.`}{" "}
+          {!view.mi
+            ? "Nothing is built yet."
+            : R.planned > 0
+              ? `The first ${view.mi} mi barely touch this ride (${fmtLen(R.planned)} of new path).`
+              : `Nothing in the first ${view.mi} mi changes this ride.`}{" "}
           It gets better at <b>{miAt(firstK)} mi</b> of build order.{" "}
           <button className="bbn-link" onClick={() => set({ mi: miAt(firstK) })}>Show that</button>
         </p>

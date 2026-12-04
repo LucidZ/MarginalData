@@ -18,12 +18,14 @@ export function BudgetSlider({ data, view, set }: { data: NetworkData; view: Net
   const max = all.length ? Math.ceil((2 * (all[all.length - 1] as { length_cumulative: number }).length_cumulative) / M_PER_MI) / 2 : 70;
   const today = data.protected_m[view.version.startsWith("shared") ? "shared" : "bike"];
   const built = planFeatures(data, view).reduce((m, p) => m + ("length" in p ? p.length : 0), 0);
+  const pct = (100 * built) / today;
   return (
     <>
-      <div className="bbn-muted">Show the first <b>{view.mi}</b> mi of build order</div>
-      <input type="range" min={0.5} max={max} step={0.5} value={Math.min(view.mi, max)} onChange={(e) => set({ mi: +e.target.value })} className="bbn-range" />
+      <div className="bbn-muted">{view.mi ? <>Show the first <b>{view.mi}</b> mi of build order</> : "Showing today's network, nothing added"}</div>
+      <input type="range" min={0} max={max} step={0.5} value={Math.min(view.mi, max)} onChange={(e) => set({ mi: +e.target.value })} className="bbn-range" />
       <div className="bbn-muted bbn-small">
-        Boulder has {fmtMi(today)} mi of protected path today. This adds {fmtMi(built)} mi (+{Math.round((100 * built) / today)}%).
+        Boulder has {fmtMi(today)} mi of protected path today.
+        {view.mi > 0 && <> This adds {fmtMi(built)} mi (+{pct < 1 ? "<1" : Math.round(pct)}%).</>}
       </div>
     </>
   );

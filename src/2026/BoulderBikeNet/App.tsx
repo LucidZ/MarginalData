@@ -327,11 +327,11 @@ export default function App() {
       // Grow the build order in, half a mile at a time
       const t0 = performance.now(), ms = 2400;
       const tick = (t: number) => {
-        const mi = Math.max(0.5, Math.round(2 * TOUR_MI * Math.min(1, (t - t0) / ms)) / 2);
+        const mi = Math.round(2 * TOUR_MI * Math.min(1, (t - t0) / ms)) / 2;
         setViewRaw((v) => (v.mi === mi ? v : { ...v, mi }));
         if (mi < TOUR_MI) anim.current = requestAnimationFrame(tick);
       };
-      setViewRaw((v) => ({ ...v, mi: 0.5 }));
+      setViewRaw((v) => ({ ...v, mi: 0 }));
       anim.current = requestAnimationFrame(tick);
     }
   };
