@@ -394,3 +394,18 @@ building a winter toggle.
   Vybornova et al. 2023 Geogr Anal; Link: Natera Orozco et al. 2020 RSOS). The intro line links bikenetkit.org.
   Caveat line adapted from their legal page ("algorithmic outputs, not professional planning ... advice").
 - Test: `node tests/bikenet-tour-check.mjs <base> <shots>` (all steps desktop + phone, Back, finish, Esc skip).
+- 2026-12-08 Extend step draws GrowBikeNet's real seed points + mesh before growing: dots fade in (center outward,
+  1 s), then the straight-line mesh (gray, solid so it doesn't read as the dashed city boundary), then the build order
+  grows and each mesh edge's line disappears as its routed link is built. Data: `network.json` `seeds` (65 points,
+  default version, from the gpkg's "Seed points" layer, `export_site_data.grow_seeds`); mesh edges need no export,
+  since each Grow feature's `key` is "<seed>-<seed>" (all 120 map). Map is canvas (`preferCanvas`), so fades are JS
+  tweens, not CSS. `useSeedLayer` in networkLayers.ts. Card copy now names the grid + mesh up front; How it works
+  says square-ish grid ~1 mi + half-mile path points, triangle mesh, trips between every pair. Visual check:
+  `node tests/bikenet-seeds-check.mjs <base> <shots>`.
+  "replay the animation" link on the card (= goTour(step)). Fidelity: seeds real; mesh edges drawn straight are the
+  abstract (unrouted) stage, which is straight by definition. The full Delaunay mesh has 185 edges, but Grow's output
+  keeps 120: `_remove_edge_overlaps` drops links whose route adds no new path (all on today's paths or on
+  earlier-built links). Those 65 are exported as `mesh_covered` (`export_site_data.mesh_covered`, scipy Delaunay in
+  UTM, asserts the 120 kept pairs are inside it) and fade out together when building starts (their rank isn't in the
+  output). Mostly long hull slivers. Card has a second fold, "How to improve it": grid points all weigh the same;
+  real destinations as seeds (GrowBikeNet supports school/park/rail/file/tags), not tried on the page yet.

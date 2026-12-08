@@ -66,6 +66,35 @@ def edges_layer(path):
     return gpd.read_file(path, layer="edges")
 
 
+def grow_seeds(work, version=DEFAULT):
+    """Extend's seed points (the square grid plus points along today's paths), keyed by OSM node id,
+    for the tour's mesh drawing. Grow feature keys are "<seed>-<seed>", so each one is a mesh edge."""
+    path = bpm.find(work / tool_source(version, "grow_existing") / "results", bpm.FILES["grow_existing"][0])
+    pts = gpd.read_file(path, layer="Seed points").to_crs(4326)
+    return {str(int(r.osmid)): rounded([r.geometry.x, r.geometry.y]) for r in pts.itertuples()}
+
+
+def mesh_covered(work, version=DEFAULT):
+    """Extend's mesh edges missing from its output: GrowBikeNet triangulates the seed points (scipy Delaunay
+    in UTM, as growbikenet.utils._create_delaunay_edges) and later drops every link whose route adds no new
+    path (_remove_edge_overlaps): it runs on today's paths or on links built before it. Seed-id pairs."""
+    from scipy.spatial import Delaunay
+
+    path = bpm.find(work / tool_source(version, "grow_existing") / "results", bpm.FILES["grow_existing"][0])
+    pts = gpd.read_file(path, layer="Seed points")
+    pts = pts.to_crs(pts.estimate_utm_crs())
+    ids = [int(x) for x in pts.osmid]
+    mesh = set()
+    for t in Delaunay([[g.x, g.y] for g in pts.geometry]).simplices:
+        for i in range(3):
+            a, b = ids[t[i]], ids[t[(i + 1) % 3]]
+            mesh.add((min(a, b), max(a, b)))
+    grown = gpd.read_file(path, layer="Grown bike network")
+    kept = {(min(int(a), int(b)), max(int(a), int(b))) for a, b in zip(grown.source, grown.target)}
+    assert kept <= mesh, "grown links outside the triangulation"
+    return [[str(a), str(b)] for a, b in sorted(mesh - kept)]
+
+
 
 
 def rounded(c, nd=5):
@@ -157,6 +186,8 @@ def network(work, g):
     ).str.capitalize()
     crashes["year"] = crashes["ReportedYear"].fillna(0).astype(int)
     out["crashes"] = compact(json.loads(crashes[["year", "severity", "geometry"]].to_json(drop_id=True)))
+    out["seeds"] = grow_seeds(work)
+    out["mesh_covered"] = mesh_covered(work)
     return out
 
 

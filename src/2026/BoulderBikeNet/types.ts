@@ -26,6 +26,8 @@ export interface NetworkData {
   protected_m: { bike: number; shared: number }; // protected length today behind each baseline
   boundary: FeatureCollection<Geometry>;
   crashes: FeatureCollection<Point, { year: number; severity: string }>;
+  seeds: Record<string, [number, number]>; // Extend's seed points (default version) by OSM node id, [lng, lat]
+  mesh_covered: [string, string][]; // Extend's mesh edges its output drops (route adds no new path), seed-id pairs
 }
 
 export type BikeClass = "protected" | "shared path/sidewalk" | "painted" | "quiet street" | "busy street" | "path/sidewalk (untagged)" | "dismount";

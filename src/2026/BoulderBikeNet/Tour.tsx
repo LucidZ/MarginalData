@@ -94,7 +94,7 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
             bike-network planning tools from the IT University of Copenhagen.
           </p>
           <p>
-            I created this page to explore the tools on my home city of Boulder, Colorado. 
+            I created this page to explore the tools' recommendations on my home city of Boulder, Colorado. 
           </p>
         </>
       );
@@ -111,7 +111,7 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
           <p className="bbn-muted bbn-small">
             Painted lanes and quiet streets help too, but the BikeNetKit tools only count protected paths.
           </p>
-          <p>Each tool takes a slightly different approach to answer the same question: where would more protection help most?</p>
+          <p>Each tool takes a slightly different approach to answer the same question: where should protected bike infrastructure be built?</p>
         </>
       );
       break;
@@ -121,20 +121,40 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
       ask = "Where should the next mile of path be built?";
       body = (
         <>
+          <p>
+            It lays a grid of points over the city (the dots) and links each point to its neighbors (gray lines). The links
+            that the most trips between points would pass through get built first, in green.
+          </p>
           {p && (
             <p>
               {/* Written for link #1: its data name (Apache Road / Apache Court) is side streets it touches */}
               <b>For example:</b> the first link it would build is {fmtLen(p.length)} of new protected path along US-36.
             </p>
           )}
-          <p className="bbn-muted bbn-small">Zoom out to see the first {TOUR_MI} mi of its build order.</p>
+          <p className="bbn-muted bbn-small">
+            Zoom out to see the first {TOUR_MI} mi of its build order, or{" "}
+            <button className="bbn-link bbn-small" onClick={() => go(step)}>replay the animation</button>.
+          </p>
           <details className="bbn-tour-how">
             <summary>How it works</summary>
             <p>
-              GrowBikeNet scatters points about a mile apart across the city, plus points every half mile along today's paths.
-              It joins neighboring points into a mesh and routes each link on real streets, using existing paths where it can.
-              Then it ranks the links by how many of the shortest trips between all the points would use each one. The busiest
-              links get built first.
+              The grid points are about a mile apart, with extra points every half mile along today's paths. GrowBikeNet joins
+              neighboring points into a mesh of triangles and finds the shortest trip between every pair of points. Each link
+              scores by how many of those trips use it. It's then routed on real streets, using existing paths where it can,
+              and built in score order. Links that would add no new path, because they run on today's paths or on links
+              built before them, drop out. Those are the gray lines that fade when building starts.
+            </p>
+          </details>
+          <details className="bbn-tour-how">
+            <summary>How to improve it</summary>
+            <p>
+              Every grid point counts the same, whether it lands downtown or on a cul-de-sac by open space. So a trip between
+              two quiet corners of town weighs as much as a trip to CU. Placing the points where people actually go, like
+              campus, Pearl Street, schools, bus hubs and grocery stores, would aim the network at real trips.
+            </p>
+            <p>
+              GrowBikeNet can already take points like these: schools, parks or rail stations from OpenStreetMap, or your own
+              list. This page doesn't try that yet.
             </p>
           </details>
         </>

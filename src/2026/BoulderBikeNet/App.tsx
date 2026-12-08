@@ -5,7 +5,7 @@ import { useJsonData } from "../../hooks/useJsonData";
 import { DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type SidewalkPref } from "./types";
 import { BikeGraph, type LatLng } from "./routing";
 import { bearingAt, midpoint } from "./streetview";
-import { planFeatures, toolFeatures, useNetworkLayers, type Inspect, type NetworkView, type Pick } from "./networkLayers";
+import { planFeatures, toolFeatures, useNetworkLayers, useSeedLayer, type Inspect, type NetworkView, type Pick } from "./networkLayers";
 import { usePins, useRouteLayers, type Slots } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
 import { DEFAULT_TOOL, toolName, toolTitle } from "./style";
@@ -128,6 +128,7 @@ export default function App() {
   const [sidewalkPref, setSidewalkPref] = useState<SidewalkPref>("road");
   const [planOn, setPlanOn] = useState(false);
   const [tour, setTour] = useState<number | null>(null); // step index while the tour is open
+  const [seedStage, setSeedStage] = useState<0 | 1 | 2>(0); // tour Extend: Grow's seed points, then its mesh
   const wantGraph = mode === "route" || tour !== null; // the tour ends on a ride, so fetch early
   useEffect(() => {
     if (!wantGraph || graph) return;
@@ -223,6 +224,7 @@ export default function App() {
   const tourStep = tour === null ? null : TOUR[tour];
   const recs = tourStep !== "credits" && tourStep !== "today";
   useNetworkLayers(map, data, view, selected, mode === "network", inspect, select, recs);
+  useSeedLayer(map, data, seedStage, view.mi);
   usePins(map, pins, movePin, mode === "route");
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, view).map((p) => data.geoms[p.g]) : null), [mask, data, view]);
   useRouteLayers(map, graph, routes, profile, ghosts, pins, mode === "route", inspect, mask, mask ? today : null, planGeoms);
@@ -307,7 +309,9 @@ export default function App() {
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
     const step = TOUR[i];
+    const motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setTour(i);
+    setSeedStage(step !== "extend" ? 0 : motion ? 1 : 2);
     setPhoto(null);
     setSelected(null);
     setPlanOn(step === "ride");
@@ -329,17 +333,24 @@ export default function App() {
       return example(TOUR_RIDE);
     }
     fitCity();
-    if (step === "extend" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      // Grow the build order in, half a mile at a time
-      const t0 = performance.now(), ms = 2400;
-      const tick = (t: number) => {
-        const mi = Math.round(2 * TOUR_MI * Math.min(1, (t - t0) / ms)) / 2;
-        setViewRaw((v) => (v.mi === mi ? v : { ...v, mi }));
-        if (mi < TOUR_MI) anim.current = requestAnimationFrame(tick);
-        else exTimer.current = window.setTimeout(showExample, 600);
+    if (step === "extend" && motion) {
+      // Seed points, then the mesh joining them, then the build order grows in half a mile at a time
+      // (each mesh edge's dashed line gives way to its routed link)
+      const grow = () => {
+        const t0 = performance.now(), ms = 2400;
+        const tick = (t: number) => {
+          const mi = Math.round(2 * TOUR_MI * Math.min(1, (t - t0) / ms)) / 2;
+          setViewRaw((v) => (v.mi === mi ? v : { ...v, mi }));
+          if (mi < TOUR_MI) anim.current = requestAnimationFrame(tick);
+          else exTimer.current = window.setTimeout(showExample, 600);
+        };
+        anim.current = requestAnimationFrame(tick);
       };
       setViewRaw((v) => ({ ...v, mi: 0 }));
-      anim.current = requestAnimationFrame(tick);
+      exTimer.current = window.setTimeout(() => {
+        setSeedStage(2);
+        exTimer.current = window.setTimeout(grow, 1100);
+      }, 1000);
     } else showExample();
   };
   const startTour = () => {
@@ -351,6 +362,7 @@ export default function App() {
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
     setTour(null);
+    setSeedStage(0);
     setPhoto(null);
     setSelected(null);
     setViewRaw(INITIAL_VIEW);

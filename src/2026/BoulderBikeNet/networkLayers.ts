@@ -41,6 +41,99 @@ export function planFeatures(data: NetworkData, view: NetworkView): ToolProps[] 
   return toolFeatures(data, view.version, view.tool).filter((p) => inBudget(view.tool, p, view.mi));
 }
 
+/**
+ * The tour's Extend step: GrowBikeNet's seed points and the straight-line mesh joining them.
+ * stage 1 = points, 2 = points + mesh. Each Grow link's key is its two seed ids, so every link is
+ * one mesh edge; an edge's gray line goes away once its routed link is inside the build budget. The
+ * mesh edges Grow drops (their route adds no new path) fade out together when building starts: the
+ * output doesn't say where in the order they fell.
+ */
+const seedAt = (data: NetworkData, id: string) => L.latLng(data.seeds[id][1], data.seeds[id][0]);
+const MESH = { color: "#555", weight: 1.2, opacity: 0.6 };
+const meshOpacity = (p: ToolProps, mi: number) => (inBudget("grow_existing", p, mi) ? 0 : MESH.opacity);
+
+/** Fade canvas layers in (CSS can't reach them): `set(k)` styles one at k = 0..1 after its delay. */
+function fadeIn<T>(items: { x: T; delay: number }[], set: (x: T, k: number) => void, ms = 450): () => void {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (const { x } of items) set(x, 1);
+    return () => {};
+  }
+  const t0 = performance.now();
+  let raf = 0;
+  const tick = (t: number) => {
+    let done = true;
+    for (const { x, delay } of items) {
+      const k = Math.max(0, Math.min(1, (t - t0 - delay) / ms));
+      if (k < 1) done = false;
+      set(x, k);
+    }
+    if (!done) raf = requestAnimationFrame(tick);
+  };
+  for (const { x } of items) set(x, 0);
+  raf = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(raf);
+}
+
+export function useSeedLayer(map: L.Map | null, data: NetworkData | null, stage: 0 | 1 | 2, mi: number) {
+  const mesh = useRef<{ p: ToolProps; line: L.Polyline }[]>([]);
+  const covered = useRef<L.Polyline[]>([]);
+  const miNow = useRef(mi);
+  miNow.current = mi;
+  const dots = stage >= 1, lines = stage >= 2, building = mi > 0;
+
+  useEffect(() => {
+    if (!map || !data || !dots) return;
+    // Own pane, so the dots sit above the recommendation lines (re-added on every slider step)
+    const pane = map.getPane("bbn-seeds") ?? map.createPane("bbn-seeds");
+    pane.style.zIndex = "450";
+    const group = L.featureGroup().addTo(map);
+    const c = map.getCenter();
+    const pts = Object.keys(data.seeds).map((id) => {
+      const ll = seedAt(data, id);
+      const m = L.circleMarker(ll, { pane: "bbn-seeds", radius: 3.5, color: "#333", weight: 1.3, fillColor: "#fff", interactive: false });
+      return { m: m.addTo(group), d: c.distanceTo(ll) };
+    });
+    // From the middle of town outward
+    const far = Math.max(...pts.map((q) => q.d));
+    const stop = fadeIn(pts.map((q) => ({ x: q.m, delay: (500 * q.d) / far })), (m, k) => m.setStyle({ opacity: k, fillOpacity: k }));
+    return () => {
+      stop();
+      group.remove();
+    };
+  }, [map, data, dots]);
+
+  useEffect(() => {
+    if (!map || !data || !lines) return;
+    const group = L.featureGroup().addTo(map);
+    mesh.current = toolFeatures(data, DEFAULT_VERSION, "grow_existing").map((p) => {
+      const [a, b] = (p as { key: string }).key.split("-");
+      return { p, line: L.polyline([seedAt(data, a), seedAt(data, b)], { ...MESH, interactive: false }).addTo(group) };
+    });
+    covered.current = data.mesh_covered.map(([a, b]) =>
+      L.polyline([seedAt(data, a), seedAt(data, b)], { ...MESH, interactive: false }).addTo(group),
+    );
+    const stop = fadeIn<{ p: ToolProps | null; line: L.Polyline }>(
+      [...mesh.current.map((e) => ({ x: e, delay: 0 })), ...covered.current.map((line) => ({ x: { p: null, line }, delay: 0 }))],
+      ({ p, line }, k) => line.setStyle({ opacity: k * (p ? meshOpacity(p, miNow.current) : miNow.current > 0 ? 0 : MESH.opacity) }),
+    );
+    return () => {
+      stop();
+      group.remove();
+      mesh.current = [];
+      covered.current = [];
+    };
+  }, [map, data, lines]);
+
+  useEffect(() => {
+    if (!building || !covered.current.length) return;
+    return fadeIn(covered.current.map((x) => ({ x, delay: 0 })), (line, k) => line.setStyle({ opacity: (1 - k) * MESH.opacity }), 800);
+  }, [building, lines]);
+
+  useEffect(() => {
+    for (const { p, line } of mesh.current) line.setStyle({ opacity: meshOpacity(p, mi) });
+  }, [mi, lines]);
+}
+
 /** Number badge for the top-10 recommendations, matching the panel list. */
 const rankIcon = (n: number, on: boolean) =>
   L.divIcon({ className: "", iconSize: [18, 18], iconAnchor: [9, 9], html: `<div class="bbn-rank${on ? " on" : ""}">${n}</div>` });
