@@ -1,5 +1,5 @@
 // Smoke test for the WeekendStory scrollyteller (sticky LensChart, 3 charts, one sentence + one gold highlight per step,
-// two storm-weekend beats) and its closing weekend finder.
+// the counter aside's three lanes, two storm-weekend beats) and its closing weekend finder.
 // Run with: BASE_URL=http://localhost:<port> node tests/i70-weekend-story-smoke.mjs
 //
 // At 1000px and 390px: scrolls each step's centre to the reading line and checks
@@ -36,6 +36,11 @@ const EXPECT = [
   [L, "thuMon", "gap", 0, ["gap"]],
   [L, "week", "gap", 0, ["gap"]],
   [L, "thuMon", "", 0, []],
+  // The counter aside: three lanes on a canvas instead of the chart, then back to the chart before the picks.
+  [L, "thuMon", "", 0, [], "count"],
+  [L, "thuMon", "", 0, [], "tally"],
+  [L, "thuMon", "", 0, [], "time"],
+  [L, "thuMon", "", 0, []],
   [L, "thuMon", "pick", 0, ["pick"]],
   [L, "thuMon", "pick", 0, ["pick"]],
   [L, "thuMon", "pick", 0, ["pick", "holiday"]],
@@ -49,7 +54,7 @@ const SCRUB = 2;
 // The zooms (Saturday out to Fri–Sun, Fri–Sun out to Thu–Mon, Thu–Mon out to Wed–Tue, back in to Thu–Mon,
 // the storm's Thu–Mon out to Thu–Tue)
 // run from these steps to the next; zooming in is drawn on the wider chart.
-const ZOOMS = [6, 9, 10, 11, 17];
+const ZOOMS = [6, 9, 10, 11, 21];
 const ZOOM_IN = [11];
 // The gold layer each highlight draws.
 const LAYER = {
@@ -61,7 +66,7 @@ const LAYER = {
   event: ".i70s-event path",
 };
 // The storm morph runs into the first storm beat and out of the last.
-const STORM_IN = 15;
+const STORM_IN = 19;
 
 const browser = await chromium.launch();
 for (const [name, viewport] of [
@@ -102,7 +107,15 @@ for (const [name, viewport] of [
     await scrollTo(k);
     await page.waitForTimeout(250);
     const s = await state();
-    const [season, chart, hl, windows, want] = EXPECT[k];
+    const [season, chart, hl, windows, want, lanes = ""] = EXPECT[k];
+    // The aside's canvas is drawn (some non-blank pixels) and the chart is gone.
+    const canvasOk = lanes
+      ? await page.locator(".i70s-viz canvas").evaluate((c) => {
+          const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+          for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return true;
+          return false;
+        })
+      : (await page.locator(".i70s-viz canvas").count()) === 0;
     const layers = {};
     for (const [l, sel] of Object.entries(LAYER)) layers[l] = await page.locator(`.i70s-viz svg ${sel}`).count();
     const layersOk = Object.entries(layers).every(([l, n]) => (n > 0) === want.includes(l));
@@ -110,8 +123,8 @@ for (const [name, viewport] of [
     // No dashed 1996 on 1996's own steps, the day-off beats (hours within today) or the storm.
     const pinOk = (season === 1996 || k >= 12) === (s.pin === "");
     check(
-      Number(s.step) === k && Number(s.season) === season && s.chart === chart && s.hl === hl && layersOk && win === windows && pinOk,
-      `step ${k}: step=${s.step} season=${s.season} chart=${s.chart} hl=${s.hl} layers=${JSON.stringify(layers)} windows=${win} pin=${s.pin}`,
+      Number(s.step) === k && Number(s.season) === season && s.chart === chart && s.hl === hl && layersOk && win === windows && pinOk && s.lanes === lanes && canvasOk,
+      `step ${k}: step=${s.step} season=${s.season} chart=${s.chart} hl=${s.hl} layers=${JSON.stringify(layers)} windows=${win} pin=${s.pin} lanes=${s.lanes} canvas=${canvasOk}`,
     );
     await page.screenshot({ path: `${OUT}/i70-weekend-story-${k}-${name}.png` });
   }

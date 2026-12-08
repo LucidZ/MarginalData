@@ -4,6 +4,7 @@ import { fmtPct } from "../HeroCurve/heroData";
 import { POPULATION } from "../PopVsWeekend/population";
 import { clockHour, dayName, departures, TM, topPeak, WK, type ChartId, type Facts, type Highlight } from "./lensData";
 import type { Storm } from "./realData";
+import { LANE_FLOW, type LanesFocus } from "./CountLanes";
 
 // What the chart shows at each step and the one sentence beside it. Three
 // charts (Saturday → Fri–Sun → Thu–Mon), 1996 against today; each step adds
@@ -30,6 +31,8 @@ export interface Step {
   storm?: boolean;
   /** Scrolling from this step to the next plays the seasons from 1996 to today. */
   scrub?: boolean;
+  /** Swaps the chart for the counter aside (three lanes, one count), reading this part of it. */
+  lanes?: LanesFocus;
   /** Scrolling from this step to the next widens this chart's days out to the next step's chart. */
   zoom?: boolean;
   text: (f: Facts, c: Ctx) => ReactNode;
@@ -254,6 +257,58 @@ export const STEPS: Step[] = [
     text: () => (
       <>
         Plenty of skiers stretch the weekend with a day off. So which day should you take: Friday or Monday?
+      </>
+    ),
+  },
+  // An aside before the answer: the counter sees how many cars pass, not how fast.
+  {
+    chart: "thuMon",
+    season: "today",
+    noThen: true,
+    hl: null,
+    lanes: "count",
+    text: () => (
+      <>
+        Honestly, this data can't really answer that. The tunnel's counter tallies cars as they pass; it can't see how
+        fast they were moving.
+      </>
+    ),
+  },
+  {
+    chart: "thuMon",
+    season: "today",
+    noThen: true,
+    hl: null,
+    lanes: "tally",
+    text: () => (
+      <>
+        Each of these lanes passes {fmtInt(LANE_FLOW)} cars an hour, about what one tunnel lane carries on a winter
+        weekend. The counter logs <Gold>the same number</Gold> in all three.
+      </>
+    ),
+  },
+  {
+    chart: "thuMon",
+    season: "today",
+    noThen: true,
+    hl: null,
+    lanes: "time",
+    text: () => (
+      <>
+        But at 10 mph, ten miles take <Gold>an hour</Gold> instead of ten minutes. A busy road and a jammed one can
+        count the same.
+      </>
+    ),
+  },
+  {
+    chart: "thuMon",
+    season: "today",
+    noThen: true,
+    hl: null,
+    text: () => (
+      <>
+        So the counts can't tell you how long you'll sit in traffic. What they can tell you is how many people pick the
+        same hour you do.
       </>
     ),
   },

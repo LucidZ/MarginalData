@@ -1,10 +1,12 @@
 import { easeCubicInOut } from "d3";
 import { useCallback, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
+import { fmtInt } from "../../I70Crossfilter/format";
 import { useContainerWidth } from "../../I70Crossfilter/useContainerWidth";
 import { useData } from "../../I70Crossfilter/useData";
 import "../widgets.css";
 import { buildProfiles, DRIFT_WB, type Prof, type Profiles } from "../HeroCurve/heroData";
+import CountLanes, { LANE_FLOW } from "./CountLanes";
 import LensChart, { chartYMax } from "./LensChart";
 import { buildFacts, buildHolidayProfiles, CHARTS, holidayLabel, HOLIDAY_POOL, lensSeries } from "./lensData";
 import { buildStorm, REF } from "./realData";
@@ -135,9 +137,14 @@ export default function WeekendStory() {
             data-zoom={zoom ? zoom.t.toFixed(2) : ""}
             data-storm={stormView ? `${blend.toFixed(2)}/${reveal.toFixed(2)}` : ""}
             data-pin={pin ?? ""}
+            data-lanes={view.lanes ?? ""}
             hidden
           />
-          {stormView ? (
+          {view.lanes ? (
+            <div className="i70s-key" aria-hidden>
+              <span className="i70s-key-plain">Every lane: {fmtInt(LANE_FLOW)} cars an hour</span>
+            </div>
+          ) : stormView ? (
             <div className="i70s-key" aria-hidden>
               <span className="i70s-key-now">{blend < 0.5 ? last : phone ? `Avg. holiday weekend, ${holidayLabel(last, first)}` : holName}</span>
               {reveal > 0 && <span className="i70s-key-hol">MLK weekend {storm.yr}</span>}
@@ -149,22 +156,30 @@ export default function WeekendStory() {
               {hl?.kind === "pick" && hl.holidayLine && <span className="i70s-key-hol">{holName}</span>}
             </div>
           )}
-          {profiles && (
-            <LensChart
-              profiles={stormBase ?? profiles}
-              chart={view.chart}
-              season={season}
-              pin={pin}
-              showTrail={scrubbing}
-              hl={hl}
-              zoom={zoom}
-              holiday={stormView ? null : holiday}
-              holidayName={holName}
-              seasonName={stormView ? () => (blend < 0.5 ? String(last) : holName) : String}
-              yMax={stormView ? thuMonMax : undefined}
-              eventLine={stormView && stormLine ? { ...stormLine, reveal, name: `MLK weekend ${storm.yr}` } : null}
-              height={phone ? 270 : 420}
-            />
+          {view.lanes ? (
+            <div className="i70s-swap" key="lanes">
+              <CountLanes focus={view.lanes} height={phone ? 270 : 420} />
+            </div>
+          ) : (
+            profiles && (
+              <div className="i70s-swap" key="chart">
+                <LensChart
+                  profiles={stormBase ?? profiles}
+                  chart={view.chart}
+                  season={season}
+                  pin={pin}
+                  showTrail={scrubbing}
+                  hl={hl}
+                  zoom={zoom}
+                  holiday={stormView ? null : holiday}
+                  holidayName={holName}
+                  seasonName={stormView ? () => (blend < 0.5 ? String(last) : holName) : String}
+                  yMax={stormView ? thuMonMax : undefined}
+                  eventLine={stormView && stormLine ? { ...stormLine, reveal, name: `MLK weekend ${storm.yr}` } : null}
+                  height={phone ? 270 : 420}
+                />
+              </div>
+            )
           )}
         </div>
         <div className="i70s-steps">

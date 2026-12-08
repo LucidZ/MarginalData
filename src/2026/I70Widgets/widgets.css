@@ -581,6 +581,23 @@
 .i70s-key-then::before {
   border-top: 2px dashed var(--then);
 }
+.i70s-key-plain::before {
+  display: none !important;
+}
+/* The counter aside swaps in for the chart (and back) with a short fade. */
+.i70s-swap {
+  animation: i70s-fade 300ms ease-out;
+}
+@keyframes i70s-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .i70s-swap {
+    animation: none;
+  }
+}
 .i70s-peak text {
   font-size: 11.5px;
   font-weight: 600;
