@@ -20,12 +20,14 @@ const check = (ok, msg) => {
   if (!ok) failures.push(msg);
 };
 
-// Expected chart state when each step is centred: [season, chart, highlight, shaded windows, gold layers].
-const L = 2026;
+// Expected chart state when each step is centred: [season, chart, highlight, shaded windows, layers].
+// Seasons are pooled three winters at a time, keyed by the middle one: F = 1996–98, L = 2024–26.
+const F = 1997;
+const L = 2025;
 const EXPECT = [
-  [1996, "sat", "", 0, []],
-  [1996, "sat", "peak", 0, ["peak"]],
-  [1996, "sat", "", 0, []],
+  [F, "sat", "", 0, []],
+  [F, "sat", "peak", 0, ["peak"]],
+  [F, "sat", "", 0, []],
   [L, "sat", "", 0, []],
   [L, "sat", "gap", 0, ["gap"]],
   [L, "sat", "gap", 0, ["gap"]],
@@ -43,8 +45,10 @@ const EXPECT = [
   [L, "thuMon", "", 0, []],
   [L, "thuMon", "pick", 0, ["pick"]],
   [L, "thuMon", "pick", 0, ["pick"]],
-  [L, "thuMon", "pick", 0, ["pick", "holiday"]],
-  // Storm beats: green = the average holiday weekend (season key 0), the storm weekend's gold line, shaded hours.
+  // Holiday beat: the fill = the average holiday weekend (season key 0), today's ordinary weekend the dashed
+  // reference, its Sunday bar drawn as a dashed reference pick beside the holiday Monday's gold one.
+  [0, "thuMon", "pick", 0, ["pick", "then"]],
+  // Storm beats: the fill still the holiday average, no reference, the storm weekend's gold line, shaded hours.
   [0, "thuMon", "", 0, ["event"]],
   [0, "thuMon", "window", 1, ["event"]],
   [0, "thuTue", "window", 1, ["event"]],
@@ -61,12 +65,16 @@ const LAYER = {
   peak: ".i70s-peak-bar:not(.i70s-pick *)",
   gap: ".i70s-gap path",
   pick: ".i70s-pick rect",
-  holiday: ".i70s-holiday",
   then: ".i70s-pick .is-then",
   event: ".i70s-event path",
 };
-// The storm morph runs into the first storm beat and out of the last.
+// The fill morphs into the holiday average on the way into the holiday beat; the storm line draws in on the
+// way into the first storm beat.
+const HOLIDAY_IN = 18;
 const STORM_IN = 19;
+// Steps with the dashed reference: today against 1996–98 up to the day-off beats, then the holiday beat's
+// ordinary weekend.
+const PINNED = (k) => (k >= 3 && k < 12) || k === 19;
 
 const browser = await chromium.launch();
 for (const [name, viewport] of [
@@ -120,8 +128,7 @@ for (const [name, viewport] of [
     for (const [l, sel] of Object.entries(LAYER)) layers[l] = await page.locator(`.i70s-viz svg ${sel}`).count();
     const layersOk = Object.entries(layers).every(([l, n]) => (n > 0) === want.includes(l));
     const win = await page.locator(".i70s-viz svg .i70s-window").count();
-    // No dashed 1996 on 1996's own steps, the day-off beats (hours within today) or the storm.
-    const pinOk = (season === 1996 || k >= 12) === (s.pin === "");
+    const pinOk = PINNED(k) === (s.pin !== "");
     check(
       Number(s.step) === k && Number(s.season) === season && s.chart === chart && s.hl === hl && layersOk && win === windows && pinOk && s.lanes === lanes && canvasOk,
       `step ${k}: step=${s.step} season=${s.season} chart=${s.chart} hl=${s.hl} layers=${JSON.stringify(layers)} windows=${win} pin=${s.pin} lanes=${s.lanes} canvas=${canvasOk}`,
@@ -132,7 +139,7 @@ for (const [name, viewport] of [
   await scrollTo(SCRUB, 0.5);
   await page.waitForTimeout(250);
   const mid = await state();
-  check(Number(mid.season) > 1996 && Number(mid.season) < L, `scrub mid-way plays forward (season ${mid.season})`);
+  check(Number(mid.season) > F && Number(mid.season) < L, `scrub mid-way plays forward (season ${mid.season})`);
   await page.screenshot({ path: `${OUT}/i70-weekend-story-scrub-${name}.png` });
 
   // Mid-zoom: the next chart drawn, partly widened, no highlight; screenshots along the way.
@@ -147,11 +154,11 @@ for (const [name, viewport] of [
       await page.screenshot({ path: `${OUT}/i70-weekend-story-zoom-${k}-${Math.round(f * 10)}-${name}.png` });
     }
 
-  // Storm morph: first half eases green to the holiday average (no storm line yet), second half draws the
-  // storm line in. The storm is the story's last beat.
+  // Holiday morph eases the fill to the holiday average (no storm line yet); the next gap draws the storm
+  // line in. The storm is the story's last beat.
   for (const [k, f, test, label] of [
-    [STORM_IN, 0.4, ([b, r]) => b > 0 && b < 1 && r === 0, "in, easing green"],
-    [STORM_IN, 0.7, ([b, r]) => b === 1 && r > 0 && r < 1, "in, drawing storm"],
+    [HOLIDAY_IN, 0.5, ([b, r]) => b > 0 && b < 1 && r === 0, "into holiday, easing the fill"],
+    [STORM_IN, 0.5, ([b, r]) => b === 1 && r > 0 && r < 1, "into storm, drawing the line"],
   ]) {
     await scrollTo(k, f);
     await page.waitForTimeout(250);
@@ -193,7 +200,10 @@ for (const [name, viewport] of [
   const noNaN = async () => !(await box.locator("svg path").evaluateAll((ps) => ps.some((p) => /NaN/.test(p.getAttribute("d") ?? ""))));
   const jumps = await box.locator(".i70s-finder-jumps button").allTextContents();
   check(jumps.length >= 5, `shortcuts: ${jumps.join(" | ")}`);
-  check((await box.locator(".i70s-days li").count()) === 5 && (await box.locator(".i70s-key-then").count()) === 1, `5 day cards, typical line keyed (${await range()})`);
+  check(
+    (await box.locator(".i70s-days li").count()) === 5 && (await box.locator(".i70s-key-event").count()) === 1 && (await box.locator(".i70s-event path").count()) === 2,
+    `5 day cards, this weekend's gold line keyed (${await range()})`,
+  );
   await box.screenshot({ path: `${OUT}/i70-weekend-story-finder-${name}.png` });
   await box.getByRole("button", { name: "MLK 2024 storm" }).click();
   const r1 = await range();
@@ -209,7 +219,7 @@ for (const [name, viewport] of [
   for (const j of jumps) {
     await box.getByRole("button", { name: j }).click();
     await page.waitForTimeout(100);
-    check((await box.locator("svg path").count()) > 4 && (await noNaN()), `shortcut ${j}: ${await range()}`);
+    check((await box.locator("svg .i70s-bars path").count()) === 2 && (await box.locator("svg .i70s-event path").count()) === 2 && (await noNaN()), `shortcut ${j}: ${await range()}`);
     await box.screenshot({ path: `${OUT}/i70-weekend-story-finder-${j.replace(/\W+/g, "-").toLowerCase()}-${name}.png` });
   }
 

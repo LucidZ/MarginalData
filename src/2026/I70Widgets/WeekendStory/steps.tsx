@@ -7,16 +7,18 @@ import type { Storm } from "./realData";
 import { LANE_FLOW, type LanesFocus } from "./CountLanes";
 
 // What the chart shows at each step and the one sentence beside it. Three
-// charts (Saturday → Fri–Sun → Thu–Mon), 1996 against today; each step adds
-// at most one gold highlight. Copy numbers come from the data (`Facts`: 1996
-// and today on each chart, 3am to 3am), so they follow whichever season
-// `last` is in index.tsx.
+// charts (Saturday → Fri–Sun → Thu–Mon), 1996–98 against 2024–26; each step
+// adds at most one gold highlight. Copy numbers come from the data (`Facts`:
+// then and today on each chart, 3am to 3am), so they follow whichever pooled
+// seasons `first` and `last` are in index.tsx.
 
 /** What a step's sentence and highlight can read besides the averages. */
 export interface Ctx {
   first: number;
   last: number;
   storm: Storm | null;
+  /** The seasons an average keyed `yr` pools, "1996–98". */
+  label: (yr: number) => string;
 }
 
 export interface Step {
@@ -27,7 +29,9 @@ export interface Step {
   hl: Highlight | null | ((f: Facts, c: Ctx) => Highlight | null);
   /** Hides the dashed 1996 reference on a "today" step (beats that compare hours within today). */
   noThen?: boolean;
-  /** Green becomes the average holiday weekend and the real storm weekend is drawn over it in gold. */
+  /** The fill becomes the average holiday weekend, today's ordinary average the dashed reference. */
+  holiday?: boolean;
+  /** On a holiday step: the reference goes and the real storm weekend is drawn over the fill in gold. */
   storm?: boolean;
   /** Scrolling from this step to the next plays the seasons from 1996 to today. */
   scrub?: boolean;
@@ -91,9 +95,9 @@ export const STEPS: Step[] = [
     chart: "sat",
     season: "first",
     hl: null,
-    text: (_, { first }) => (
+    text: (_, { first, label }) => (
       <>
-        This was an average winter Saturday at the Eisenhower Tunnel in {first}. Vehicles heading up into Summit County
+        This was an average winter Saturday at the Eisenhower Tunnel in {label(first)}. Vehicles heading up into Summit County
         above the line, and then heading towards Denver below it.
       </>
     ),
@@ -117,7 +121,7 @@ export const STEPS: Step[] = [
     scrub: true,
     text: (f) => (
       <>
-        Over the next 30 winters, Saturday traffic grew by <Gold>{pctWord(f.sat.then.total, f.sat.now.total)}</Gold>.
+        Over the next three decades, Saturday traffic grew by <Gold>{pctWord(f.sat.then.total, f.sat.now.total)}</Gold>.
       </>
     ),
   },
@@ -180,11 +184,11 @@ export const STEPS: Step[] = [
     chart: "friSun",
     season: "today",
     hl: { kind: "peak", dirs: ["wb"], top: true },
-    text: (f, { first }) => {
+    text: (f, { first, label }) => {
       const [t, n] = [topPeak(f.friSun.then, "wb"), topPeak(f.friSun.now, "wb")];
       return (
         <>
-          In {first}, the busiest hour heading up was {dayLong(t.day)} at {clock(t.i)}. Today it's{" "}
+          In {label(first)}, the busiest hour heading up was {dayLong(t.day)} at {clock(t.i)}. Today it's{" "}
           <Gold>
             {dayLong(n.day)} at {clock(n.i)}
           </Gold>
@@ -217,13 +221,13 @@ export const STEPS: Step[] = [
     season: "today",
     hl: { kind: "gap", dirs: ["wb", "eb"], ranges: [TM_THU, TM_MON], shade: false },
     zoom: true,
-    text: (f, { first }) => {
+    text: (f, { first, label }) => {
       const [t, n] = [f.thuMon.then, f.thuMon.now];
       const wkd = (s: typeof t) => [TM.fri, TM.sat, TM.sun].reduce((a, d) => a + s.dayDir.wb[d] + s.dayDir.eb[d], 0);
       const edges = (s: typeof t) => [TM.thu, TM.mon].reduce((a, d) => a + s.dayDir.wb[d] + s.dayDir.eb[d], 0);
       return (
         <>
-          And the weekend is spilling over. Since {first}, Friday to Sunday traffic grew {pctWord(wkd(t), wkd(n))}, but
+          And the weekend is spilling over. Since {label(first)}, Friday to Sunday traffic grew {pctWord(wkd(t), wkd(n))}, but
           Thursday and Monday <Gold>{grew(edges(t), edges(n))}</Gold>.
         </>
       );
@@ -234,7 +238,7 @@ export const STEPS: Step[] = [
     season: "today",
     hl: { kind: "gap", dirs: ["wb", "eb"], ranges: WK_WEEKDAYS, shade: false },
     zoom: true,
-    text: (f, { first }) => {
+    text: (f, { first, label }) => {
       const [t, n] = [f.week.then, f.week.now];
       const weekdays = [WK.mon, WK.tue, WK.wed, WK.thu];
       // A Wednesday today against a Friday then.
@@ -244,7 +248,7 @@ export const STEPS: Step[] = [
       return (
         <>
           Over the whole week, Monday to Thursday traffic <Gold>{grew(daysTotal(t, weekdays), daysTotal(n, weekdays))}</Gold>
-          {likeFri ? `: a winter Wednesday now carries about as many cars as a Friday did in ${first}.` : "."}
+          {likeFri ? `: a winter Wednesday now carries about as many cars as a Friday did in ${label(first)}.` : "."}
         </>
       );
     },
@@ -353,17 +357,14 @@ export const STEPS: Step[] = [
       );
     },
   },
+  // The fill turns into the average holiday weekend; today's ordinary one stays as the dashed reference.
   {
     chart: "thuMon",
     season: "today",
-    noThen: true,
+    holiday: true,
     hl: (f) => {
       const d = departures(f);
-      return {
-        kind: "pick",
-        picks: [{ dir: "eb", i: d.sunHome }, { dir: "eb", i: d.monHome, holiday: true }],
-        holidayLine: { dir: "eb", days: [TM.sun, TM.mon] },
-      };
+      return { kind: "pick", picks: [{ dir: "eb", i: d.sunHome, ref: true }, { dir: "eb", i: d.monHome, holiday: true }] };
     },
     text: (f) => {
       const d = departures(f);
@@ -382,6 +383,7 @@ export const STEPS: Step[] = [
   {
     chart: "thuMon",
     season: "today",
+    holiday: true,
     storm: true,
     hl: null,
     text: (_, { storm }) =>
@@ -395,6 +397,7 @@ export const STEPS: Step[] = [
   {
     chart: "thuMon",
     season: "today",
+    holiday: true,
     storm: true,
     zoom: true,
     hl: (_, { storm }) => (storm?.shut ? { kind: "window", windows: [storm.shut] } : null),
@@ -412,6 +415,7 @@ export const STEPS: Step[] = [
   {
     chart: "thuTue",
     season: "today",
+    holiday: true,
     storm: true,
     hl: { kind: "window", windows: [[TM.tue * 24, (TM.tue + 1) * 24]] },
     text: (_, { storm }) => {

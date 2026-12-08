@@ -3,10 +3,13 @@ import { MISSING, type Dataset } from "../../I70Crossfilter/types";
 import { useContainerWidth } from "../../I70Crossfilter/useContainerWidth";
 import type { Profiles } from "../HeroCurve/heroData";
 import LensChart from "./LensChart";
+import { CHARTS, lensSeries } from "./lensData";
 import { buildJumps, buildOrdinaryIndex, inRange, realWeekend, REF, thursdayOf, typicalWeekend, wbOverread, type Jump } from "./realData";
 
 // The story's closing sandbox: any real Thursday-to-Monday at the tunnel,
 // hour by hour, against a typical day of the same weekday, month and year.
+// Same grammar as the storm beats: the typical days are the green fill, the
+// real weekend the gold line over it.
 // Shortcuts to weekends worth a look, previous / next, or any date. Under the
 // chart, a card a day: snow, holidays and anything off about the data.
 
@@ -54,6 +57,10 @@ export default function WeekendFinder({ ds }: Props) {
       ]),
     [ds, ord, thu, yr],
   );
+  const eventLine = useMemo(() => {
+    const dows = CHARTS.thuMon.dows;
+    return { wb: lensSeries(profiles, yr, dows, "wb"), eb: lensSeries(profiles, yr, dows, "eb"), reveal: 1, name: "This weekend" };
+  }, [profiles, yr]);
   const yMax = useMemo(() => {
     let mx = baseMax;
     for (let k = 0; k < 6; k++)
@@ -117,19 +124,20 @@ export default function WeekendFinder({ ds }: Props) {
       </div>
 
       <div className="i70s-key" aria-hidden>
-        <span className="i70s-key-now">This weekend</span>
-        <span className="i70s-key-then">{typicalName}</span>
+        <span className="i70s-key-now">{typicalName}</span>
+        <span className="i70s-key-event">This weekend</span>
       </div>
       <LensChart
         profiles={profiles}
         chart="thuMon"
-        season={yr}
-        pin={REF}
+        season={REF}
+        pin={null}
         showTrail={false}
         hl={null}
         yMax={yMax}
         valueLabel="Vehicles per hour"
-        seasonName={(k) => (k === REF ? typicalName : "This weekend")}
+        seasonName={() => typicalName}
+        eventLine={eventLine}
         height={phone ? 300 : 420}
       />
 

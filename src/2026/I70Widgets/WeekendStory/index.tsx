@@ -8,16 +8,18 @@ import "../widgets.css";
 import { buildProfiles, DRIFT_WB, type Prof, type Profiles } from "../HeroCurve/heroData";
 import CountLanes, { LANE_FLOW } from "./CountLanes";
 import LensChart, { chartYMax } from "./LensChart";
-import { buildFacts, buildHolidayProfiles, CHARTS, holidayLabel, HOLIDAY_POOL, lensSeries } from "./lensData";
+import { buildFacts, buildHolidayProfiles, CHARTS, lensSeries, poolLabel, POOL } from "./lensData";
 import { buildStorm, REF } from "./realData";
 import { popGrowth, STEPS, type Ctx } from "./steps";
 import { useStepProgress } from "./useStepProgress";
 import WeekendFinder from "./WeekendFinder";
 
 // Scrollyteller for "the evolution of the winter weekend warrior": three
-// charts (Saturday, Fri–Sun, Thu–Mon), 1996 against today, one sentence and
-// at most one gold highlight per step, and one real storm weekend against the
-// averages; then a finder for any real weekend.
+// charts (Saturday, Fri–Sun, Thu–Mon), 1996–98 against 2024–26, one sentence
+// and at most one gold highlight per step, and one real storm weekend against
+// the averages; then a finder for any real weekend. The grammar (LensChart,
+// widgets.css): green fill = the average being read, dark dashed = what it's
+// compared with, gold = what the sentence points at.
 // Gameplan: .claude/i70-weekend-warrior-spec.md (main worktree).
 
 const PHONE_QUERY = "(max-width: 720px)";
@@ -38,21 +40,28 @@ const blendProfs = (a: Prof[], b: Prof[], t: number): Prof[] =>
 export default function WeekendStory() {
   const { data, error } = useData();
   const ds = data?.find((d) => d.days.id === "tunnel") ?? null;
-  const profiles = useMemo(() => (ds ? buildProfiles(ds, "raw") : null), [ds]);
-  const years = profiles ? [...profiles.keys()] : [];
-  const first = years[0] ?? 1996;
-  // "Today" is the latest season on its own, weather and all.
-  const last = years[years.length - 1] ?? 2026;
+  // Every average pools three seasons (day-weighted), keyed by the middle one: 1996–98 is 1997 and
+  // "today", 2024–26, is 2025. Only full windows are kept, so the scrub runs between those two.
+  const pooled = useMemo(() => (ds ? buildProfiles(ds, "smooth") : null), [ds]);
+  const years = pooled ? [...pooled.keys()] : [];
+  const first = (years[0] ?? 1996) + (POOL - 1) / 2;
+  const last = (years[years.length - 1] ?? 2026) - (POOL - 1) / 2;
+  const profiles = useMemo(
+    () => (pooled ? new Map([...pooled].filter(([yr]) => yr >= first && yr <= last)) : null),
+    [pooled, first, last],
+  );
   const holiday = useMemo(() => (ds && profiles ? buildHolidayProfiles(ds, first, last) : null), [ds, profiles, first, last]);
   const facts = useMemo(
     () => (profiles && holiday ? buildFacts(profiles, holiday, first, last) : null),
     [profiles, holiday, first, last],
   );
   const storm = useMemo(() => (ds && holiday ? buildStorm(ds, holiday, last) : null), [ds, holiday, last]);
-  const ctx: Ctx = { first, last, storm };
-  // The storm beats keep the Thu–Mon chart's scale, so swapping in one real weekend doesn't rescale it.
+  const ctx: Ctx = { first, last, storm, label: poolLabel };
+  // The holiday and storm beats keep the Thu–Mon chart's scale, so swapping profiles doesn't rescale it.
   const thuMonMax = useMemo(() => (profiles ? chartYMax(profiles, "thuMon") : undefined), [profiles]);
-  const holName = `MLK & Presidents' Day weekends, ${holidayLabel(last, first)}`;
+  const holName = `MLK & Presidents' Day weekends, ${poolLabel(last)}`;
+  /** An ordinary average's name: "Jan–Mar 2024–26". */
+  const jm = (yr: number) => `Jan–Mar ${poolLabel(yr)}`;
 
   // On phones the chart is pinned across the top, so measure steps against
   // the middle of the band below it (same as the voter-age story).
@@ -80,37 +89,62 @@ export default function WeekendStory() {
   const zoomIn = zooming && CHARTS[STEPS[i + 1].chart].dows.every((d) => CHARTS[STEPS[i].chart].dows.includes(d));
   const zoom = zooming ? (zoomIn ? { from: STEPS[i + 1].chart, t: 1 - t } : { from: STEPS[i].chart, t }) : null;
   const view = scrubbing || zoomIn ? STEPS[i] : zooming ? STEPS[i + 1] : STEPS[activeStep];
-  // The storm beats: green eases from today's average weekend to the average holiday weekend, then
-  // the storm weekend draws in over it in gold; after the last storm beat, the same in reverse.
-  // Each half of the gap does one of the two.
-  const into = moving && !STEPS[i].storm && !!STEPS[i + 1]?.storm;
-  const outOf = moving && !!STEPS[i].storm && !STEPS[i + 1]?.storm;
-  let blend = 0; // 0 = today's average, 1 = the holiday average
-  let reveal = 0; // how much of the storm line is drawn
-  if (storm && into) [blend, reveal] = [easeCubicInOut(clamp01(t * 2)), clamp01(t * 2 - 1)];
-  else if (storm && outOf) [blend, reveal] = [1 - easeCubicInOut(clamp01(t * 2 - 1)), 1 - clamp01(t * 2)];
-  else if (storm && view.storm) [blend, reveal] = [1, 1];
-  const stormView = !!storm && (blend > 0 || reveal > 0);
-  // Highlights wait until the morph has finished.
-  const morphing = !!storm && (into || outOf) && t < 1;
-  const stormBase: Profiles | null = useMemo(() => {
-    const a = profiles?.get(last);
-    const b = holiday?.get(last);
-    return stormView && a && b ? new Map([[REF, blend >= 1 ? b : blendProfs(a, b, blend)]]) : null;
-  }, [stormView, profiles, holiday, last, blend]);
+  // The holiday beats: the fill eases from today's average weekend to the average holiday weekend, today's
+  // staying behind as the dashed reference. The storm beats then drop the reference and draw one real
+  // weekend in over the fill, in gold. A gap that does both does them one per half, and the reverse
+  // scrolling back.
+  const [a, b] = [STEPS[i], STEPS[i + 1]];
+  let blend = view.holiday ? 1 : 0; // 0 = today's average, 1 = the holiday average
+  let reveal = view.storm ? 1 : 0; // how much of the storm line is drawn
+  let morphing = false;
+  if (moving && a) {
+    const hIn = !a.holiday && !!b.holiday;
+    const hOut = !!a.holiday && !b.holiday;
+    const sIn = !a.storm && !!b.storm;
+    const sOut = !!a.storm && !b.storm;
+    const both = (hIn && sIn) || (hOut && sOut);
+    blend = a.holiday ? 1 : 0;
+    reveal = a.storm ? 1 : 0;
+    if (hIn) blend = easeCubicInOut(both ? clamp01(t * 2) : t);
+    if (hOut) blend = 1 - easeCubicInOut(both ? clamp01(t * 2 - 1) : t);
+    if (sIn) reveal = both ? clamp01(t * 2 - 1) : t;
+    if (sOut) reveal = 1 - (both ? clamp01(t * 2) : t);
+    // Highlights wait until the morph has finished.
+    morphing = (hIn || hOut || sIn || sOut) && t < 1;
+  }
+  if (!storm) reveal = 0;
+  const holView = blend > 0;
+  const holBase: Profiles | null = useMemo(() => {
+    const p = profiles?.get(last);
+    const h = holiday?.get(last);
+    return holView && p && h
+      ? new Map([
+          [REF, blend >= 1 ? h : blendProfs(p, h, blend)],
+          [last, p],
+        ])
+      : null;
+  }, [holView, profiles, holiday, last, blend]);
   // The storm weekend's own hours on whichever chart is showing (Thu–Mon, or Thu–Tue once it widens).
   const stormDows = CHARTS[view.chart].dows;
   const stormLine = useMemo(
     () => (storm ? { wb: lensSeries(storm.profiles, storm.yr, stormDows, "wb"), eb: lensSeries(storm.profiles, storm.yr, stormDows, "eb") } : null),
     [storm, stormDows],
   );
-  const season = stormView ? REF : scrubbing ? Math.round(first + (last - first) * t) : view.season === "first" ? first : last;
-  const pin = stormView ? null : scrubbing || (view.season === "today" && !view.noThen) ? first : null;
+  const season = holView ? REF : scrubbing ? Math.round(first + (last - first) * t) : view.season === "first" ? first : last;
+  const pin = holView
+    ? reveal > 0
+      ? null
+      : last
+    : scrubbing || (view.season === "today" && !view.noThen)
+      ? first
+      : null;
   const hl =
     scrubbing || zooming || morphing || !facts ? null : typeof view.hl === "function" ? view.hl(facts, ctx) : view.hl;
+  const fillName = (k: number) => (k === REF ? (blend < 0.5 ? jm(last) : holName) : jm(k));
 
   const phone = vizWidth > 0 && vizWidth < 560;
-  const showPin = pin != null && season !== first;
+  // Mid-morph to the holiday average, the reference's name waits until the fill has stopped being today's.
+  const showPin = pin != null && pin !== season && (!holView || blend >= 0.5);
 
   return (
     <div className="i70w-root i70s-root">
@@ -135,7 +169,7 @@ export default function WeekendStory() {
             data-chart={view.chart}
             data-hl={hl?.kind ?? ""}
             data-zoom={zoom ? zoom.t.toFixed(2) : ""}
-            data-storm={stormView ? `${blend.toFixed(2)}/${reveal.toFixed(2)}` : ""}
+            data-storm={holView ? `${blend.toFixed(2)}/${reveal.toFixed(2)}` : ""}
             data-pin={pin ?? ""}
             data-lanes={view.lanes ?? ""}
             hidden
@@ -144,16 +178,13 @@ export default function WeekendStory() {
             <div className="i70s-key" aria-hidden>
               <span className="i70s-key-plain">Every lane: {fmtInt(LANE_FLOW)} cars an hour</span>
             </div>
-          ) : stormView ? (
-            <div className="i70s-key" aria-hidden>
-              <span className="i70s-key-now">{blend < 0.5 ? last : phone ? `Avg. holiday weekend, ${holidayLabel(last, first)}` : holName}</span>
-              {reveal > 0 && <span className="i70s-key-hol">MLK weekend {storm.yr}</span>}
-            </div>
           ) : (
             <div className="i70s-key" aria-hidden>
-              <span className="i70s-key-now">{season}</span>
-              {showPin && <span className="i70s-key-then">{first}</span>}
-              {hl?.kind === "pick" && hl.holidayLine && <span className="i70s-key-hol">{holName}</span>}
+              <span className="i70s-key-now">
+                {holView && blend >= 0.5 && phone ? `Holiday weekends, ${poolLabel(last)}` : fillName(season)}
+              </span>
+              {showPin && <span className="i70s-key-then">{fillName(pin)}</span>}
+              {storm && reveal > 0 && <span className="i70s-key-event">MLK weekend {storm.yr}</span>}
             </div>
           )}
           {view.lanes ? (
@@ -164,18 +195,16 @@ export default function WeekendStory() {
             profiles && (
               <div className="i70s-swap" key="chart">
                 <LensChart
-                  profiles={stormBase ?? profiles}
+                  profiles={holBase ?? profiles}
                   chart={view.chart}
                   season={season}
                   pin={pin}
                   showTrail={scrubbing}
                   hl={hl}
                   zoom={zoom}
-                  holiday={stormView ? null : holiday}
-                  holidayName={holName}
-                  seasonName={stormView ? () => (blend < 0.5 ? String(last) : holName) : String}
-                  yMax={stormView ? thuMonMax : undefined}
-                  eventLine={stormView && stormLine ? { ...stormLine, reveal, name: `MLK weekend ${storm.yr}` } : null}
+                  seasonName={fillName}
+                  yMax={holView ? thuMonMax : undefined}
+                  eventLine={storm && reveal > 0 && stormLine ? { ...stormLine, reveal, name: `MLK weekend ${storm.yr}` } : null}
                   height={phone ? 270 : 420}
                 />
               </div>
@@ -199,13 +228,13 @@ export default function WeekendStory() {
         Try other seasons and spans in the <Link to="/2026/I70Widgets/HeroCurve">full chart</Link>.
       </p>
       <p className="i70w-note">
-        Eisenhower Tunnel (CDOT counter 000106), cars per hour averaged over each season's January–March days, one season
-        at a time, so a big or thin snow year shows up as it was; days missing any hour and flagged closures are left
-        out. "Today" is {last}. Each chart runs 3am to 3am, so the night's last cars count with the day they belong to,
-        and multi-day charts lay each weekday's average end to end: a typical weekend, not a real one. Holiday weekends
-        (Thursday through Monday around MLK and Presidents' Day) are too few in one season to stand alone, so they're
-        averaged over {HOLIDAY_POOL} seasons: {holidayLabel(last, first)}, and {holidayLabel(first, first)} for{" "}
-        {first}; the ordinary averages include them. Counts are cars through the tunnel each hour, not travel time:
+        Eisenhower Tunnel (CDOT counter 000106), cars per hour averaged over the January–March days of {POOL} winters at
+        a time, so one big or thin snow year doesn't decide the picture: "today" is {poolLabel(last)}, set against{" "}
+        {poolLabel(first)}, and the seasons played in between are rolling {POOL}-winter windows. Days missing any hour
+        and flagged closures are left out. Each chart runs 3am to 3am, so the night's last cars count with the day they
+        belong to, and multi-day charts lay each weekday's average end to end: a typical weekend, not a real one.
+        Holiday weekends (Thursday through Monday around MLK and Presidents' Day) are averaged over the same{" "}
+        {POOL} winters; the ordinary averages include them. Counts are cars through the tunnel each hour, not travel time:
         when traffic backs up, the count stops at what the road can pass. The storm weekend ({storm ? `MLK ${storm.yr}` : "MLK 2024"})
         is drawn as recorded over the same pooled holiday average, which leaves out its closure Monday; snow is
         the {storm?.station ?? "Dillon"} co-op station's (NOAA GHCN-Daily), Friday 8am to Tuesday 8am. In the weekend

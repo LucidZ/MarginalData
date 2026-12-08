@@ -8,15 +8,15 @@ import { DOW_SHORT, sum, type Dir, type Prof, type Profiles } from "../HeroCurve
 export type ChartId = "sat" | "friSun" | "thuMon" | "thuTue" | "week";
 
 /**
- * One hour's bar picked out: a departure. `tag` names it on the chart in
- * place of its day and hour; `tone` b is the sandbox's second trip; `holiday`
- * reads the hour from the holiday-weekend profile instead of the plain one.
+ * One hour's bar picked out: a departure. Gold, read from the filled average,
+ * unless `ref`: then it reads the dashed reference and is drawn like it (a
+ * dashed outline), the value the gold one is compared with. `holiday` only
+ * labels it ("Holiday Mon 4pm") when the fill is the holiday average.
  */
 export interface Pick {
   dir: Dir;
   i: number;
-  tag?: string;
-  tone?: "a" | "b";
+  ref?: boolean;
   holiday?: boolean;
 }
 
@@ -25,14 +25,13 @@ export interface Pick {
  * just the chart's busiest hour for today and 1996. gap: the cars today adds
  * over 1996, limited to `ranges` (series hours [from, to)) when given (over a
  * shaded window unless `shade` is false, or over its own `windows`). pick: whole bars at chosen hours,
- * with 1996's bar at the same hour behind each when `then`, and the holiday
- * weekend's line over `holidayLine.days` one way. window: shaded hours only
+ * with the reference's bar at the same hour behind each when `then`. window: shaded hours only
  * (when the gold is a real weekend's line).
  */
 export type Highlight =
   | { kind: "peak"; dirs: Dir[]; top?: boolean }
   | { kind: "gap"; dirs: Dir[]; ranges?: [number, number][]; shade?: boolean; windows?: [number, number][] }
-  | { kind: "pick"; picks: Pick[]; then?: boolean; holidayLine?: { dir: Dir; days: number[] } }
+  | { kind: "pick"; picks: Pick[]; then?: boolean }
   | { kind: "window"; windows: [number, number][] };
 
 /** Hours each chart starts after midnight. */
@@ -125,8 +124,8 @@ export const dayName = (chart: ChartId, day: number) => DOW_SHORT[CHARTS[chart].
 
 // --- Holiday weekends -------------------------------------------------------
 
-/** Seasons the holiday weekend pools: two weekends a season is too few on their own. */
-export const HOLIDAY_POOL = 3;
+/** Seasons every average pools (the plain ones and the holiday weekends), centred on its key. */
+export const POOL = 3;
 // days.json holiday codes for the two January–March Monday holidays.
 const MLK = 1;
 const PRESIDENTS = 2;
@@ -135,9 +134,9 @@ const PRESIDENTS = 2;
  * The average MLK and Presidents' Day weekend, the Wednesday before through
  * the Tuesday after, stored by weekday like a season's profile so the charts
  * read it the same way (the week chart's Tuesday spills past 3am into the
- * Wednesday before, a few hundred night-time cars). Keyed `last` for today's pool
- * (`last` and the seasons before it) and `first` for 1996's (`first` and
- * the seasons after).
+ * Wednesday before, a few hundred night-time cars). Keyed like the plain
+ * profiles, by the middle season of the three it pools: `first` (1996–98) and
+ * `last` (2024–26).
  */
 export const buildHolidayProfiles = (ds: Dataset, first: number, last: number): Profiles => {
   const pool = (years: number[]) => {
@@ -165,17 +164,17 @@ export const buildHolidayProfiles = (ds: Dataset, first: number, last: number): 
       return { wb: s.wb.map((v) => v / s.n), eb: s.eb.map((v) => v / s.n), n: s.n };
     });
   };
-  const span = (from: number) => Array.from({ length: HOLIDAY_POOL }, (_, k) => from + k);
+  const span = (mid: number) => Array.from({ length: POOL }, (_, k) => mid - (POOL - 1) / 2 + k);
   return new Map([
     [first, pool(span(first))],
-    [last, pool(span(last - HOLIDAY_POOL + 1))],
+    [last, pool(span(last))],
   ]);
 };
 
-/** "2024–26" for the pool keyed by `yr`. */
-export const holidayLabel = (yr: number, first: number) => {
-  const [lo, hi] = yr === first ? [yr, yr + HOLIDAY_POOL - 1] : [yr - HOLIDAY_POOL + 1, yr];
-  return `${lo}–${String(hi).slice(2)}`;
+/** "2024–26": the seasons the average keyed `yr` pools. */
+export const poolLabel = (yr: number) => {
+  const h = (POOL - 1) / 2;
+  return `${yr - h}–${String(yr + h).slice(2)}`;
 };
 
 // --- What the copy quotes ----------------------------------------------------

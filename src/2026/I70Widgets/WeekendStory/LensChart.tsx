@@ -6,13 +6,13 @@ import { DOW_SHORT, DRIFT_WB, fmtPct, isDrift, type Dir, type Profiles } from ".
 import { CHARTS, clockHour, dayName, lensSeries, season as seasonOf, topPeak, type ChartId, type Highlight, type Peak } from "./lensData";
 
 // The story's chart: 3am to 3am, westbound above the axis and eastbound
-// below, today as light green bars under a green step, 1996 as a dark dashed
-// step. A highlight adds one gold layer: the busiest hour's whole bar, today's
-// bars over the step's hours turned gold (over a shaded window when it has
-// one), or picked hours' whole bars (a departure), with 1996's pale bar at
-// the same hour and the holiday weekend's gold line where the step asks. While
-// zooming, the view widens from one chart's days out to this chart's, the
-// hour and vehicle scales easing between the two.
+// below. One grammar throughout: the average being read is a light green fill
+// (no outline), what it's compared with is a dark dashed step, and gold is
+// only what the sentence points at: the busiest hour's whole bar, the fill's
+// bars over the step's hours, picked hours' whole bars (a departure, with the
+// reference's dashed bar beside or behind it), or one real weekend drawn as a
+// line. While zooming, the view widens from one chart's days out to this
+// chart's, the hour and vehicle scales easing between the two.
 
 interface Props {
   profiles: Profiles;
@@ -25,12 +25,8 @@ interface Props {
   height: number;
   /** Mid-zoom: t = 0 frames just `from`'s days (a run within this chart's), t = 1 the whole chart. Zooming in runs t 1 → 0. */
   zoom?: { from: ChartId; t: number } | null;
-  /** Holiday-weekend profiles, keyed like `profiles`, for holiday picks and the holiday line. */
-  holiday?: Profiles | null;
   /** Names a season in the tooltip ("2024–26" for a pooled one). */
   seasonName?: (yr: number) => string;
-  /** The holiday line's name in the tooltip (the page's key names it on the chart). */
-  holidayName?: string;
   /** Fixes the vehicle scale (per direction, every chart incl. mid-zoom), so switching profiles doesn't rescale it. */
   yMax?: number;
   /** One real weekend over the averages: a gold line both ways, drawn in left to right as `reveal` goes 0 → 1. */
@@ -61,9 +57,7 @@ export default function LensChart({
   hl,
   height,
   zoom = null,
-  holiday = null,
   seasonName = String,
-  holidayName = "Holiday weekends",
   yMax,
   valueLabel = "Avg. vehicles per hour",
   eventLine = null,
@@ -79,7 +73,6 @@ export default function LensChart({
   const nHours = nDays * 24;
   const multi = nDays > 1;
   const series = (yr: number, dir: Dir) => lensSeries(profiles, yr, dows, dir);
-  const holSeries = (dir: Dir) => (holiday ? lensSeries(holiday, cur, dows, dir) : null);
 
   const compact = width < 560;
 
@@ -215,14 +208,14 @@ export default function LensChart({
 
   // Picks: each departure's bar and its two-line label (day and hour, then the count).
   const picked = (pick?.picks ?? []).flatMap((p) => {
-    const v = (p.holiday ? holSeries(p.dir) : p.dir === "wb" ? curWb : curEb)?.[p.i];
+    const v = (p.ref ? (pinYr != null ? series(pinYr, p.dir) : null) : p.dir === "wb" ? curWb : curEb)?.[p.i];
     if (v == null) return [];
     const was = pick?.then ? series(pinYr ?? first, p.dir)?.[p.i] : undefined;
     const h = clockHour(p.i);
     const cal = (dows[Math.floor(p.i / 24)] + (h < 3 ? 1 : 0)) % 7;
     const when = `${p.holiday ? (compact ? "Hol. " : "Holiday ") : ""}${DOW_SHORT[cal]} ${hourLabel(h)}`;
     const count = was != null ? (compact ? fmtPct((v / was - 1) * 100) : `${fmtInt(was)} → ${fmtInt(v)}`) : fmtInt(v);
-    return [{ ...p, v, was, head: p.tag ? `${p.tag} · ${when}` : when, count }];
+    return [{ ...p, v, was, head: when, count }];
   });
   // Two picks one way on the same hour share it, half the bar each.
   const share = (k: number) => {
@@ -236,11 +229,6 @@ export default function LensChart({
     for (let j = 0; j < k; j++) if (picked[j].dir === p.dir && Math.abs(x(picked[j].i) - x(p.i)) < (compact ? 56 : 84)) lift++;
     return lift;
   });
-
-  const holLine = pick?.holidayLine ?? null;
-  const holVals = holLine ? holSeries(holLine.dir) : null;
-  const holFrom = holLine ? Math.min(...holLine.days) * 24 : 0;
-  const holTo = holLine ? (Math.max(...holLine.days) + 1) * 24 : 0;
 
   const hourTicks = (() => {
     const shown = (hi - lo) / 24;
@@ -285,7 +273,7 @@ export default function LensChart({
                 <rect key={from} className="i70s-window" x={x(from)} width={x(to) - x(from)} y={m.top} height={height - m.bottom - m.top} />
               ))}
 
-            {/* today's bars: light green, gold over the hours the step is about */}
+            {/* the average's bars: light green, gold over the hours the step is about */}
             <g className="i70s-bars">
               {(["wb", "eb"] as const).map((dir) => (
                 <path key={dir} d={bars(dir, [0, nHours])} />
@@ -324,7 +312,7 @@ export default function LensChart({
               };
               return (
                 <g key={k} className="i70s-pick">
-                  {bar(p.v, `i70s-peak-bar${p.tone === "b" ? " is-b" : ""}`)}
+                  {bar(p.v, `i70s-peak-bar${p.ref ? " is-then" : ""}`)}
                   {p.was != null && bar(p.was, "i70s-peak-bar is-then")}
                 </g>
               );
@@ -407,9 +395,6 @@ export default function LensChart({
                 <path d={path(series(pinYr, "eb"), -1)} fill="none" stroke="var(--then)" strokeWidth={1.75} strokeDasharray="4 3" />
               </g>
             )}
-            <path d={path(curWb, 1)} fill="none" stroke="var(--now)" strokeWidth={2.5} strokeLinejoin="round" />
-            <path d={path(curEb, -1)} fill="none" stroke="var(--now)" strokeWidth={2.5} strokeLinejoin="round" />
-
             {/* one real weekend, gold, drawn in from the left */}
             {eventLine && eventLine.reveal > 0 && (
               <>
@@ -421,18 +406,6 @@ export default function LensChart({
                   <path d={path(eventLine.eb, -1)} />
                 </g>
               </>
-            )}
-
-            {/* the holiday weekend over its days, gold, on top of today's line */}
-            {holLine && holVals && (
-              <path
-                className="i70s-holiday"
-                d={
-                  line<number>((i) => x(i), (i) => y((holLine.dir === "wb" ? 1 : -1) * holVals[Math.min(i, holTo - 1)])).curve(curveStepAfter)(
-                    Array.from({ length: holTo - holFrom + 1 }, (_, k) => holFrom + k),
-                  ) ?? ""
-                }
-              />
             )}
           </g>
 
@@ -462,57 +435,39 @@ export default function LensChart({
             );
           })}
 
-          {/* pick labels: day and hour, then the count, out past the bar's end */}
+          {/* pick labels: day and hour, then the count, out past the bar's end; a reference pick's in grey */}
           {picked.map((p, k) => {
             const cx = x(p.i + 0.5);
             const end = y((p.dir === "wb" ? 1 : -1) * Math.max(p.v, p.was ?? 0));
-            // On phones a tagged pick (the sandbox's) is one line, "A 1,892": the readout below names the hour.
-            const oneLine = compact && !!p.tag;
-            const step = oneLine ? 16 : 30;
+            const cls = `i70s-peak i70s-pick-label${p.ref ? " is-then" : ""}`;
             // Westbound reads upward from the bar, eastbound downward; stacked labels move further out.
             const [l1, l2] =
-              p.dir === "wb" ? [end - 20 - pickLift[k] * step, end - 6 - pickLift[k] * step] : [end + 14 + pickLift[k] * step, end + 28 + pickLift[k] * step];
-            const w = (oneLine ? p.tag!.length + p.count.length + 1 : Math.max(p.head.length, p.count.length)) * 6.5;
+              p.dir === "wb" ? [end - 20 - pickLift[k] * 30, end - 6 - pickLift[k] * 30] : [end + 14 + pickLift[k] * 30, end + 28 + pickLift[k] * 30];
+            const w = Math.max(p.head.length, p.count.length) * 6.5;
             // A westbound label that would run into the direction label (~6.2px a character) goes beside the bar instead.
             const dirRight = m.left + 6 + 30 * 6.2;
-            if (p.dir === "wb" && (oneLine ? l2 : l1) - 12 < m.top + 18 && cx - w / 2 < dirRight) {
+            if (p.dir === "wb" && l1 - 12 < m.top + 18 && cx - w / 2 < dirRight) {
               const bx = x(p.i + 1) + 4;
               return (
-                <g key={k} className={`i70s-peak i70s-pick-label${p.tone === "b" ? " is-b" : ""}`}>
-                  {oneLine ? (
-                    <text x={bx} y={end + 12}>
-                      {p.tag} {p.count}
-                    </text>
-                  ) : (
-                    <>
-                      <text x={bx} y={end + 12} className="i70s-pick-when">
-                        {p.head}
-                      </text>
-                      <text x={bx} y={end + 26}>
-                        {p.count}
-                      </text>
-                    </>
-                  )}
+                <g key={k} className={cls}>
+                  <text x={bx} y={end + 12} className="i70s-pick-when">
+                    {p.head}
+                  </text>
+                  <text x={bx} y={end + 26}>
+                    {p.count}
+                  </text>
                 </g>
               );
             }
             const anchor = cx + w / 2 > width - 2 ? "end" : cx - w / 2 < m.left ? "start" : "middle";
             return (
-              <g key={k} className={`i70s-peak i70s-pick-label${p.tone === "b" ? " is-b" : ""}`}>
-                {oneLine ? (
-                  <text x={cx} y={p.dir === "wb" ? l2 : l1} textAnchor={anchor}>
-                    {p.tag} {p.count}
-                  </text>
-                ) : (
-                  <>
-                    <text x={cx} y={l1} textAnchor={anchor} className="i70s-pick-when">
-                      {p.head}
-                    </text>
-                    <text x={cx} y={l2} textAnchor={anchor}>
-                      {p.count}
-                    </text>
-                  </>
-                )}
+              <g key={k} className={cls}>
+                <text x={cx} y={l1} textAnchor={anchor} className="i70s-pick-when">
+                  {p.head}
+                </text>
+                <text x={cx} y={l2} textAnchor={anchor}>
+                  {p.count}
+                </text>
               </g>
             );
           })}
@@ -541,11 +496,6 @@ export default function LensChart({
           {eventLine && eventLine.reveal >= 1 && (
             <span style={{ color: "var(--gold-ink)" }}>
               {eventLine.name}: {fmtNum(eventLine.wb?.[hoverI])} west · {fmtNum(eventLine.eb?.[hoverI])} east
-            </span>
-          )}
-          {holLine && holiday && (
-            <span style={{ color: "var(--gold-ink)" }}>
-              {holidayName}: {fmtInt(holSeries("wb")?.[hoverI] ?? 0)} west · {fmtInt(holSeries("eb")?.[hoverI] ?? 0)} east
             </span>
           )}
         </div>

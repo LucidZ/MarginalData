@@ -545,20 +545,19 @@
   }
 }
 
-/* WeekendStory: green base (today light bars under a solid step, 1996 a dark
-   dashed step), gold for the one highlight being read. Greens and gold are Shape of the Electorate's
-   (--series-3 #1baf7a family, --gap #e0a11c / --gap-edge #a97407). */
+/* WeekendStory's grammar, the same on every chart: the average being read is a
+   light green fill with no outline; what it's compared with is a dark dashed
+   step; gold is only what the sentence points at (hour bars, or one real
+   weekend as a line); grey is context (shaded windows, the scrub's trail).
+   Greens and gold are Shape of the Electorate's (--series-3 #1baf7a family,
+   --gap #e0a11c / --gap-edge #a97407). */
 .i70s-root {
   --now: #0f8a5f;
-  --now-fill: #cdeadb;
+  --now-fill: #b8dfca;
   --then: #2b2a27;
   --gold: #e0a11c;
   --gold-fill: #efc970;
   --gold-ink: #a97407;
-  /* The sandbox's second trip. */
-  --b: #3f6db3;
-  --b-fill: #bccfea;
-  --b-ink: #2f5a96;
 }
 .i70s-key {
   display: flex;
@@ -576,7 +575,8 @@
   margin-right: 0.35rem;
 }
 .i70s-key-now::before {
-  border-top: 2.5px solid var(--now);
+  height: 10px;
+  background: var(--now-fill);
 }
 .i70s-key-then::before {
   border-top: 2px dashed var(--then);
@@ -623,33 +623,21 @@
 .i70s-peak-bar {
   fill: var(--gold-fill);
 }
+/* The reference's bar (1996–98's busiest hour, or the value a pick is
+   compared with): a grey fill, no outline, so it reads as the dashed line's
+   hour without doubling the dashes. */
 .i70s-peak-bar.is-then {
-  opacity: 0.18;
-  stroke: var(--gold-ink);
-  stroke-dasharray: 3 2;
-}
-/* A pick: a departure hour's whole bar; trip B in blue. */
-.i70s-peak-bar.is-b {
-  fill: var(--b-fill);
-}
-.i70s-pick-label.is-b text {
-  fill: var(--b-ink);
+  fill: var(--then);
+  fill-opacity: 0.16;
 }
 .i70s-pick-label .i70s-pick-when {
   font-weight: 500;
 }
-/* The holiday weekend's line over the days it's about. */
-.i70s-holiday {
-  fill: none;
-  stroke: var(--gold-ink);
-  stroke-width: 2.25;
-  stroke-linejoin: round;
-}
-.i70s-key-hol {
+.i70s-key-event {
   color: var(--gold-ink);
   font-weight: 600;
 }
-.i70s-key-hol::before {
+.i70s-key-event::before {
   border-top: 2.25px solid var(--gold-ink);
 }
 /* One real weekend's line over the averages (the storm). */
