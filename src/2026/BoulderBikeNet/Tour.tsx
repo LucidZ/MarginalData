@@ -118,12 +118,12 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
     case "extend": {
       const p = feats("grow_existing")[TOUR_EXAMPLE.extend[1] - 1] as GrowProps | undefined;
       title = "Tool 1: GrowBikeNet";
-      ask = "Where should the next mile of path be built?";
+      ask = "Which new paths would the most trips across town use?";
       body = (
         <>
           <p>
-            It lays a grid of points over the city (the dots) and links each point to its neighbors (gray lines). The links
-            that the most trips between points would pass through get built first, in green.
+            It lays a grid of points over the city (the dots) and links each point to its neighbors (gray lines). Trips
+            between the points use some links more than others, and the busiest links get built first, in green.
           </p>
           {p && (
             <p>
