@@ -55,7 +55,8 @@ function Story({ d }: { d: FlagData }) {
         <h2>Where each color piles up</h2>
         <p className="flc-text">
           Each map shows one color across all {d.N} flags. The deeper the shade, the more flags have that color at that spot.
-          Hover or tap anywhere to see which flags they are.
+          The slider grays out spots below a cutoff. It starts at the color's average share of all flag area, so what stays
+          colored is where that color is more common than usual. Hover or tap anywhere to see which flags they are.
         </p>
         <HeatSection d={d} />
         <div className="flc-finds">

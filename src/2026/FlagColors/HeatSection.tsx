@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { FAMILIES, H, NONE, SWATCH, W, hex, pct, pixelAt, where, type Family, type FlagData } from "./data";
-import { FlagList, PaintedCanvas, Seg, Stage, usePin } from "./Stage";
+import { FlagList, PaintedCanvas, Stage, usePin } from "./Stage";
 
 type View = Family | "top";
 const BASE: Partial<Record<Family, string>> = { white: "#6d7177" };
@@ -16,7 +16,29 @@ export function rangeOf(c: Uint16Array): [number, number] {
   return [lo, hi];
 }
 
-export function paintHeat(ctx: CanvasRenderingContext2D, d: FlagData, view: View, stretch: boolean, top: Uint8Array) {
+// Spots below the cutoff go flat; the white map's ramp runs from a dark base, so
+// its "below" is darker still.
+const BELOW: Partial<Record<Family, string>> = { white: "#34373c" };
+const belowOf = (f: Family) => BELOW[f] ?? "#f3f3f1";
+
+// Shading is always stretched over the color's own min..max, whatever the
+// cutoff, so moving the slider changes only which spots count, not their shade.
+function shadeAt(view: Family, a: number): [number, number, number] {
+  const col = hex(SWATCH[view]);
+  const b = hex(baseOf(view));
+  return [0, 1, 2].map((k) => Math.round(b[k] + (col[k] - b[k]) * a)) as [number, number, number];
+}
+const css = ([r, g, b]: number[]) => `rgb(${r}, ${g}, ${b})`;
+
+// The usual count: the color's share of all flag area, in flags (same baseline
+// as the distinctive-color section).
+export function averages(d: FlagData): number[] {
+  const tot = d.counts.map((c) => c.reduce((a, b) => a + b, 0));
+  const all = tot.reduce((a, b) => a + b, 0);
+  return tot.map((t) => (d.N * t) / all);
+}
+
+export function paintHeat(ctx: CanvasRenderingContext2D, d: FlagData, view: View, cut: number, top: Uint8Array) {
   const img = ctx.createImageData(W, H);
   const px = img.data;
   if (view === "top") {
@@ -27,14 +49,17 @@ export function paintHeat(ctx: CanvasRenderingContext2D, d: FlagData, view: View
     }
   } else {
     const c = d.counts[FAMILIES.indexOf(view)];
-    const [lo0, hi] = rangeOf(c);
-    const lo = stretch ? lo0 : 0;
+    const [lo, hi] = rangeOf(c);
     const span = Math.max(1, hi - lo);
     const col = hex(SWATCH[view]);
     const b = hex(baseOf(view));
+    const off = hex(belowOf(view));
     for (let p = 0; p < W * H; p++) {
-      const a = Math.min(1, Math.max(0, (c[p] - lo) / span));
-      for (let k = 0; k < 3; k++) px[p * 4 + k] = b[k] + (col[k] - b[k]) * a;
+      if (c[p] < cut) px.set(off, p * 4);
+      else {
+        const a = Math.min(1, Math.max(0, (c[p] - lo) / span));
+        for (let k = 0; k < 3; k++) px[p * 4 + k] = b[k] + (col[k] - b[k]) * a;
+      }
       px[p * 4 + 3] = 255;
     }
   }
@@ -81,47 +106,92 @@ export function ColorRows({ values, labels, sel, scale = 1, wide }: { values: nu
   );
 }
 
+// Cutoff slider for one color. Track runs 0..max share; it is painted the way
+// the map is (flat below the cutoff, the stretched ramp above), with min /
+// average / max ticks that snap the cutoff when clicked.
+function CutSlider({ d, view, cut, avg, onChange }: { d: FlagData; view: Family; cut: number; avg: number; onChange: (v: number) => void }) {
+  const c = d.counts[FAMILIES.indexOf(view)];
+  const [lo, hi] = rangeOf(c);
+  const at = (v: number) => `${(100 * v) / hi}%`;
+  const ramp = (v: number) => css(shadeAt(view, Math.min(1, Math.max(0, (v - lo) / Math.max(1, hi - lo)))));
+  const edge = Math.max(cut, lo);
+  const track = `linear-gradient(90deg, ${belowOf(view)} 0%, ${belowOf(view)} ${at(edge)}, ${ramp(edge)} ${at(edge)}, ${ramp(hi)} 100%)`;
+  let shown = 0;
+  for (const v of c) if (v >= cut) shown++;
+  const ticks: [string, number, number][] = [
+    ["min", lo, lo],
+    ["average", avg, Math.ceil(avg)],
+    ["max", hi, hi],
+  ];
+  return (
+    <div className="flc-cut">
+      <label className="flc-cut-label" htmlFor="flc-cut-input">
+        Colored where at least <b>{pct(cut / d.N, 1)}</b> of flags have {view}
+        <span className="flc-cut-area"> · {pct(shown / (W * H))} of the flag</span>
+      </label>
+      <div className="flc-cut-body">
+        <div className="flc-cut-track" style={{ background: track }} />
+        <input
+          id="flc-cut-input"
+          type="range"
+          min={0}
+          max={hi}
+          step={1}
+          value={cut}
+          onChange={(e) => onChange(+e.target.value)}
+          aria-valuetext={`at least ${pct(cut / d.N, 1)} of flags`}
+        />
+        <div className="flc-cut-ticks">
+          {ticks.map(([name, v, snap]) => (
+            <button
+              key={name}
+              type="button"
+              className={["flc-cut-tick", snap === cut && "is-on", v / hi < 0.12 && "is-start", v / hi > 0.88 && "is-end"].filter(Boolean).join(" ")}
+              style={{ left: at(v) }}
+              onClick={() => onChange(snap)}
+              title={`Set the cutoff to the ${name}`}
+            >
+              <span>{name === "average" ? "avg" : name}</span>
+              <b>{pct(v / d.N, 1)}</b>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function HeatSection({ d }: { d: FlagData }) {
   const [view, setView] = useState<View>("red");
-  const [mode, setMode] = useState<"stretch" | "zero">("stretch");
+  const avg = useMemo(() => averages(d), [d]);
+  // One cutoff per color, each starting at that color's average.
+  const [cuts, setCuts] = useState<number[]>(() => avg.map((a) => Math.ceil(a)));
   const pins = usePin({ x: 0.92, y: 0.12 });
   const top = useMemo(() => topColor(d), [d]);
-  const stretch = mode === "stretch";
-  const paint = useCallback((ctx: CanvasRenderingContext2D) => paintHeat(ctx, d, view, stretch, top), [d, view, stretch, top]);
+  const vi = view === "top" ? -1 : FAMILIES.indexOf(view);
+  const cut = vi < 0 ? 0 : cuts[vi];
+  const paint = useCallback((ctx: CanvasRenderingContext2D) => paintHeat(ctx, d, view, cut, top), [d, view, cut, top]);
   const tabPaints = useMemo(
-    () => [...FAMILIES, "top" as const].map((v) => (ctx: CanvasRenderingContext2D) => paintHeat(ctx, d, v, stretch, top)),
-    [d, stretch, top]
+    () => [...FAMILIES, "top" as const].map((v, t) => (ctx: CanvasRenderingContext2D) => paintHeat(ctx, d, v, t < 7 ? cuts[t] : 0, top)),
+    [d, cuts, top]
   );
+  const setCut = (v: number) => setCuts((cs) => cs.map((c, j) => (j === vi ? v : c)));
 
   const { k, by } = atPixel(d, pixelAt(pins.pt));
-  const sel = view === "top" ? k.indexOf(Math.max(...k)) : FAMILIES.indexOf(view);
-  const range = view === "top" ? null : rangeOf(d.counts[FAMILIES.indexOf(view)]);
+  const sel = view === "top" ? k.indexOf(Math.max(...k)) : vi;
 
   return (
     <div className="flc-figure">
       <div className="flc-main">
         <Stage paint={paint} pins={pins} label="Heatmap of where this color appears across all flags." />
         <div className="flc-under">
-          {range && view !== "top" ? (
-            <div className="flc-legend">
-              <span>{pct((stretch ? range[0] : 0) / d.N)}</span>
-              <span className="flc-ramp" style={{ background: `linear-gradient(90deg, ${baseOf(view)}, ${SWATCH[view]})` }} />
-              <span>{pct(range[1] / d.N)} of flags</span>
-            </div>
+          {view !== "top" ? (
+            <CutSlider d={d} view={view} cut={cut} avg={avg[vi]} onChange={setCut} />
           ) : (
             <div className="flc-legend">
               <span>Most common color at each spot</span>
             </div>
           )}
-          <Seg
-            label="Shading"
-            value={mode}
-            onChange={setMode}
-            options={[
-              ["stretch", "Stretched"],
-              ["zero", "From zero"],
-            ]}
-          />
         </div>
         <div className="flc-tabs">
           {[...FAMILIES, "top" as const].map((v, t) => (

@@ -1,5 +1,5 @@
 // Smoke test for /2026/FlagColors: every section renders, hover readouts and
-// controls respond (six sections, the last the flag by committee), no console errors, no sideways scroll on a phone.
+// controls respond (seven sections, the last the flag by committee), no console errors, no sideways scroll on a phone.
 //   node tests/flag-colors-check.mjs <base_url> <shot_dir>
 // e.g. node tests/flag-colors-check.mjs http://localhost:5197 tests/screenshots/flag-colors
 import { chromium } from "playwright";
@@ -43,10 +43,20 @@ for (let s = 0; s < 5; s++) {
 console.log("who line, section 1:", await secs[0].$eval(".flc-who", (e) => e.textContent));
 console.log("who line, section 3:", await secs[2].$eval(".flc-who", (e) => e.textContent));
 
-// Section 1: switch to Top color and From zero.
+// Section 1: cutoff slider (min and max ticks, then yellow at its average), then Top color.
 await secs[0].scrollIntoViewIfNeeded();
+console.log("cut label (red, avg):", await secs[0].$eval(".flc-cut-label", (e) => e.textContent));
+await page.click(".flc-section >> nth=0 >> .flc-cut-tick >> text=min");
+await secs[0].screenshot({ path: `${out}/d-1-cut-min.png` });
+await page.click(".flc-section >> nth=0 >> .flc-cut-tick >> text=max");
+console.log("cut label (red, max):", await secs[0].$eval(".flc-cut-label", (e) => e.textContent));
+await secs[0].screenshot({ path: `${out}/d-1-cut-max.png` });
+for (const [t, name] of [[2, "yellow"], [5, "white"], [1, "orange"]]) {
+  await secs[0].$$eval(".flc-tab", (b, t) => b[t].click(), t);
+  await page.waitForTimeout(100);
+  await secs[0].screenshot({ path: `${out}/d-1-${name}.png` });
+}
 await secs[0].$$eval(".flc-tab", (b) => b[7].click());
-await page.click(".flc-section >> nth=0 >> text=From zero");
 await secs[0].screenshot({ path: `${out}/d-1-top.png` });
 // Section 3: all colors.
 await page.click(".flc-section >> nth=2 >> text=All colors");
@@ -64,18 +74,18 @@ await page.waitForTimeout(200);
 await secs[4].screenshot({ path: `${out}/d-5-ecuador.png` });
 console.log("ecuador chips:", chips.length);
 
-// Section 6: flag by committee, each rule, plus a hover on the zoned flag.
-await secs[5].scrollIntoViewIfNeeded();
-const cstage = await (await secs[5].$(".flc-stage")).boundingBox();
+// Section 7: flag by committee, each rule, plus a hover on the zoned flag.
+await secs[6].scrollIntoViewIfNeeded();
+const cstage = await (await secs[6].$(".flc-stage")).boundingBox();
 await page.mouse.move(cstage.x + cstage.width * 0.85, cstage.y + cstage.height * 0.5);
 await page.waitForTimeout(250);
-console.log("committee hint:", await secs[5].$eval(".flc-hint", (e) => e.textContent));
-console.log("committee verdict:", await secs[5].$eval(".flc-verdict .flc-small", (e) => e.textContent));
-await secs[5].screenshot({ path: `${out}/d-6-zoned.png` });
+console.log("committee hint:", await secs[6].$eval(".flc-hint", (e) => e.textContent));
+console.log("committee verdict:", await secs[6].$eval(".flc-verdict .flc-small", (e) => e.textContent));
+await secs[6].screenshot({ path: `${out}/d-7-zoned.png` });
 for (const [name, label] of [["pixel", "Pixel vote"], ["stripes", "Stripes only"]]) {
-  await page.click(`.flc-section >> nth=5 >> .flc-seg button >> text=${label}`);
+  await page.click(`.flc-section >> nth=6 >> .flc-seg button >> text=${label}`);
   await page.waitForTimeout(200);
-  await secs[5].screenshot({ path: `${out}/d-6-${name}.png` });
+  await secs[6].screenshot({ path: `${out}/d-7-${name}.png` });
 }
 
 // ---- Phone ----
@@ -87,7 +97,8 @@ console.log("phone scrollWidth", sw);
 const psecs = await phone.$$(".flc-section");
 await psecs[0].screenshot({ path: `${out}/p-1.png` });
 await psecs[4].screenshot({ path: `${out}/p-5.png` });
-await psecs[5].screenshot({ path: `${out}/p-6.png` });
+await psecs[6].scrollIntoViewIfNeeded();
+await psecs[6].screenshot({ path: `${out}/p-7.png` });
 
 console.log(errors.length ? `ERRORS:\n${errors.join("\n")}` : "no console errors");
 await browser.close();

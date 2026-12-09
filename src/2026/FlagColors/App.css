@@ -130,6 +130,152 @@
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 
+/* Cutoff slider: a painted track under a transparent range input. Track and
+   ticks are inset by half the thumb so values line up with the thumb centre. */
+.flc-cut {
+  flex: 1 1 100%;
+  --thumb: 20px;
+}
+
+.flc-cut-label {
+  display: block;
+  font-size: 14px;
+  color: var(--mute);
+  margin-bottom: 6px;
+}
+
+.flc-cut-label b {
+  color: var(--ink);
+}
+
+.flc-cut-body {
+  position: relative;
+  height: 64px;
+}
+
+.flc-cut-track {
+  position: absolute;
+  left: calc(var(--thumb) / 2);
+  right: calc(var(--thumb) / 2);
+  top: 10px;
+  height: 14px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.flc-cut input[type="range"] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.flc-cut input[type="range"]::-webkit-slider-runnable-track {
+  background: transparent;
+  height: 34px;
+}
+
+.flc-cut input[type="range"]::-moz-range-track {
+  background: transparent;
+  height: 34px;
+}
+
+.flc-cut input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--thumb);
+  height: 30px;
+  margin-top: 2px;
+  border-radius: 4px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.flc-cut input[type="range"]::-moz-range-thumb {
+  width: var(--thumb);
+  height: 30px;
+  border-radius: 4px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  box-sizing: border-box;
+}
+
+.flc-cut-ticks {
+  position: absolute;
+  left: calc(var(--thumb) / 2);
+  right: calc(var(--thumb) / 2);
+  top: 34px;
+  height: 30px;
+}
+
+.flc-cut-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.15;
+  color: var(--mute);
+  background: none;
+  border: 0;
+  padding: 4px 4px 0;
+  cursor: pointer;
+}
+
+.flc-cut-tick::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 1px;
+  height: 8px;
+  background: var(--ink);
+}
+
+/* Ticks near either end hang inward so their labels stay on screen. */
+.flc-cut-tick.is-start {
+  transform: none;
+  align-items: flex-start;
+  padding-left: 0;
+}
+
+.flc-cut-tick.is-start::before {
+  left: 0;
+}
+
+.flc-cut-tick.is-end {
+  transform: translateX(-100%);
+  align-items: flex-end;
+  padding-right: 0;
+}
+
+.flc-cut-tick.is-end::before {
+  left: auto;
+  right: 0;
+}
+
+.flc-cut-tick b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.flc-cut-tick.is-on span,
+.flc-cut-tick.is-on b {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .flc-swatches {
   display: inline-flex;
   gap: 3px;
