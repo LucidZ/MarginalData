@@ -26,7 +26,7 @@ function hsl([r, g, b]: [number, number, number]) {
 }
 
 // Chromatic colors by hue (starting at red), then grays from white to black.
-function hueOrder(palette: [string, number][]): number[] {
+export function hueOrder(palette: [string, number][]): number[] {
   const keyed = palette.map(([h], i) => ({ i, ...hsl(hex(h)) }));
   const neutral = (c: { s: number; l: number }) => c.s < 0.12 || c.l < 0.08 || c.l > 0.95;
   const chroma = keyed.filter((c) => !neutral(c)).sort((a, b) => ((a.h + 345) % 360) - ((b.h + 345) % 360));

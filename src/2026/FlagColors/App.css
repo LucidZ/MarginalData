@@ -552,6 +552,117 @@
   box-shadow: inset 0 0 0 1px var(--ink);
 }
 
+/* ---- San Marino through time ---- */
+
+.flc-hist {
+  margin-top: 1rem;
+}
+
+.flc-hist-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.flc-hist-row {
+  display: grid;
+  grid-template-columns: 92px 160px minmax(0, 1fr);
+  grid-template-areas:
+    "year flag pal"
+    "year text text";
+  gap: 8px 20px;
+  padding: 16px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.flc-hist-year {
+  grid-area: year;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.flc-hist-flag {
+  grid-area: flag;
+}
+
+.flc-hist-flag img {
+  display: block;
+  height: 120px;
+  width: auto;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.flc-hist-pal {
+  grid-area: pal;
+  min-width: 0;
+}
+
+.flc-hist-bar {
+  display: flex;
+  height: 120px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.flc-hist-bar span {
+  flex-basis: 0;
+  min-width: 3px;
+  transition: flex-grow 0.4s ease;
+}
+
+.flc-hist-bar span.on {
+  box-shadow: inset 0 0 0 3px #111;
+}
+
+.flc-hist-read {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  min-height: 20px;
+  font-size: 13px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.flc-hist-read i {
+  width: 12px;
+  height: 12px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+.flc-hist-read code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ink);
+}
+
+.flc-hist-text {
+  grid-area: text;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--mute);
+  max-width: 68ch;
+}
+
+.flc-hist-text b {
+  color: var(--ink);
+}
+
+@media (max-width: 560px) {
+  .flc-hist-row {
+    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-areas:
+      "year year"
+      "flag pal"
+      "text text";
+    gap: 8px 12px;
+  }
+
+  .flc-hist-flag img,
+  .flc-hist-bar {
+    height: 84px;
+  }
+}
+
 /* ---- Table + method ---- */
 
 .flc-scroll {

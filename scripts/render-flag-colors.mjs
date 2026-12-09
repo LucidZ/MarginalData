@@ -5,9 +5,11 @@
 //   data/raw/flag-colors/small/<code>.png    240x160, stretched to 3:2, antialiased  -> atlas + color classes
 //   data/raw/flag-colors/crisp/<code>.png    1500 px wide, true aspect, no antialiasing -> exact palette counts
 //   data/raw/flag-colors/full/<code>.png     720 px wide, true aspect, antialiased  -> palette section display
+// It also renders the San Marino history drawings listed in
+// scripts/flag_colors_history.json (Wikimedia Commons) into data/raw/flag-colors/history/.
 // Step 2 is scripts/generate_flag_colors_data.py.
 //
-//   node scripts/render-flag-colors.mjs
+//   node scripts/render-flag-colors.mjs [--history]   (--history: only the history drawings)
 import { chromium } from "playwright";
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -67,7 +69,29 @@ async function rasterize(svg, w, h, file) {
   writeFileSync(file, Buffer.from(b64, "base64"));
 }
 
-for (const { code } of countries) {
+// San Marino through time (scripts/flag_colors_history.json): Wikimedia Commons
+// drawings, rendered crisp + full like the national flags, into history/.
+// `--history` renders only these.
+const onlyHistory = process.argv.includes("--history");
+const history = JSON.parse(readFileSync(path.join(root, "scripts/flag_colors_history.json"), "utf8"));
+for (const d of ["svg", "crisp", "full"]) mkdirSync(path.join(raw, "history", d), { recursive: true });
+for (const { id, file } of history) {
+  const svgPath = path.join(raw, "history", "svg", `${id}.svg`);
+  if (!existsSync(svgPath)) {
+    const r = await fetch(`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}`, {
+      headers: { "User-Agent": "flag-colors-render/1.0" },
+    });
+    if (!r.ok) throw new Error(`${id}: HTTP ${r.status}`);
+    writeFileSync(svgPath, await r.text());
+  }
+  const svg = readFileSync(svgPath, "utf8");
+  const a = aspect(svg);
+  await rasterize(prepare(svg, { crisp: true }), 1500, Math.round(1500 / a), path.join(raw, "history", "crisp", `${id}.png`));
+  await rasterize(prepare(svg, {}), 720, Math.round(720 / a), path.join(raw, "history", "full", `${id}.png`));
+  process.stdout.write(id + " ");
+}
+
+for (const { code } of onlyHistory ? [] : countries) {
   const svgPath = path.join(raw, "svg", `${code}.svg`);
   if (!existsSync(svgPath)) {
     const r = await fetch(`https://flagcdn.com/${code}.svg`);
@@ -82,4 +106,4 @@ for (const { code } of countries) {
   process.stdout.write(code + " ");
 }
 await browser.close();
-console.log("\ndone", countries.length);
+console.log("\ndone", onlyHistory ? 0 : countries.length, "flags,", history.length, "history");

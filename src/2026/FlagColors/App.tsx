@@ -5,6 +5,7 @@ import DistinctSection from "./DistinctSection";
 import CentroidSection from "./CentroidSection";
 import AccentSection from "./AccentSection";
 import PaletteSection from "./PaletteSection";
+import HistorySection from "./HistorySection";
 import CommitteeSection from "./CommitteeSection";
 import "./App.css";
 
@@ -132,6 +133,21 @@ function Story({ d }: { d: FlagData }) {
           landscapes, eagles and shields in browns, golds and blues. The ninth is San Marino.
         </p>
         <PaletteSection d={d} />
+      </section>
+
+      <section className="flc-section">
+        <h2>San Marino, through time</h2>
+        <p className="flc-text">
+          San Marino's flag looks newer than most, and in a way it is. White over blue goes back to at least 1829 and the arms
+          to 1862 or earlier, but nothing said how to draw the arms until a 2011 law, which came with a new drawing of its own.
+          Its 13 colors are mostly light-to-dark steps: three golds, three greens, three blues. The older drawing also doubles up
+          some colors, but as near-twins (two yellows you can barely tell apart), and it has red.
+        </p>
+        <p className="flc-text">
+          These are drawings from Wikimedia Commons, not photos of real old flags, and the 1465 ones are guesses from a written
+          order.
+        </p>
+        <HistorySection />
       </section>
 
       <section className="flc-section">

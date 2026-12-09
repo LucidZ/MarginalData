@@ -13,14 +13,18 @@ accent collage) itself from two image atlases, so this script only writes:
                                        each family; exact palette (from a 1500px render,
                                        snapped to the colors the SVG declares; see palette())
   public/data/flag-colors/full/<code>.webp  720px display image for the palette section
+  public/data/flag-colors/history.json      San Marino through time: scripts/flag_colors_history.json
+                                            plus aspect and exact palette per drawing
+  public/data/flag-colors/history/<id>.webp display image per drawing
 
 Requires: pillow, numpy.
-    python scripts/generate_flag_colors_data.py
+    python scripts/generate_flag_colors_data.py [--history]   (--history: only the history files)
 """
 
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -154,6 +158,31 @@ def palette(rgba, svg):
     return [[h, round(s, 6)] for h, s in out]
 
 
+def history():
+    """San Marino through time: palette + display image for each Commons drawing
+    in scripts/flag_colors_history.json (rendered by render-flag-colors.mjs)."""
+    src = RAW / "history"
+    (OUT / "history").mkdir(exist_ok=True)
+    recs = []
+    for h in json.load(open("scripts/flag_colors_history.json")):
+        i = h["id"]
+        crisp = np.asarray(Image.open(src / "crisp" / f"{i}.png").convert("RGBA"))
+        full = Image.open(src / "full" / f"{i}.png").convert("RGBA")
+        full.save(OUT / "history" / f"{i}.webp", lossless=True, quality=100, method=6)
+        rec = {k: v for k, v in h.items()}
+        rec["aspect"] = round(full.width / full.height, 4)
+        rec["palette"] = palette(crisp, (src / "svg" / f"{i}.svg").read_text())
+        recs.append(rec)
+        print(i, len(rec["palette"]), end="  ", flush=True)
+    with open(OUT / "history.json", "w") as f:
+        f.write("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in recs) + "\n]\n")
+    print("\nwrote", len(recs), "history drawings")
+
+
+if sys.argv[1:] == ["--history"]:
+    history()
+    sys.exit()
+
 countries = json.load(open("scripts/flag_colors_countries.json"))
 rows = (len(countries) + COLS - 1) // COLS
 atlas = Image.new("RGBA", (COLS * W, rows * H), (0, 0, 0, 0))
@@ -202,3 +231,4 @@ for p in sorted(OUT.rglob("*")):
     if p.is_file() and p.parent == OUT:
         print(f"  {p}: {p.stat().st_size / 1024:.0f} KB")
 print(f"  full/: {sum(p.stat().st_size for p in (OUT / 'full').iterdir()) / 1024:.0f} KB")
+history()
