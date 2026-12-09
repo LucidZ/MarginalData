@@ -9,6 +9,10 @@ import Header from "./components/Header";
 import Footer from "./components/Footer";
 import { ROUTES } from "./routes";
 
+// Unlisted while in progress: reachable by URL, kept out of ROUTES (and so
+// out of the homepage feed and static-page generation) until it ships.
+const FlagColors = lazy(() => import("./2026/FlagColors"));
+
 // Hoisted to module scope so lazy() is only called once per route, not on every render.
 const lazyRoutes = ROUTES.map((route) => ({
   path: route.path,
@@ -28,6 +32,7 @@ function App() {
             {lazyRoutes.map(({ path, Component }) => (
               <Route key={path} path={path} element={<Component />} />
             ))}
+            <Route path="/2026/FlagColors" element={<FlagColors />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
