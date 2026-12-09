@@ -758,3 +758,11 @@ html.bbn-shell .site-footer {
 .bbn-method .bbn-link {
   white-space: nowrap;
 }
+
+/* Notes */
+.bbn-panel .bbn-notes h3 {
+  font-size: 13px;
+  margin: 14px 0 4px;
+  color: var(--bbn-ink);
+  scroll-margin-top: 8px;
+}

@@ -10,6 +10,7 @@ interface Props {
   selected: number | null;
   onPick: (pick: Pick | null) => void;
   explain: (tool: ToolId) => void; // open a method's "how it works" card
+  notes: () => void; // open the Notes
 }
 
 // Grow from what's there is the page's method; the rest are for people who want to compare
@@ -34,7 +35,7 @@ export function BudgetSlider({ data, view, set }: { data: NetworkData; view: Net
   );
 }
 
-export default function NetworkPanel({ data, view, setView, selected, onPick, explain }: Props) {
+export default function NetworkPanel({ data, view, setView, selected, onPick, explain, notes }: Props) {
   const set = (patch: Partial<NetworkView>) => setView({ ...view, ...patch });
   const shared = view.version.startsWith("shared"), crashes = view.version.endsWith("_crashes");
   // Fix isn't run with shared sidewalks counted as protected
@@ -121,6 +122,9 @@ export default function NetworkPanel({ data, view, setView, selected, onPick, ex
           </div>
         ))}
         {!data.tools[view.version].fix && <p className="bbn-muted">Gap closing isn't run with shared sidewalks counted.</p>}
+        <p className="bbn-muted bbn-small">
+          Where each tool falls short on Boulder: <button className="bbn-link bbn-small" onClick={notes}>read my notes</button>.
+        </p>
         <h2>What counts as protected today</h2>
         <div className="bbn-seg">
           <button className={!shared ? "on" : ""} onClick={() => pickVersion(false, crashes)}>

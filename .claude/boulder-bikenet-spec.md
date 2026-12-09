@@ -451,3 +451,7 @@ building a winter toggle.
 - Advanced method order now Grow existing, Build from scratch, Fix, Link, Agree.
 - Tests: bikenet-tour-check walks the 3 steps; bikenet-fixlink-check opens Fix/Link from Advanced + Agree from the
   top link, checks Done/Esc keep the method. Both pass desktop + phone, no page errors.
+- 2026-12-09 "How to improve it" folds moved out of the tool cards into a Notes view (`Notes.tsx`, "Where the tools
+  fall short", one h3 per tool). Opened from each Grow/Fix/Link card ("Where it falls short: read my notes", scrolls
+  to that tool's section) and from Advanced in the network panel. Notes cover the panel; Done/Esc returns to
+  whatever was there (tour card or panel), state untouched. Test: `node tests/bikenet-notes-check.mjs <base> <shots>`.

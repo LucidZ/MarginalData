@@ -7,6 +7,7 @@ import type { RouteResult } from "./routing";
 import { toolFeatures } from "./networkLayers";
 import { EXAMPLES, offRoad } from "./RoutePanel";
 import { TOOLS, fmtLen, fmtMi, toolName } from "./style";
+import type { NoteId } from "./Notes";
 
 export type TourStep = "today" | "extend" | "fix" | "link" | "agree" | "ride";
 export const TOUR: readonly TourStep[] = ["today", "extend", "ride"];
@@ -68,11 +69,12 @@ interface Props {
   n: number | null; // Fix/Link animation: recommendations drawn so far (null = all)
   skip: () => void;
   finish: () => void;
+  notes: (id: NoteId) => void; // open the Notes at a tool's section
   data: NetworkData;
   ride: { today: RouteResult | null; plan: RouteResult | null; loading: boolean };
 }
 
-export default function Tour({ steps, step, go, show, n, skip, finish, data, ride }: Props) {
+export default function Tour({ steps, step, go, show, n, skip, finish, notes, data, ride }: Props) {
   const id = steps[step];
   const single = steps.length === 1;
   const last = step === steps.length - 1;
@@ -143,18 +145,6 @@ export default function Tour({ steps, step, go, show, n, skip, finish, data, rid
               built before them, drop out. Those are the gray lines that fade when building starts.
             </p>
           </details>
-          <details className="bbn-tour-how">
-            <summary>How to improve it</summary>
-            <p>
-              Every grid point counts the same, whether it lands downtown or on a cul-de-sac by open space. So a trip between
-              two quiet corners of town weighs as much as a trip to CU. Placing the points where people actually go, like
-              campus, Pearl Street, schools, bus hubs and grocery stores, would aim the network at real trips.
-            </p>
-            <p>
-              GrowBikeNet can already take points like these: schools, parks or rail stations from OpenStreetMap, or your own
-              list. This page doesn't try that yet.
-            </p>
-          </details>
         </>
       );
       break;
@@ -201,20 +191,6 @@ export default function Tour({ steps, step, go, show, n, skip, finish, data, rid
               {f.length} are kept.
             </p>
           </details>
-          <details className="bbn-tour-how">
-            <summary>How to improve it</summary>
-            <p>
-              FixBikeNet only sees protected paths and streets cars can drive. The crosswalks at Broadway and Table Mesa are
-              mapped as sidewalks, so to the tool the path stops at the curb, and the shortest way to the other side is a
-              mile around. Counting crosswalks that join two paths as part of the path, or flagging gaps far longer than the
-              straight line between their ends (Harvard Lane's is 8 times longer), would catch it.
-            </p>
-            <p>
-              Like GrowBikeNet's grid, the simulated rides start anywhere, a busy corner or a quiet cul-de-sac. Starting
-              them where people actually go would rank the gaps by real trips. FixBikeNet can also rank gaps by crash
-              reports, one of the Advanced options on this page.
-            </p>
-          </details>
         </>
       );
       break;
@@ -256,21 +232,6 @@ export default function Tour({ steps, step, go, show, n, skip, finish, data, rid
               LinkBikeNet sorts the pieces by total length. It finds the closest points between the biggest piece and the
               second-biggest and adds the shortest street route between them, on any street, busy or quiet. Pieces that
               route crosses join too. Then it repeats with the new biggest piece and the next one in line.
-            </p>
-          </details>
-          <details className="bbn-tour-how">
-            <summary>How to improve it</summary>
-            <p>
-              Pieces join in order of size, and a connection's only cost is its length. So the first one runs{" "}
-              {p ? fmtLen(p.link_length) : "a long way"} to reach the second-biggest piece, whether or not people would ride
-              it. Weighing connections by the trips they'd serve, as the other two tools do, would put the most useful
-              ones first.
-            </p>
-            {/* largest_to_closest run 2026-12-08 on the same networks, not exported: 80% after 138 links, 6.4 mi */}
-            <p>
-              LinkBikeNet can also join whichever piece is closest to the network next. On Boulder that reaches 80% with
-              less new path (6.4 mi instead of {fmtMi(km)}), but in 138 small steps instead of {k + 1}. Neither order asks
-              where people ride.
             </p>
           </details>
         </>
@@ -325,6 +286,7 @@ export default function Tour({ steps, step, go, show, n, skip, finish, data, rid
     }
   }
   const paper = PAPERS[id];
+  const note: NoteId | null = id === "extend" ? "grow" : id === "fix" ? "fix" : id === "link" ? "link" : null;
 
   return (
     <section className="bbn-tour" aria-label="Tour">
@@ -336,6 +298,11 @@ export default function Tour({ steps, step, go, show, n, skip, finish, data, rid
       {ask && <p className="bbn-tour-ask">{ask}</p>}
       {/* Keyed by step, so folds opened on one card start closed on the next */}
       <Fragment key={id}>{body}</Fragment>
+      {note && (
+        <p className="bbn-muted bbn-small">
+          Where it falls short: <button className="bbn-link bbn-small" onClick={() => notes(note)}>read my notes</button>.
+        </p>
+      )}
       {paper && (
         <p className="bbn-muted bbn-small bbn-tour-cite">
           {paper.tool}, based on {paper.authors},{" "}

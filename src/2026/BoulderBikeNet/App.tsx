@@ -23,6 +23,7 @@ import { DEFAULT_TOOL, toolName, toolTitle } from "./style";
 import NetworkPanel from "./NetworkPanel";
 import RoutePanel, { EXAMPLES, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
+import Notes, { type NoteId } from "./Notes";
 import Tour, { EXPLAIN, TOUR, TOUR_EXAMPLE, TOUR_MI, TOUR_RIDE, type TourStep } from "./Tour";
 import "./App.css";
 
@@ -139,6 +140,8 @@ export default function App() {
   const [sidewalkPref, setSidewalkPref] = useState<SidewalkPref>("road");
   const [planOn, setPlanOn] = useState(false);
   const [tour, setTour] = useState<number | null>(null); // step index while the tour is open
+  // Notes cover the panel (tour card or network panel), which comes back as it was on close
+  const [notes, setNotes] = useState<{ focus: NoteId | null } | null>(null);
   const [tourSteps, setTourSteps] = useState<readonly TourStep[]>(TOUR); // the tour, or one method's explainer
   // An explainer returns to the panel as it was, on the method it explained
   const beforeExplain = useRef<{ view: NetworkView; tool: ToolId } | null>(null);
@@ -482,7 +485,9 @@ export default function App() {
         </button>
         <div className="bbn-panel-body">
           <h1>Boulder's bike network</h1>
-          {tour !== null && data ? (
+          {notes && data ? (
+            <Notes data={data} focus={notes.focus} close={() => setNotes(null)} />
+          ) : tour !== null && data ? (
             <Tour
               steps={tourSteps}
               step={tour}
@@ -491,6 +496,7 @@ export default function App() {
               n={tourN}
               skip={() => endTour(false)}
               finish={() => endTour(true)}
+              notes={(focus) => setNotes({ focus })}
               data={data}
               ride={{
                 today: today?.byProfile.balanced ?? null,
@@ -519,7 +525,7 @@ export default function App() {
           </div>
           {error && <div className="bbn-empty">Couldn't load the map data. Reload to try again.</div>}
           {!data && !error && <div className="bbn-empty">Loading…</div>}
-          {data && mode === "network" && <NetworkPanel data={data} view={view} setView={setView} selected={selected} onPick={pick} explain={explain} />}
+          {data && mode === "network" && <NetworkPanel data={data} view={view} setView={setView} selected={selected} onPick={pick} explain={explain} notes={() => setNotes({ focus: null })} />}
           {mode === "route" && (
             <RoutePanel
               status={graphStatus}
