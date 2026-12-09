@@ -62,31 +62,44 @@ function Story({ d }: { d: FlagData }) {
         <div className="flc-finds">
           <p>
             <i style={{ background: SWATCH.red }} />
-            <b>Red is everywhere</b>: {pct(s.red.area)} of all flag area, on {s.red.flags} of {d.N} flags. It is thickest on the
-            fly, the side away from the pole, where tricolors like Italy, Mexico, Belgium, Senegal and Mali end in red.
+            <b>Red is everywhere</b>: {pct(s.red.area)} of all flag area, on {s.red.flags} of {d.N} flags. Above its average it
+            fills the fly third, where tricolors like Italy, Mexico, Belgium, Senegal and Mali end in red, and runs along the top
+            and bottom edges. The Union Jack's red crosses show in the top-left corner. The middle of the hoist side stays gray.
           </p>
           <p>
-            <i style={{ background: SWATCH.white }} />
-            <b>White is the middle stripe</b>, both across (Austria, India, Egypt, Iraq) and down (Peru, Canada).
+            <i style={{ background: SWATCH.orange }} />
+            <b>Orange needs three flags</b> to beat its average of {pct(s.orange.area, 1)}, so about half the flag clears it: the
+            top stripe of India and Niger, the side stripes of Côte d'Ivoire and Ireland, Bhutan's diagonal. Drag the cutoff up
+            and most of it drops away.
           </p>
           <p>
             <i style={{ background: SWATCH.yellow }} />
-            <b>Yellow is one vertical stripe</b> down the center: Belgium, Chad, Romania, Senegal, Mali, Andorra.
+            <b>Yellow is the center column</b>, top to bottom: the middle stripe of Belgium, Chad, Romania, Senegal, Mali and
+            Andorra, plus emblems sitting in the center. It barely reaches an edge.
           </p>
           <p>
             <i style={{ background: SWATCH.green }} />
-            <b>Green sinks</b>: {pct(1 - s.green.top)} of it sits in the bottom half. That fits "green is land", but stripe
-            order is the likelier reason.
+            <b>Green sinks</b>: {pct(1 - s.green.top)} of it sits in the bottom half, and above its average it fills the bottom
+            band edge to edge. Its one spot higher up is the hoist, the first stripe of Italy, Mexico, Ireland and Algeria. That
+            fits "green is land", but stripe order is the likelier reason.
           </p>
           <p>
             <i style={{ background: SWATCH.blue }} />
-            <b>Blue shows no sky</b>: it splits {pct(s.blue.top)} / {pct(1 - s.blue.top)} top to bottom. Its hot spot is the
-            top-left canton, where a faint Union Jack (Australia, New Zealand, Fiji, Tuvalu) also shows through.
+            <b>Blue frames the flag</b>: it clears its average along the hoist and the top and bottom edges, and almost nowhere
+            in the middle. It shows no sky either: it splits {pct(s.blue.top)} / {pct(1 - s.blue.top)} top to bottom, and its
+            bottom edge is as blue as its top.
+          </p>
+          <p>
+            <i style={{ background: SWATCH.white }} />
+            <b>White is the middle stripe</b>: the whole band across the middle (Austria, India, Egypt, Iraq), plus a shorter
+            column down the center (Peru, Canada, France). Together they make a plus.
           </p>
           <p>
             <i style={{ background: SWATCH.black }} />
-            <b>Black</b> has a pan-Arab band along the bottom (Egypt, Iraq, Syria, Yemen) and a smudge in the center that is
-            partly the outlines of coats of arms.
+            <b>Black hugs the hoist</b>: the first stripe of Afghanistan and Belgium, the wedges of the Bahamas, Kuwait and South
+            Africa, and stripes that run to the edge (Estonia, Libya, Uganda). There is a smudge in the center too, partly the
+            outlines of coats of arms. The pan-Arab band along the bottom (Egypt, Iraq, Syria, Yemen) is only 9 flags deep, short
+            of black's average; drag the cutoff down to see it.
           </p>
         </div>
       </section>
