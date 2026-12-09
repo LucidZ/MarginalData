@@ -10,6 +10,18 @@
   --color-link-hover: #555555;
   --color-border: #e6e6e6;
   --color-surface: #f7f8fa;
+  /* San Marino palette (2011 arms), on trial in the header + homepage only.
+     Notes: .claude/site-palette-san-marino.md. Only --sm-green-dark (6.7:1)
+     is safe for body text on white; golds, sky and green-light are fills. */
+  --sm-gold-light: #f1bf31;
+  --sm-gold: #d99f31;
+  --sm-bronze: #a48253;
+  --sm-green-light: #94bb79;
+  --sm-green: #658d5c;
+  --sm-green-dark: #466343;
+  --sm-sky-light: #a0cfeb;
+  --sm-sky: #5eb6e4;
+  --sm-sky-dark: #4c819a;
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
     sans-serif;
 }

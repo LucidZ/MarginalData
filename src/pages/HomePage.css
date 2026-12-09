@@ -5,6 +5,7 @@
 }
 
 .blog-layout h1 {
+  color: var(--sm-green-dark);
   font-size: 1.9rem;
   margin: 0 0 0.9rem;
 }
@@ -30,13 +31,13 @@
 }
 
 .home-filter:hover {
-  border-color: var(--color-heading);
-  color: var(--color-heading);
+  border-color: var(--sm-green);
+  color: var(--sm-green-dark);
 }
 
 .home-filter.is-active {
-  background: var(--color-heading);
-  border-color: var(--color-heading);
+  background: var(--sm-green-dark);
+  border-color: var(--sm-green-dark);
   color: #fff;
 }
 
@@ -77,7 +78,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-heading);
+  background: color-mix(in srgb, var(--sm-sky-light) 35%, #fff);
+  color: var(--sm-sky-dark);
   font-size: 1.6rem;
   font-weight: 700;
   border: 1px solid var(--color-border);
@@ -97,7 +99,7 @@
   letter-spacing: 0.06em;
   font-weight: 700;
   font-size: 0.68rem;
-  color: var(--color-heading);
+  color: var(--sm-green-dark);
 }
 
 .home-card-group::before {
@@ -113,11 +115,20 @@
 }
 
 .home-card-title a {
+  color: var(--sm-green-dark);
   text-decoration: none;
 }
 
 .home-card-title a:hover {
+  color: var(--sm-green-dark);
   text-decoration: underline;
+  text-decoration-color: var(--sm-gold);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.home-card-thumb-link:hover .home-card-thumb {
+  box-shadow: 0 0 0 3px var(--sm-gold-light);
 }
 
 .home-card-note {

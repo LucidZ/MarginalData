@@ -3,17 +3,66 @@
   align-items: center;
   padding: 0.9rem 1.5rem;
   border-bottom: 1px solid #eee;
+  position: relative;
+}
+
+/* Three-step strip along the bottom edge: sky, green, gold. */
+.site-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background: linear-gradient(
+    to right,
+    var(--sm-sky) 0 33.33%,
+    var(--sm-green) 33.33% 66.66%,
+    var(--sm-gold) 66.66% 100%
+  );
 }
 
 .site-header-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", sans-serif;
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: #1e3a5f;
+  color: var(--sm-green-dark);
   text-decoration: none;
 }
 
+/* Mark: three stepped bars, light to dark. */
+.site-header-mark {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.site-header-mark i {
+  display: block;
+  width: 4px;
+  border-radius: 1px;
+}
+
+.site-header-mark i:nth-child(1) {
+  height: 6px;
+  background: var(--sm-gold-light);
+}
+
+.site-header-mark i:nth-child(2) {
+  height: 10px;
+  background: var(--sm-green);
+}
+
+.site-header-mark i:nth-child(3) {
+  height: 14px;
+  background: var(--sm-green-dark);
+}
+
 .site-header-brand:hover {
-  color: #555;
+  color: var(--sm-green);
 }
