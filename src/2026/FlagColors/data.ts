@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 export const ATLAS_URL = "/data/flag-colors/atlas.png";
 const CLASSES_URL = "/data/flag-colors/classes.png";
 const FLAGS_URL = "/data/flag-colors/flags.json";
+const COMMITTEE_URL = "/data/flag-colors/committee.png"; // scripts/generate_flag_committee.py
 export const fullUrl = (code: string) => `/data/flag-colors/full/${code}.webp`;
 
 export const FAMILIES = ["red", "orange", "yellow", "green", "blue", "white", "black"] as const;
@@ -42,6 +43,7 @@ export interface FlagData {
   cls: Uint8Array[]; // per flag, W*H class indices
   rgba: Uint8ClampedArray[]; // per flag, W*H*4 pixels
   counts: Uint16Array[]; // per family, W*H: how many flags have that family at each pixel
+  committee: Uint8Array[]; // committee flags (zoned, pixel, stripes), W*H family indices
 }
 
 async function imageData(url: string): Promise<ImageData> {
@@ -57,13 +59,14 @@ async function imageData(url: string): Promise<ImageData> {
 }
 
 async function load(): Promise<FlagData> {
-  const [flags, atlas, classes] = await Promise.all([
+  const [flags, atlas, classes, comm] = await Promise.all([
     fetch(FLAGS_URL).then((r) => {
       if (!r.ok) throw new Error(`flags.json: HTTP ${r.status}`);
       return r.json() as Promise<FlagRec[]>;
     }),
     imageData(ATLAS_URL),
     imageData(CLASSES_URL),
+    imageData(COMMITTEE_URL),
   ]);
   const N = flags.length;
   const counts = FAMILIES.map(() => new Uint16Array(W * H));
@@ -86,7 +89,12 @@ async function load(): Promise<FlagData> {
     cls.push(k);
     rgba.push(px);
   }
-  return { flags, N, cls, rgba, counts };
+  const committee = [0, 1, 2].map((r) => {
+    const m = new Uint8Array(W * H);
+    for (let p = 0; p < W * H; p++) m[p] = Math.round(comm.data[(r * W * H + p) * 4] / 32);
+    return m;
+  });
+  return { flags, N, cls, rgba, counts, committee };
 }
 
 export function useFlagData() {

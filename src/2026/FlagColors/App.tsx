@@ -5,6 +5,7 @@ import DistinctSection from "./DistinctSection";
 import CentroidSection from "./CentroidSection";
 import AccentSection from "./AccentSection";
 import PaletteSection from "./PaletteSection";
+import CommitteeSection from "./CommitteeSection";
 import "./App.css";
 
 const SRC = "https://github.com/LucidZ/MarginalData/blob/main/scripts";
@@ -131,6 +132,30 @@ function Story({ d }: { d: FlagData }) {
           eagles and shields in browns, golds and blues.
         </p>
         <PaletteSection d={d} />
+      </section>
+
+      <section className="flc-section">
+        <h2>A flag by committee</h2>
+        <p className="flc-text">
+          Last, what if all {d.N} flags had to agree on one? The committee works under two rules. Every color gets its fair
+          share: red covers {pct(s.red.area)} of all flag area, so it gets {pct(s.red.area)} of the committee flag, and orange
+          gets its {pct(s.orange.area, 1)}. And every flag votes, spot by spot, for the color it has there. The committee then
+          places the colors so that as many votes as possible land on their own color.
+        </p>
+        <p className="flc-text">
+          Counted pixel by pixel, the votes give a smear ("Pixel vote"). So the committee zones: a vote for a spot counts a little
+          for the spots around it, and each color gets a bonus for sitting next to more of itself. That pulls every color into
+          one place, except yellow, which ends up in two: a blue canton, a red fly, a white band across the middle with yellow
+          above and below it, black and a patch of orange near the hoist, and green along the bottom. Zoning costs almost
+          nothing, since the average flag matches about as much of the zoned flag as of the smear. "Stripes only" tries every
+          order of the seven colors, across and down, and keeps the one that matches the most flag pixels.
+        </p>
+        <p className="flc-text">
+          No one is very happy. The average flag matches about a quarter of the committee flag. A real flag does better: Tunisia's
+          red field and white disc match 30% of the average flag, the best of any real flag, because the fair-share rule
+          forces the committee to spend area on colors most flags don't use.
+        </p>
+        <CommitteeSection d={d} />
       </section>
 
       <section className="flc-section">

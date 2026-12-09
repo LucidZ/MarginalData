@@ -1,5 +1,5 @@
 // Smoke test for /2026/FlagColors: every section renders, hover readouts and
-// controls respond, no console errors, no sideways scroll on a phone.
+// controls respond (six sections, the last the flag by committee), no console errors, no sideways scroll on a phone.
 //   node tests/flag-colors-check.mjs <base_url> <shot_dir>
 // e.g. node tests/flag-colors-check.mjs http://localhost:5197 tests/screenshots/flag-colors
 import { chromium } from "playwright";
@@ -64,6 +64,20 @@ await page.waitForTimeout(200);
 await secs[4].screenshot({ path: `${out}/d-5-ecuador.png` });
 console.log("ecuador chips:", chips.length);
 
+// Section 6: flag by committee, each rule, plus a hover on the zoned flag.
+await secs[5].scrollIntoViewIfNeeded();
+const cstage = await (await secs[5].$(".flc-stage")).boundingBox();
+await page.mouse.move(cstage.x + cstage.width * 0.85, cstage.y + cstage.height * 0.5);
+await page.waitForTimeout(250);
+console.log("committee hint:", await secs[5].$eval(".flc-hint", (e) => e.textContent));
+console.log("committee verdict:", await secs[5].$eval(".flc-verdict .flc-small", (e) => e.textContent));
+await secs[5].screenshot({ path: `${out}/d-6-zoned.png` });
+for (const [name, label] of [["pixel", "Pixel vote"], ["stripes", "Stripes only"]]) {
+  await page.click(`.flc-section >> nth=5 >> .flc-seg button >> text=${label}`);
+  await page.waitForTimeout(200);
+  await secs[5].screenshot({ path: `${out}/d-6-${name}.png` });
+}
+
 // ---- Phone ----
 const phone = await open({ width: 390, height: 844 });
 await phone.waitForTimeout(400);
@@ -73,6 +87,7 @@ console.log("phone scrollWidth", sw);
 const psecs = await phone.$$(".flc-section");
 await psecs[0].screenshot({ path: `${out}/p-1.png` });
 await psecs[4].screenshot({ path: `${out}/p-5.png` });
+await psecs[5].screenshot({ path: `${out}/p-6.png` });
 
 console.log(errors.length ? `ERRORS:\n${errors.join("\n")}` : "no console errors");
 await browser.close();
