@@ -378,6 +378,10 @@ building a winter toggle.
   Steps: credits → today (recs hidden: `useNetworkLayers(..., recs)`) → Extend (slider grows 0.5 → 19 mi over 2.4 s,
   skipped with reduced motion) → Fix (#3 gap Valmont @ Foothills selected + Street View card; `TOUR_FIX_RANK` — #1 Harvard Ln is a 1-mile loop at Table Mesa & Broadway whose east end is a 22 m dead-end cycleway stub, read as a quirk) → Link → agree → North Boulder → CU
   with the plan built (60% → 96% off road). "Plot your own route" = route mode, inputs empty, From focused (desktop);
+  2026-12-09: the ride card shows the route panel's Today/Plan class bars + a legend reading both (today% → plan%), and
+  ends on two exits like the page's tabs (Lucas: "more opened, like the visual is"): **The network** (page defaults)
+  or **Your route** (empty, From focused, plan switched ON so a new ride shows the same before/after); dots hidden
+  on that card to fit both buttons;
   Skip / Esc = network defaults. Graph prefetched when the tour opens. Nav row sticky (phone half sheet).
   City steps frame a fixed core box (the boundary includes outlying open space -> zoom 12).
 - "How it decides" copy checked against the installed package source (growbikenet 0.17.0, fixbikenet 0.10.1,

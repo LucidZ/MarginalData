@@ -2,11 +2,11 @@
 // methods aren't in it: each has a one-card explainer (`EXPLAIN`) opened from the network panel. App.tsx sets the
 // map for each step; this renders the card.
 import { Fragment, useEffect, type ReactNode } from "react";
-import type { FixProps, GrowProps, LinkProps, NetworkData, ToolId } from "./types";
+import type { BikeClass, FixProps, GrowProps, LinkProps, NetworkData, ToolId } from "./types";
 import type { RouteResult } from "./routing";
 import { toolFeatures } from "./networkLayers";
-import { EXAMPLES, offRoad } from "./RoutePanel";
-import { TOOLS, fmtLen, fmtMi, toolName } from "./style";
+import { ClassBar, EXAMPLES, offRoad } from "./RoutePanel";
+import { CLASS_COLOR, CLASS_LABEL, REC_COLOR, TOOLS, fmtLen, fmtMi, toolName } from "./style";
 import type { NoteId } from "./Notes";
 
 export type TourStep = "today" | "extend" | "fix" | "link" | "agree" | "ride";
@@ -59,6 +59,42 @@ const PAPERS: Partial<Record<TourStep, Paper>> = {
 
 const ext = { target: "_blank", rel: "noopener noreferrer" } as const;
 const pct = (x: number, of: number) => `${Math.round((100 * x) / of)}%`;
+/** Today's ride and the planned one, class by class: the same Today/Plan bars as the route panel's plan box,
+ *  with a legend that reads both. */
+function RideCompare({ T, R, classes }: { T: RouteResult; R: RouteResult; classes: BikeClass[] }) {
+  const rows = [
+    { key: "new", color: REC_COLOR, label: "New protected link (the plan)", t: 0, r: R.planned },
+    ...classes.map((c) => ({
+      key: c,
+      color: CLASS_COLOR[c],
+      label: CLASS_LABEL[c],
+      t: c === "protected" ? T.by[c] - T.planned : T.by[c],
+      r: c === "protected" ? R.by[c] - R.planned : R.by[c],
+    })),
+  ].filter((x) => x.t >= 0.005 * T.m || x.r >= 0.005 * R.m); // rows that would round to 0% both ways only add noise
+  return (
+    <>
+      <div className="bbn-bars">
+        <span>Today</span>
+        <ClassBar R={T} classes={classes} />
+        <span>Plan</span>
+        <ClassBar R={R} classes={classes} />
+      </div>
+      <div className="bbn-legend">
+        {rows.map((x) => (
+          <div key={x.key}>
+            <i className="bbn-sw" style={{ background: x.color }} />
+            {x.label}
+            <span className="bbn-pct">
+              {x.t ? pct(x.t, T.m) : "—"} → <b>{x.r ? pct(x.r, R.m) : "—"}</b>
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 interface Props {
@@ -68,10 +104,10 @@ interface Props {
   show: (tool: ToolId, rank: number) => void; // zoom to one recommendation
   n: number | null; // Fix/Link animation: recommendations drawn so far (null = all)
   skip: () => void;
-  finish: () => void;
+  finish: (toRoute: boolean) => void; // the tour's last card: explore the network, or your own route
   notes: (id: NoteId) => void; // open the Notes at a tool's section
   data: NetworkData;
-  ride: { today: RouteResult | null; plan: RouteResult | null; loading: boolean };
+  ride: { today: RouteResult | null; plan: RouteResult | null; loading: boolean; classes: BikeClass[] };
 }
 
 export default function Tour({ steps, step, go, show, n, skip, finish, notes, data, ride }: Props) {
@@ -269,16 +305,19 @@ export default function Tour({ steps, step, go, show, n, skip, finish, notes, da
             Grow's first {TOUR_MI} mi built, new path in green.
           </p>
           {T && R ? (
-            <div className="bbn-delta">
-              Off the road: {pct(offRoad(T), T.m)} today → <b>{pct(offRoad(R), R.m)}</b> with the plan
-            </div>
+            <>
+              <RideCompare T={T} R={R} classes={ride.classes} />
+              <div className="bbn-delta">
+                Off the road: {pct(offRoad(T), T.m)} today → <b>{pct(offRoad(R), R.m)}</b> with the plan
+                {T.by["busy street"] > 0 && <> · busy streets: {pct(T.by["busy street"], T.m)} → <b>{pct(R.by["busy street"], R.m)}</b></>}
+              </div>
+            </>
           ) : (
             <div className="bbn-empty">{ride.loading ? "Loading Boulder's street network…" : "Couldn't route this ride."}</div>
           )}
-          <p>Now try your own ride: pick any two places in Boulder and a route style.</p>
-          <p className="bbn-muted bbn-small">
-            BikeNetKit has more tools, for closing gaps between paths and joining stranded ones. They're under Advanced on
-            The network tab, each with a walkthrough of how it works.
+          <p>
+            Now it's yours to explore. <b>The network</b> shows the full build order, how far to build, and BikeNetKit's
+            other tools (under Advanced). <b>Your route</b> runs this same before and after on any ride in Boulder.
           </p>
         </>
       );
@@ -316,15 +355,21 @@ export default function Tour({ steps, step, go, show, n, skip, finish, notes, da
         ) : (
           <>
             <button className="bbn-btn" onClick={() => go(step - 1)} disabled={step === 0}>Back</button>
-            <div className="bbn-tour-dots" aria-hidden>
-              {steps.map((s, i) => <i key={s} className={i === step ? "on" : ""} />)}
-            </div>
+            {/* The last card's two ways out take the dots' room */}
+            {!last && (
+              <div className="bbn-tour-dots" aria-hidden>
+                {steps.map((s, i) => <i key={s} className={i === step ? "on" : ""} />)}
+              </div>
+            )}
           </>
         )}
         {single ? (
           <button className="bbn-btn bbn-btn-go" onClick={skip}>Done</button>
         ) : last ? (
-          <button className="bbn-btn bbn-btn-go" onClick={finish}>Plot your own route</button>
+          <div className="bbn-tour-out">
+            <button className="bbn-btn bbn-btn-go" onClick={() => finish(false)}>The network</button>
+            <button className="bbn-btn bbn-btn-go" onClick={() => finish(true)}>Your route</button>
+          </div>
         ) : (
           <button className="bbn-btn bbn-btn-go" onClick={() => go(step + 1)}>Next</button>
         )}

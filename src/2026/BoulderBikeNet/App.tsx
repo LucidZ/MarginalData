@@ -431,8 +431,9 @@ export default function App() {
     beforeExplain.current = { view, tool };
     goTour(0, [step]);
   };
-  // Leaving the tour puts everything back to the page defaults; finishing opens an empty route. Closing an
-  // explainer keeps the panel's settings and shows the method it explained.
+  // Leaving the tour puts everything back to the page defaults. Its last card leaves to either tab: the network,
+  // or an empty route with the plan switched on, so a new ride shows the same before and after as the tour's.
+  // Closing an explainer keeps the panel's settings and shows the method it explained.
   const endTour = (toRoute: boolean) => {
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
@@ -452,7 +453,7 @@ export default function App() {
       return;
     }
     setViewRaw(INITIAL_VIEW);
-    setPlanOn(false);
+    setPlanOn(toRoute);
     setPins([null, null]);
     setLabels(["", ""]);
     setProfile("balanced");
@@ -495,13 +496,14 @@ export default function App() {
               show={tourShow}
               n={tourN}
               skip={() => endTour(false)}
-              finish={() => endTour(true)}
+              finish={endTour}
               notes={(focus) => setNotes({ focus })}
               data={data}
               ride={{
                 today: today?.byProfile.balanced ?? null,
                 plan: planned?.byProfile.balanced ?? null,
                 loading: graphStatus === "loading",
+                classes: graph?.D.classes ?? [],
               }}
             />
           ) : (

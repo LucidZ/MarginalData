@@ -61,7 +61,7 @@ export const offRoad = (x: RouteResult) => x.by.protected + x.by["shared path/si
 const PLAN_TOOLS: ToolId[] = ["grow_existing", "agree", "fix", "link", "grow"];
 
 /** Route split by class; in plan mode, the protected share is split into today's and the plan's new links. */
-function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] }) {
+export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] }) {
   return (
     <div className="bbn-bar">
       {classes.map((c) =>

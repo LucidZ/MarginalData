@@ -334,6 +334,8 @@ html.bbn-shell .site-footer {
 
 .bbn-pct {
   margin-left: auto;
+  padding-left: 6px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
@@ -728,6 +730,11 @@ html.bbn-shell .site-footer {
 
 .bbn-tour-nav .bbn-btn {
   padding: 6px 14px;
+}
+
+.bbn-tour-out {
+  display: flex;
+  gap: 6px;
 }
 
 .bbn-tour-dots {
