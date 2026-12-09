@@ -1,6 +1,7 @@
 import { DEFAULT_VERSION, type NetworkData, type ToolId, type VersionId } from "./types";
 import { CLASS_COLOR, CRASH_COLOR, M_PER_MI, REC_DARK, TOOLS, agreeLabel, fmtMi, toolLength, toolName } from "./style";
 import { featureKey, isGrow, planFeatures, showsDiff, toolFeatures, type NetworkView, type Pick } from "./networkLayers";
+import { EXPLAIN } from "./Tour";
 
 interface Props {
   data: NetworkData;
@@ -8,9 +9,11 @@ interface Props {
   setView: (v: NetworkView) => void;
   selected: number | null;
   onPick: (pick: Pick | null) => void;
+  explain: (tool: ToolId) => void; // open a method's "how it works" card
 }
 
-const TOOL_ORDER: ToolId[] = ["grow_existing", "agree", "fix", "link", "grow"];
+// Grow from what's there is the page's method; the rest are for people who want to compare
+const TOOL_ORDER: ToolId[] = ["grow_existing", "grow", "fix", "link", "agree"];
 
 /** Build-order slider: first N miles of a Grow run. */
 export function BudgetSlider({ data, view, set }: { data: NetworkData; view: NetworkView; set: (patch: Partial<NetworkView>) => void }) {
@@ -31,7 +34,7 @@ export function BudgetSlider({ data, view, set }: { data: NetworkData; view: Net
   );
 }
 
-export default function NetworkPanel({ data, view, setView, selected, onPick }: Props) {
+export default function NetworkPanel({ data, view, setView, selected, onPick, explain }: Props) {
   const set = (patch: Partial<NetworkView>) => setView({ ...view, ...patch });
   const shared = view.version.startsWith("shared"), crashes = view.version.endsWith("_crashes");
   // Fix isn't run with shared sidewalks counted as protected
@@ -51,7 +54,15 @@ export default function NetworkPanel({ data, view, setView, selected, onPick }: 
         <span className="bbn-sw" style={{ background: tool.color }} />
         <b>{tool.label}</b>
       </div>
-      <p className="bbn-muted">{tool.desc}</p>
+      <p className="bbn-muted">
+        {tool.desc}
+        {EXPLAIN[view.tool] && (
+          <>
+            {" "}
+            <button className="bbn-link" onClick={() => explain(view.tool)}>Show me how it works</button>
+          </>
+        )}
+      </p>
       {view.tool === "agree" && (
         <div className="bbn-legend">
           <div><i className="bbn-sw" style={{ background: REC_DARK }} />{agreeLabel(of, of)}</div>
@@ -96,11 +107,18 @@ export default function NetworkPanel({ data, view, setView, selected, onPick }: 
         <summary>Advanced</summary>
         <h2>Recommendation method</h2>
         {TOOL_ORDER.map((t) => (
-          <label className="bbn-check" key={t}>
-            <input type="radio" name="bbn-tool" checked={view.tool === t} disabled={!data.tools[view.version][t]} onChange={() => set({ tool: t })} />
-            <span className="bbn-sw" style={{ background: TOOLS[t].color }} />
-            {TOOLS[t].label}
-          </label>
+          <div className="bbn-method" key={t}>
+            <label className="bbn-check">
+              <input type="radio" name="bbn-tool" checked={view.tool === t} disabled={!data.tools[view.version][t]} onChange={() => set({ tool: t })} />
+              <span className="bbn-sw" style={{ background: TOOLS[t].color }} />
+              {TOOLS[t].label}
+            </label>
+            {EXPLAIN[t] && t !== "grow_existing" && data.tools[view.version][t] && (
+              <button className="bbn-link bbn-small" onClick={() => explain(t)} aria-label={`How ${TOOLS[t].label.toLowerCase()} works`}>
+                how it works
+              </button>
+            )}
+          </div>
         ))}
         {!data.tools[view.version].fix && <p className="bbn-muted">Gap closing isn't run with shared sidewalks counted.</p>}
         <h2>What counts as protected today</h2>

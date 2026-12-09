@@ -23,7 +23,7 @@ import { DEFAULT_TOOL, toolName, toolTitle } from "./style";
 import NetworkPanel from "./NetworkPanel";
 import RoutePanel, { EXAMPLES, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
-import Tour, { TOUR, TOUR_EXAMPLE, TOUR_MI, TOUR_RIDE } from "./Tour";
+import Tour, { EXPLAIN, TOUR, TOUR_EXAMPLE, TOUR_MI, TOUR_RIDE, type TourStep } from "./Tour";
 import "./App.css";
 
 type Mode = "network" | "route";
@@ -139,6 +139,9 @@ export default function App() {
   const [sidewalkPref, setSidewalkPref] = useState<SidewalkPref>("road");
   const [planOn, setPlanOn] = useState(false);
   const [tour, setTour] = useState<number | null>(null); // step index while the tour is open
+  const [tourSteps, setTourSteps] = useState<readonly TourStep[]>(TOUR); // the tour, or one method's explainer
+  // An explainer returns to the panel as it was, on the method it explained
+  const beforeExplain = useRef<{ view: NetworkView; tool: ToolId } | null>(null);
   const [seedStage, setSeedStage] = useState<0 | 1 | 2>(0); // tour Extend: Grow's seed points, then its mesh
   const [fixStage, setFixStage] = useState<FixStage>(0); // tour Fix: contact points, then candidate gaps, then fade
   const [tourN, setTourN] = useState<number | null>(null); // tour Fix/Link: recommendations drawn so far (null = all)
@@ -234,8 +237,8 @@ export default function App() {
 
   const inspect: Inspect = useCallback((geom, lat, lng, title) => setPhoto({ lat, lng, bearing: bearingAt(geom, lat, lng), title }), []);
   const select = useCallback((p: Pick) => setSelected(p.p.g), []);
-  const tourStep = tour === null ? null : TOUR[tour];
-  const recs = tourStep !== "credits" && tourStep !== "today";
+  const tourStep = tour === null ? null : tourSteps[tour];
+  const recs = tourStep !== "today";
   useNetworkLayers(map, data, view, selected, mode === "network", inspect, select, recs, tourN);
   useSeedLayer(map, data, seedStage, view.mi);
   useFixLayer(map, data, fixStage);
@@ -319,11 +322,12 @@ export default function App() {
   const exTimer = useRef(0);
   // Core of town (the city boundary also takes in outlying open space and the reservoir)
   const fitCity = () => map?.fitBounds(L.latLngBounds([39.978, -105.285], [40.06, -105.212]), reveal());
-  const goTour = (i: number) => {
+  const goTour = (i: number, steps = tourSteps) => {
     if (!data) return;
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
-    const step = TOUR[i];
+    const step = steps[i];
+    setTourSteps(steps);
     const motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setTour(i);
     setSeedStage(step !== "extend" ? 0 : motion ? 1 : 2);
@@ -414,9 +418,18 @@ export default function App() {
   };
   const startTour = () => {
     if (phone) setSnap("half");
-    goTour(0);
+    beforeExplain.current = null;
+    goTour(0, TOUR);
   };
-  // Leaving the tour puts everything back to the page defaults; finishing opens an empty route
+  const explain = (tool: ToolId) => {
+    const step = EXPLAIN[tool];
+    if (!step) return;
+    if (phone) setSnap("half");
+    beforeExplain.current = { view, tool };
+    goTour(0, [step]);
+  };
+  // Leaving the tour puts everything back to the page defaults; finishing opens an empty route. Closing an
+  // explainer keeps the panel's settings and shows the method it explained.
   const endTour = (toRoute: boolean) => {
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
@@ -426,6 +439,15 @@ export default function App() {
     setTourN(null);
     setPhoto(null);
     setSelected(null);
+    const back = beforeExplain.current;
+    beforeExplain.current = null;
+    if (back && data) {
+      const v = back.view;
+      setViewRaw(data.tools[v.version][back.tool] ? { ...v, tool: back.tool } : v);
+      setMode("network");
+      fitCity();
+      return;
+    }
     setViewRaw(INITIAL_VIEW);
     setPlanOn(false);
     setPins([null, null]);
@@ -462,6 +484,7 @@ export default function App() {
           <h1>Boulder's bike network</h1>
           {tour !== null && data ? (
             <Tour
+              steps={tourSteps}
               step={tour}
               go={goTour}
               show={tourShow}
@@ -496,7 +519,7 @@ export default function App() {
           </div>
           {error && <div className="bbn-empty">Couldn't load the map data. Reload to try again.</div>}
           {!data && !error && <div className="bbn-empty">Loading…</div>}
-          {data && mode === "network" && <NetworkPanel data={data} view={view} setView={setView} selected={selected} onPick={pick} />}
+          {data && mode === "network" && <NetworkPanel data={data} view={view} setView={setView} selected={selected} onPick={pick} explain={explain} />}
           {mode === "route" && (
             <RoutePanel
               status={graphStatus}

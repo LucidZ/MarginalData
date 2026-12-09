@@ -746,3 +746,15 @@ html.bbn-shell .site-footer {
 .bbn-tour-dots i.on {
   background: var(--bbn-link);
 }
+
+/* Advanced method list: a "how it works" link beside each method that has an explainer */
+.bbn-method {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bbn-method .bbn-link {
+  white-space: nowrap;
+}

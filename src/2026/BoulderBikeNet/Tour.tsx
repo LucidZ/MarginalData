@@ -1,14 +1,17 @@
-// The guided tour: credits, then one card per BikeNetKit method with how it decides, then one ride
-// with the plan built. App.tsx sets the map for each step (`TOUR` order); this renders the card.
+// The guided tour (`TOUR`): Boulder today, GrowBikeNet's build order, then one ride with it built. The other
+// methods aren't in it: each has a one-card explainer (`EXPLAIN`) opened from the network panel. App.tsx sets the
+// map for each step; this renders the card.
 import { Fragment, useEffect, type ReactNode } from "react";
 import type { FixProps, GrowProps, LinkProps, NetworkData, ToolId } from "./types";
 import type { RouteResult } from "./routing";
 import { toolFeatures } from "./networkLayers";
 import { EXAMPLES, offRoad } from "./RoutePanel";
-import { fmtLen, fmtMi, toolName } from "./style";
+import { TOOLS, fmtLen, fmtMi, toolName } from "./style";
 
-export const TOUR = ["credits", "today", "extend", "fix", "link", "agree", "ride"] as const;
-export type TourStep = (typeof TOUR)[number];
+export type TourStep = "today" | "extend" | "fix" | "link" | "agree" | "ride";
+export const TOUR: readonly TourStep[] = ["today", "extend", "ride"];
+// "Show me how it works" for a method: its card on its own
+export const EXPLAIN: Partial<Record<ToolId, TourStep>> = { grow_existing: "extend", fix: "fix", link: "link", agree: "agree" };
 export const TOUR_MI = 19; // Grow's build order shown in the tour (the page default)
 // Example recommendation each tool card zooms to: [tool, 1-based rank]. Fix #1 Harvard Lane is a 1-mile
 // loop whose east end is a 22 m dead-end cycleway stub, which reads as a data quirk; #3 (Valmont at Foothills)
@@ -58,6 +61,7 @@ const pct = (x: number, of: number) => `${Math.round((100 * x) / of)}%`;
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 interface Props {
+  steps: readonly TourStep[]; // the whole tour, or one method's explainer
   step: number;
   go: (i: number) => void;
   show: (tool: ToolId, rank: number) => void; // zoom to one recommendation
@@ -68,40 +72,28 @@ interface Props {
   ride: { today: RouteResult | null; plan: RouteResult | null; loading: boolean };
 }
 
-export default function Tour({ step, go, show, n, skip, finish, data, ride }: Props) {
-  const id = TOUR[step];
-  const last = step === TOUR.length - 1;
+export default function Tour({ steps, step, go, show, n, skip, finish, data, ride }: Props) {
+  const id = steps[step];
+  const single = steps.length === 1;
+  const last = step === steps.length - 1;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest("input, select, textarea")) return;
       if (e.key === "Escape") skip();
+      else if (single) return;
       else if (e.key === "ArrowRight" && !last) go(step + 1);
       else if (e.key === "ArrowLeft" && step > 0) go(step - 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [step, last, go, skip]);
+  }, [step, single, last, go, skip]);
 
   const feats = (t: "grow_existing" | "fix" | "link" | "agree") => toolFeatures(data, "bike", t);
   let title = "";
   let ask = "";
   let body: ReactNode = null;
   switch (id) {
-    case "credits":
-      title = "Built on BikeNetKit";
-      body = (
-        <>
-          <p>
-            The ideas on this map come from <a href="https://bikenetkit.org" {...ext}>BikeNetKit</a>, a collection of free and open-source
-            bike-network planning tools from the IT University of Copenhagen.
-          </p>
-          <p>
-            I created this page to explore the tools' recommendations on my home city of Boulder, Colorado. 
-          </p>
-        </>
-      );
-      break;
     case "today":
       title = "Boulder today";
       body = (
@@ -112,20 +104,23 @@ export default function Tour({ step, go, show, n, skip, finish, data, ride }: Pr
             ride in.
           </p>
           <p className="bbn-muted bbn-small">
-            Painted lanes and quiet streets help too, but the BikeNetKit tools only count protected paths.
+            Painted lanes and quiet streets help too, but the planning tool only counts protected paths.
           </p>
-          <p>Each tool takes a slightly different approach to answer the same question: where should protected bike infrastructure be built?</p>
+          <p>
+            So where should Boulder build next? I asked GrowBikeNet, one of the free, open-source planning tools in{" "}
+            <a href="https://bikenetkit.org" {...ext}>BikeNetKit</a>, from the IT University of Copenhagen.
+          </p>
         </>
       );
       break;
     case "extend": {
       const p = feats("grow_existing")[TOUR_EXAMPLE.extend[1] - 1] as GrowProps | undefined;
-      title = "Tool 1: GrowBikeNet";
+      title = "Where to build next";
       ask = "Which new paths would the most trips across town use?";
       body = (
         <>
           <p>
-            It lays a grid of points over the city (the dots) and links each point to its neighbors (gray lines). Trips
+            GrowBikeNet lays a grid of points over the city (the dots) and links each point to its neighbors (gray lines). Trips
             between the points use some links more than others, and the busiest links get built first, in green.
           </p>
           {p && (
@@ -167,12 +162,12 @@ export default function Tour({ step, go, show, n, skip, finish, data, ride }: Pr
     case "fix": {
       const f = feats("fix") as FixProps[];
       const g = f[TOUR_EXAMPLE.fix[1] - 1];
-      title = "Tool 2: FixBikeNet";
+      title = TOOLS.fix.label;
       ask = "Which gaps between paths would the most short rides use?";
       body = (
         <>
           <p>
-            It marks every spot where a protected path meets a street (the dots), then follows the street between any two
+            FixBikeNet marks every spot where a protected path meets a street (the dots), then follows the street between any two
             dots less than half a mile apart. Where none of that street is protected, it's a gap: {data.fix_stages.n.toLocaleString()} of
             them, in gray. Simulated short rides use some gaps more than others, and the {f.length} busiest are its picks, in green.
           </p>
@@ -232,7 +227,7 @@ export default function Tour({ step, go, show, n, skip, finish, data, ride }: Pr
       const base = data.link_base;
       const shown = n ?? f.length; // connections drawn so far
       const share = shown === 0 ? base.share : (f[shown - 1]?.share_after ?? base.share);
-      title = "Tool 3: LinkBikeNet";
+      title = TOOLS.link.label;
       ask = "What's the shortest way to join Boulder's paths into one network?";
       body = (
         <>
@@ -286,11 +281,12 @@ export default function Tour({ step, go, show, n, skip, finish, data, ride }: Pr
       const f = feats("agree") as { n: number; length: number; streets: string }[];
       const all = f.filter((p) => p.n >= 3), two = f.length - all.length;
       const names = all.map((p) => p.streets).filter((s) => s !== "unnamed path");
-      title = "Where the methods agree";
+      title = TOOLS.agree.label;
       body = (
         <>
           <p>
-            Three tools, three different questions. Where they land on the same street, that's a strong candidate.
+            GrowBikeNet, FixBikeNet and LinkBikeNet each ask a different question. Where they land on the same street,
+            that's a strong candidate.
           </p>
           <p>
             All three pick {all.length} stretches ({fmtMi(all.reduce((m, p) => m + p.length, 0))} mi, dark green), including{" "}
@@ -318,7 +314,11 @@ export default function Tour({ step, go, show, n, skip, finish, data, ride }: Pr
           ) : (
             <div className="bbn-empty">{ride.loading ? "Loading Boulder's street network…" : "Couldn't route this ride."}</div>
           )}
-          <p>Now try your own ride: pick any two places in Boulder, a route style, and any of the methods.</p>
+          <p>Now try your own ride: pick any two places in Boulder and a route style.</p>
+          <p className="bbn-muted bbn-small">
+            BikeNetKit has more tools, for closing gaps between paths and joining stranded ones. They're under Advanced on
+            The network tab, each with a walkthrough of how it works.
+          </p>
         </>
       );
       break;
@@ -329,10 +329,8 @@ export default function Tour({ step, go, show, n, skip, finish, data, ride }: Pr
   return (
     <section className="bbn-tour" aria-label="Tour">
       <div className="bbn-tour-head">
-        <span className="bbn-muted bbn-small">
-          {step + 1} of {TOUR.length}
-        </span>
-        <button className="bbn-link bbn-small" onClick={skip}>Skip tour</button>
+        <span className="bbn-muted bbn-small">{single ? "How it works" : `${step + 1} of ${steps.length}`}</span>
+        <button className="bbn-link bbn-small" onClick={skip}>{single ? "Close" : "Skip tour"}</button>
       </div>
       <h2>{title}</h2>
       {ask && <p className="bbn-tour-ask">{ask}</p>}
@@ -346,11 +344,19 @@ export default function Tour({ step, go, show, n, skip, finish, data, ride }: Pr
       )}
       {/* Stuck to the bottom of the panel, so Next stays in reach on a half-open phone sheet */}
       <div className="bbn-tour-nav">
-        <button className="bbn-btn" onClick={() => go(step - 1)} disabled={step === 0}>Back</button>
-        <div className="bbn-tour-dots" aria-hidden>
-          {TOUR.map((s, i) => <i key={s} className={i === step ? "on" : ""} />)}
-        </div>
-        {last ? (
+        {single ? (
+          <span />
+        ) : (
+          <>
+            <button className="bbn-btn" onClick={() => go(step - 1)} disabled={step === 0}>Back</button>
+            <div className="bbn-tour-dots" aria-hidden>
+              {steps.map((s, i) => <i key={s} className={i === step ? "on" : ""} />)}
+            </div>
+          </>
+        )}
+        {single ? (
+          <button className="bbn-btn bbn-btn-go" onClick={skip}>Done</button>
+        ) : last ? (
           <button className="bbn-btn bbn-btn-go" onClick={finish}>Plot your own route</button>
         ) : (
           <button className="bbn-btn bbn-btn-go" onClick={() => go(step + 1)}>Next</button>

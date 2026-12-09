@@ -437,3 +437,17 @@ building a winter toggle.
     quoted in the Link improve fold (hardcoded, comment in Tour.tsx).
   - Tour card body keyed by step (folds opened on one card used to stay open on the next).
   - Test: `node tests/bikenet-fixlink-check.mjs <base> <shots>`; bikenet-tour-check waits ~6.5 s on Fix/Link.
+
+## Short tour + per-method explainers (2026-12-09, branch `bikenet-short-tour` off `boulder-bikenet`)
+- Lucas: the 7-card tour was far from a 1-minute tour and overwhelming for lay people. Fix has intersection quirks
+  (Harvard Ln), Link adds odd links to remote places; Grow's proposals are the most intuitive, so it's the page's
+  method. Other methods stay under Advanced, each with its own explainer.
+- `TOUR` = today -> extend ("Where to build next") -> ride. Credits card folded into "today" (one line naming
+  GrowBikeNet + BikeNetKit/ITU, in Lucas's voice). Ride card points to Advanced for the other tools.
+- `EXPLAIN` maps a method to its single card (grow_existing->extend, fix, link, agree; Build from scratch has none).
+  Opened from "Show me how it works" under the method description (any method) or the "how it works" link beside
+  each method in Advanced. Single-card mode: head "How it works" / Close, nav = Done only, no arrow keys.
+  Done/Esc restores the panel as it was (version etc.), switched to the explained method (`beforeExplain` in App).
+- Advanced method order now Grow existing, Build from scratch, Fix, Link, Agree.
+- Tests: bikenet-tour-check walks the 3 steps; bikenet-fixlink-check opens Fix/Link from Advanced + Agree from the
+  top link, checks Done/Esc keep the method. Both pass desktop + phone, no page errors.
