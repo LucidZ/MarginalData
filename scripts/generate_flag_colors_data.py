@@ -10,8 +10,8 @@ accent collage) itself from two image atlases, so this script only writes:
   public/data/flag-colors/atlas.png    all 195 flags, 15 per row, 240x160 each (RGBA)
   public/data/flag-colors/classes.png  same layout, grayscale: family index x32 (0-6 colors, 7 = transparent)
   public/data/flag-colors/flags.json   one record per flag: share, centroid and mean RGB of
-                                       each family; exact palette (from a no-antialiasing
-                                       1500px render, near-identical shades merged)
+                                       each family; exact palette (from a 1500px render,
+                                       snapped to the colors the SVG declares; see palette())
   public/data/flag-colors/full/<code>.webp  720px display image for the palette section
 
 Requires: pillow, numpy.
@@ -20,6 +20,7 @@ Requires: pillow, numpy.
 
 import json
 import os
+import re
 from pathlib import Path
 
 import numpy as np
@@ -46,6 +47,11 @@ PROTOS = {
 }
 MERGE_DE = 4.0  # palette shades closer than this (CIELAB distance) count as one color
 MIN_SHARE = 0.00005  # palette colors smaller than 0.005% of the flag are dropped as render noise
+PRESENT = 0.00001  # a declared color counts only if this share of pixels renders it exactly (hidden fills don't)
+SOLID = 0.0002  # an undeclared color counts if this share of pixels sits inside a solid patch of it
+# (opacity overlays and gradients make real colors the file never names; edge blends are never solid)
+NAMED = {"red": "#ff0000", "green": "#008000", "gold": "#ffd700", "purple": "#800080", "olive": "#808000",
+         "black": "#000000", "white": "#ffffff", "blue": "#0000ff", "yellow": "#ffff00"}
 
 
 def to_lab(rgb):
@@ -74,26 +80,76 @@ def classify(rgba):
     return k.astype(np.uint8)
 
 
-def palette(rgba):
-    px = rgba.reshape(-1, 4)
-    px = px[px[:, 3] > 128, :3]
-    cols, counts = np.unique(px, axis=0, return_counts=True)
-    order = np.argsort(-counts)
-    cols, counts = cols[order], counts[order]
-    labs = to_lab(cols)
-    reps, rep_lab, tot = [], [], []
-    for c, l, n in zip(cols, labs, counts):
+def declared_colors(svg):
+    """Every color the SVG names for fill, stroke or a gradient stop, plus black (the default fill)."""
+    out = {(0, 0, 0)}
+    for v in re.findall(r"(?:fill|stroke|stop-color|color)\s*[=:]\s*\"?\s*(#[0-9a-fA-F]{3,6}\b|[a-zA-Z]+)", svg):
+        v = NAMED.get(v.lower(), v)
+        if not v.startswith("#") or len(v) not in (4, 7):
+            continue
+        v = v[1:] if len(v) == 7 else "".join(ch * 2 for ch in v[1:])
+        out.add(tuple(int(v[i : i + 2], 16) for i in (0, 2, 4)))
+    return np.array(sorted(out))
+
+
+def palette(rgba, svg):
+    """Exact palette of one flag.
+
+    crispEdges doesn't stop Chromium blending the edges of thin strokes, so the
+    crisp render holds hundreds of colors that are just two neighbours mixed
+    (Belize: 826 distinct pixel colors, 24 declared). Each pixel is therefore
+    snapped to the nearest real color before counting. Real colors are the
+    declared colors that actually render, plus any undeclared color that
+    fills solid patches (translucent overlays, gradients)."""
+    a = rgba.astype(np.int32)
+    ok = a[..., 3] > 128
+    key = (a[..., 0] << 16) | (a[..., 1] << 8) | a[..., 2]
+    key[~ok] = -1
+    px = key[ok]
+    total = len(px)
+    keys, inv, counts = np.unique(px, return_inverse=True, return_counts=True)
+    cols = np.stack([(keys >> 16) & 255, (keys >> 8) & 255, keys & 255], -1)
+
+    # declared colors present in the render (within 2/255 per channel, to allow for rounding)
+    decl = declared_colors(svg)
+    near = np.abs(cols[:, None, :] - decl[None]).max(-1)
+    hit = np.array([counts[near[:, j] <= 2].sum() for j in range(len(decl))])
+    cands = [tuple(c) for c in decl[hit >= PRESENT * total]]
+
+    # undeclared colors that fill solid patches: pixel and its four neighbours identical
+    solid = np.zeros_like(ok)
+    solid[1:-1, 1:-1] = (
+        ok[1:-1, 1:-1]
+        & (key[1:-1, 1:-1] == key[:-2, 1:-1]) & (key[1:-1, 1:-1] == key[2:, 1:-1])
+        & (key[1:-1, 1:-1] == key[1:-1, :-2]) & (key[1:-1, 1:-1] == key[1:-1, 2:])
+    )
+    sk, sn = np.unique(key[solid], return_counts=True)
+    for k in sk[sn >= SOLID * total]:
+        c = (int(k >> 16) & 255, int(k >> 8) & 255, int(k) & 255)
+        if near[np.searchsorted(keys, k)].min() > 2:
+            cands.append(c)
+    cands = np.array(cands)
+
+    # snap every distinct pixel color to its nearest real color in CIELAB
+    cl = to_lab(cands)
+    nearest = ((to_lab(cols)[:, None, :] - cl[None]) ** 2).sum(-1).argmin(1)
+    tot = np.bincount(nearest, weights=counts, minlength=len(cands))
+
+    # merge shades too close to tell apart, biggest first
+    reps, rep_lab, rep_n = [], [], []
+    for i in np.argsort(-tot):
+        if tot[i] == 0:
+            continue
         if rep_lab:
-            d = np.sqrt(((np.array(rep_lab) - l) ** 2).sum(1))
+            d = np.sqrt(((np.array(rep_lab) - cl[i]) ** 2).sum(1))
             j = int(d.argmin())
             if d[j] < MERGE_DE:
-                tot[j] += n
+                rep_n[j] += tot[i]
                 continue
-        reps.append(c)
-        rep_lab.append(l)
-        tot.append(n)
-    total = len(px)
-    out = [("#%02x%02x%02x" % tuple(int(v) for v in c), n / total) for c, n in zip(reps, tot) if n / total >= MIN_SHARE]
+        reps.append(cands[i])
+        rep_lab.append(cl[i])
+        rep_n.append(tot[i])
+    out = [("#%02x%02x%02x" % tuple(int(v) for v in c), n / total) for c, n in zip(reps, rep_n) if n / total >= MIN_SHARE]
     out.sort(key=lambda t: -t[1])
     return [[h, round(s, 6)] for h, s in out]
 
@@ -133,7 +189,7 @@ for i, c in enumerate(countries):
         "cx": cx,
         "cy": cy,
         "rgb": rgb,
-        "palette": palette(crisp),
+        "palette": palette(crisp, (RAW / "svg" / f"{code}.svg").read_text()),
     })
     print(code, len(records[-1]["palette"]), end="  ", flush=True)
 

@@ -127,9 +127,9 @@ function Story({ d }: { d: FlagData }) {
         <h2>One flag, every shade</h2>
         <p className="flc-text">
           The seven color families hide a lot. Read the exact colors out of the flag artwork and most flags really are simple
-          (the median flag uses {median}), but flags with coats of arms use dozens. The nine flags with the most colors are
-          Spain and eight countries in the Americas, most of them former Spanish colonies, whose arms carry painted landscapes,
-          eagles and shields in browns, golds and blues.
+          (the median flag uses {median}), but flags with coats of arms use a dozen or more, and Ecuador uses 41. Eight of the
+          nine flags with the most colors are in the Americas, most of them former Spanish colonies, whose arms carry painted
+          landscapes, eagles and shields in browns, golds and blues. The ninth is San Marino.
         </p>
         <PaletteSection d={d} />
       </section>
@@ -212,9 +212,10 @@ function Story({ d }: { d: FlagData }) {
           as one blue, gold as yellow. Each flag counts once, so Tuvalu weighs as much as China.
         </p>
         <p>
-          Exact palettes come from a separate 1,500-pixel render with antialiasing off. Shades too close to tell apart (CIELAB
-          distance under 4) are merged and specks under 0.005% of the flag are dropped, so a flag drawn with gradients gets an
-          approximate count.
+          Exact palettes come from a separate 1,500-pixel render. Edge pixels where two colors blend are snapped back to the
+          nearest color the flag's file actually declares (plus any undeclared color that fills a solid area, as translucent
+          overlays and gradients do). Shades too close to tell apart (CIELAB distance under 4) are merged and specks under
+          0.005% of the flag are dropped, so a flag drawn with gradients gets an approximate count.
         </p>
         <p>
           Code:{" "}
