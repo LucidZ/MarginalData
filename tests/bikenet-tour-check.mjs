@@ -25,7 +25,7 @@ async function walk(page, tag) {
   await page.getByRole("button", { name: /Take the 1-minute tour/ }).click();
   const n = await page.locator(".bbn-tour-dots i").count();
   for (let i = 0; i < n; i++) {
-    await page.waitForTimeout(i === 2 ? 5500 : 900); // Extend: seeds 1 s, mesh 1.1 s, grows in over 2.4 s
+    await page.waitForTimeout(i === 2 ? 5500 : i === 3 || i === 4 ? 6500 : 900); // Extend: seeds 1 s, mesh 1.1 s, grows in over 2.4 s; Fix and Link ~6 s
     if (i === n - 1) await page.waitForSelector(".bbn-tour .bbn-delta", { timeout: 20000 });
     const txt = flat(await page.locator(".bbn-tour").innerText());
     const ranks = await page.locator(".bbn-rank").count();

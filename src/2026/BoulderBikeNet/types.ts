@@ -21,13 +21,18 @@ export interface NetworkData {
   tools: Record<VersionId, Partial<Record<ToolId, { src: VersionId; features: ToolProps[]; of?: number }>>>; // of: methods compared (agree)
   geoms: (LineString | MultiLineString)[];
   painted: FeatureCollection<LineString | MultiLineString, { name: string }>;
-  protected: FeatureCollection<LineString | MultiLineString>;
+  // s: the Connect (Link) link after which this edge is in the biggest piece, 0 = already is
+  protected: FeatureCollection<LineString | MultiLineString, { s: number }>;
+  link_base: { share: number; pieces: number }; // Connect, before any link: % of path in the biggest piece, piece count
   protected_shared: FeatureCollection<LineString | MultiLineString>; // added in the "shared" versions
   protected_m: { bike: number; shared: number }; // protected length today behind each baseline
   boundary: FeatureCollection<Geometry>;
   crashes: FeatureCollection<Point, { year: number; severity: string }>;
   seeds: Record<string, [number, number]>; // Extend's seed points (default version) by OSM node id, [lng, lat]
   mesh_covered: [string, string][]; // Extend's mesh edges its output drops (route adds no new path), seed-id pairs
+  // Close the gaps' first stages (default version): where protected paths meet streets, and the streets
+  // under every candidate gap (n of them), merged into lines; [lng, lat]
+  fix_stages: { contacts: [number, number][]; candidates: [number, number][][]; n: number };
 }
 
 export type BikeClass = "protected" | "shared path/sidewalk" | "painted" | "quiet street" | "busy street" | "path/sidewalk (untagged)" | "dismount";

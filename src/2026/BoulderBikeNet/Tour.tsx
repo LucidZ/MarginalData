@@ -1,6 +1,6 @@
 // The guided tour: credits, then one card per BikeNetKit method with how it decides, then one ride
 // with the plan built. App.tsx sets the map for each step (`TOUR` order); this renders the card.
-import { useEffect, type ReactNode } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
 import type { FixProps, GrowProps, LinkProps, NetworkData, ToolId } from "./types";
 import type { RouteResult } from "./routing";
 import { toolFeatures } from "./networkLayers";
@@ -12,7 +12,8 @@ export type TourStep = (typeof TOUR)[number];
 export const TOUR_MI = 19; // Grow's build order shown in the tour (the page default)
 // Example recommendation each tool card zooms to: [tool, 1-based rank]. Fix #1 Harvard Lane is a 1-mile
 // loop whose east end is a 22 m dead-end cycleway stub, which reads as a data quirk; #3 (Valmont at Foothills)
-// is a typical short gap. Link #1 is the connection between the two biggest pieces.
+// is a typical short gap; the card calls #1 out as a quirk instead. Link #1 is the connection between the two
+// biggest pieces.
 export const TOUR_EXAMPLE = {
   extend: ["grow_existing", 1],
   fix: ["fix", 3],
@@ -59,13 +60,15 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1)
 interface Props {
   step: number;
   go: (i: number) => void;
+  show: (tool: ToolId, rank: number) => void; // zoom to one recommendation
+  n: number | null; // Fix/Link animation: recommendations drawn so far (null = all)
   skip: () => void;
   finish: () => void;
   data: NetworkData;
   ride: { today: RouteResult | null; plan: RouteResult | null; loading: boolean };
 }
 
-export default function Tour({ step, go, skip, finish, data, ride }: Props) {
+export default function Tour({ step, go, show, n, skip, finish, data, ride }: Props) {
   const id = TOUR[step];
   const last = step === TOUR.length - 1;
 
@@ -162,25 +165,59 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
       break;
     }
     case "fix": {
-      const g = feats("fix")[TOUR_EXAMPLE.fix[1] - 1] as FixProps | undefined;
+      const f = feats("fix") as FixProps[];
+      const g = f[TOUR_EXAMPLE.fix[1] - 1];
       title = "Tool 2: FixBikeNet";
-      ask = "Which gaps should we close first?";
+      ask = "Which gaps between paths would the most short rides use?";
       body = (
         <>
+          <p>
+            It marks every spot where a protected path meets a street (the dots), then follows the street between any two
+            dots less than half a mile apart. Where none of that street is protected, it's a gap: {data.fix_stages.n.toLocaleString()} of
+            them, in gray. Simulated short rides use some gaps more than others, and the {f.length} busiest are its picks, in green.
+          </p>
           {g && (
             <p>
               <b>For example:</b> {toolName(g)}, a {fmtLen(g.length)} gap between two protected paths, is number{" "}
               {TOUR_EXAMPLE.fix[1]} on its list.
             </p>
           )}
-          <p className="bbn-muted bbn-small">Zoom out to see the rest of its gaps.</p>
+          {/* Written for gap #1 (Harvard Lane, 1594 m; its ends are 185 m apart, 223 m by the crosswalks at
+              Broadway & Table Mesa; the far end is a 22 m piece). See the spec, "Guided tour". */}
+          {f[0]?.name === "Harvard Lane" && (
+            <p>
+              <b>Its #1 is a quirk.</b> Harvard Lane is a mile-long detour, mostly on neighborhood streets, to reach a
+              70 ft scrap of path that's about 700 ft away by crosswalk, across the Broadway and Table Mesa intersection.{" "}
+              <button className="bbn-link" onClick={() => show("fix", 1)}>Show it</button>
+            </p>
+          )}
+          <p className="bbn-muted bbn-small">
+            Zoom out to see the rest of its gaps, or{" "}
+            <button className="bbn-link bbn-small" onClick={() => go(step)}>replay the animation</button>.
+          </p>
           <details className="bbn-tour-how">
             <summary>How it works</summary>
             <p>
-              FixBikeNet looks for spots where protected paths come within half a mile of each other but the street between
-              them isn't protected yet. To rank those gaps, it simulates short rides, up to about 1.5 miles from 300 random
-              starting spots, where an unprotected street counts as 1.5× its length. The gaps with the most of that riding
-              through them come first.
+              A dot is a spot where a protected path meets a street. For every two dots less than half a mile apart in a
+              straight line, FixBikeNet takes the shortest street route between them. If none of it is protected and it's at
+              least 65 ft long, that's a gap. To rank the gaps, it simulates short rides, up to about 1.5 miles from 300
+              random starting spots, where an unprotected street counts as 1.5× its length. A gap scores by how much of that
+              riding runs along it, on average. Overlapping gaps are merged so the list doesn't repeat a street, and the top{" "}
+              {f.length} are kept.
+            </p>
+          </details>
+          <details className="bbn-tour-how">
+            <summary>How to improve it</summary>
+            <p>
+              FixBikeNet only sees protected paths and streets cars can drive. The crosswalks at Broadway and Table Mesa are
+              mapped as sidewalks, so to the tool the path stops at the curb, and the shortest way to the other side is a
+              mile around. Counting crosswalks that join two paths as part of the path, or flagging gaps far longer than the
+              straight line between their ends (Harvard Lane's is 8 times longer), would catch it.
+            </p>
+            <p>
+              Like GrowBikeNet's grid, the simulated rides start anywhere, a busy corner or a quiet cul-de-sac. Starting
+              them where people actually go would rank the gaps by real trips. FixBikeNet can also rank gaps by crash
+              reports, one of the Advanced options on this page.
             </p>
           </details>
         </>
@@ -192,30 +229,53 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
       const p = f[TOUR_EXAMPLE.link[1] - 1];
       const k = f.findIndex((q) => q.share_after >= 80);
       const km = f.slice(0, k + 1).reduce((m, q) => m + q.link_length, 0);
+      const base = data.link_base;
+      const shown = n ?? f.length; // connections drawn so far
+      const share = shown === 0 ? base.share : (f[shown - 1]?.share_after ?? base.share);
       title = "Tool 3: LinkBikeNet";
-      ask = "How do we join up the pieces?";
+      ask = "What's the shortest way to join Boulder's paths into one network?";
       body = (
         <>
           <p>
-            Boulder's protected paths come in many pieces, from long greenways like the Boulder Creek Path to short connectors.
-            Joining them would make the whole network more useful.
+            Boulder's protected paths come in {base.pieces} separate pieces. The biggest (dark blue) holds {Math.round(base.share)}% of
+            the path; the rest are pale blue. LinkBikeNet joins the biggest piece to the next-biggest by the shortest street
+            connection (green), then repeats until every piece is joined.
           </p>
+          <div className="bbn-delta" aria-live="off">
+            In one network: {Math.round(base.share)}% today → <b>{Math.round(share)}%</b>
+            {shown > 0 && ` after ${shown} connection${shown > 1 ? "s" : ""}`}
+          </div>
           {p && (
             <p>
               <b>For example:</b> its first connection, {toolName(p)} ({fmtLen(p.link_length)}), joins the two biggest pieces.
               After it, {Math.round(p.share_after)}% of the paths form one network.
             </p>
           )}
-          {k >= 0 && (
-            <p className="bbn-muted bbn-small">
-              Zoom out to see the rest: {k + 1} connections ({fmtMi(km)} mi) get it to 80%.
-            </p>
-          )}
+          <p className="bbn-muted bbn-small">
+            {k >= 0 && `Zoom out to see the rest: ${k + 1} connections (${fmtMi(km)} mi) get it to 80%. `}
+            <button className="bbn-link bbn-small" onClick={() => go(step)}>Replay the animation</button>.
+          </p>
           <details className="bbn-tour-how">
             <summary>How it works</summary>
             <p>
-              LinkBikeNet takes the biggest piece and the second-biggest and adds the shortest street connection between them.
-              Then it repeats, joining the next-biggest piece each time, until everything connects.
+              LinkBikeNet sorts the pieces by total length. It finds the closest points between the biggest piece and the
+              second-biggest and adds the shortest street route between them, on any street, busy or quiet. Pieces that
+              route crosses join too. Then it repeats with the new biggest piece and the next one in line.
+            </p>
+          </details>
+          <details className="bbn-tour-how">
+            <summary>How to improve it</summary>
+            <p>
+              Pieces join in order of size, and a connection's only cost is its length. So the first one runs{" "}
+              {p ? fmtLen(p.link_length) : "a long way"} to reach the second-biggest piece, whether or not people would ride
+              it. Weighing connections by the trips they'd serve, as the other two tools do, would put the most useful
+              ones first.
+            </p>
+            {/* largest_to_closest run 2026-12-08 on the same networks, not exported: 80% after 138 links, 6.4 mi */}
+            <p>
+              LinkBikeNet can also join whichever piece is closest to the network next. On Boulder that reaches 80% with
+              less new path (6.4 mi instead of {fmtMi(km)}), but in 138 small steps instead of {k + 1}. Neither order asks
+              where people ride.
             </p>
           </details>
         </>
@@ -276,7 +336,8 @@ export default function Tour({ step, go, skip, finish, data, ride }: Props) {
       </div>
       <h2>{title}</h2>
       {ask && <p className="bbn-tour-ask">{ask}</p>}
-      {body}
+      {/* Keyed by step, so folds opened on one card start closed on the next */}
+      <Fragment key={id}>{body}</Fragment>
       {paper && (
         <p className="bbn-muted bbn-small bbn-tour-cite">
           {paper.tool}, based on {paper.authors},{" "}

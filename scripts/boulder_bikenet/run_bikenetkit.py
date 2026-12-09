@@ -65,8 +65,9 @@ def run_grow_existing():
 
 
 def run_link():
-    # 'largest_to_closest' (the default) crashes on Boulder when a component has no street
-    # route to the main network (path is None in get_underway_connections)
+    # 'largest_to_closest' (the default) crashed on the old OSM-tag networks (v0-v4) when a component
+    # had no street route to the main network; on these imported networks it runs (checked
+    # 2026-12-08: 80% after 138 links / 6.4 mi vs 17 / 8.5 mi here), but the page shows this one
     return lbn.linkbikenet(CITY, city_id=CITY_ID, link_strategy="largest_to_second",
                            import_files={"bike_network": BIKE_NETWORK, "street_network": LINK_STREETS})
 

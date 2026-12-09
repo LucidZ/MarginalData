@@ -95,6 +95,66 @@ def mesh_covered(work, version=DEFAULT):
     return [[str(a), str(b)] for a, b in sorted(mesh - kept)]
 
 
+def fix_stages(work, version=DEFAULT, simplify_deg=1.5e-5):
+    """Close the gaps' first two stages, for the tour's Fix step: the contact points (where a protected
+    path meets a street) and the candidate gaps (shortest street route between two contact points under
+    800 m apart, none of it protected, >= 20 m), merged into lines. Reruns FixBikeNet's own steps
+    (fixbikenet.py up to find_actual_gaps, all deterministic) on the network it was given; ranking and
+    declustering then keep 50 of them. Needs the fixbikenet package."""
+    import networkx as nx
+    from fixbikenet import constants as fc, settings as fs, utils as fu
+
+    assert not version.startswith("shared"), "Fix isn't run with shared sidewalks"
+    fs.import_path, fs.silent = str(work / "data") + "/", True
+    fu._validate_settings()
+    g = fu.import_network(f"networks/{version.split('_')[0]}/fix_streets.gpkg")
+    g = ox.simplify_graph(g, edge_attrs_differ=["cycleway", "highway", "cycleway:right", "cycleway:left", "cycleway:both"])
+    g = ox.distance.add_edge_lengths(g)
+    g = fu.assign_pbi_to_edges(g)
+    g.remove_edges_from(fu.find_edges_to_drop(g))
+    G = fu.weigh_edges(nx.Graph(g))
+    nodes = fu.graph_nodes_to_gdf(G)
+    fu._resolve_crs_calculations(nodes)
+    contacts = fu.find_contact_nodes(G)
+    _, paths = fu.find_actual_gaps(G, fu.find_potential_gaps(contacts, nodes.to_crs(fc._CRS_CALCULATIONS), 800), 20)
+    fc._CRS_CALCULATIONS = "auto"  # _resolve_crs_calculations set it; leave the module as found
+    edges = {tuple(sorted(e)) for p in paths for e in zip(p, p[1:])}
+    lines = []
+    for u, v in edges:
+        d = G.edges[u, v]
+        lines.append(d.get("geometry") or LineString([(G.nodes[u]["x"], G.nodes[u]["y"]), (G.nodes[v]["x"], G.nodes[v]["y"])]))
+    merged = linemerge(lines)
+    parts = list(getattr(merged, "geoms", [merged]))
+
+    # Every gap FixBikeNet kept starts and ends on a contact point and runs on candidate streets
+    out = bpm.find(work / tool_source(version, "fix") / "results", bpm.FILES["fix"][0])
+    gaps = gpd.read_file(out, layer="Identified gaps")
+    assert set(gaps.source.astype("int64")) | set(gaps.target.astype("int64")) <= set(contacts), "gap end not a contact point"
+    utm = gaps.estimate_utm_crs()
+    cand = gpd.GeoSeries(parts, crs=4326).to_crs(utm).union_all().buffer(1)
+    assert gaps.to_crs(utm).geometry.within(cand).all(), "kept gap outside the candidates"
+    print(f"fix stages: {len(contacts)} contact points, {len(paths)} candidate gaps, {len(edges)} street edges")
+    return {
+        "contacts": [rounded([G.nodes[n]["x"], G.nodes[n]["y"]]) for n in sorted(contacts)],
+        "candidates": [rounded([list(c) for c in p.simplify(simplify_deg).coords]) for p in parts],
+        "n": len(paths),
+    }
+
+
+def link_steps(work, bike, version=DEFAULT):
+    """Connect's merge order, for the tour's Link step: for each edge of the protected network it was
+    given (bike_network.gpkg rows), the link after which it is part of the biggest piece (0 = already
+    is, None = never joined). LinkBikeNet writes this as `lcc_step` on its "Existing bike network" layer.
+    Also the share of path length in the biggest piece before any link, and the number of pieces."""
+    import networkx as nx
+
+    path = bpm.find(work / tool_source(version, "link") / "results", bpm.FILES["link"][0])
+    step = {(min(u, v), max(u, v)): int(s) for u, v, s in gpd.read_file(path, layer="Existing bike network")[["u", "v", "lcc_step"]].itertuples(index=False)}
+    steps = [step.get((min(u, v), max(u, v))) for u, v in zip(bike["u"], bike["v"])]
+    assert all(s is not None for s in steps), "protected edge missing from Link's output"
+    links = gpd.read_file(path, layer="Identified links")
+    pieces = nx.number_connected_components(nx.Graph(list(zip(bike["u"], bike["v"]))))
+    return steps, {"share": round(100 * float(links.loc[links.ordering == 0, "lcc_share"].iloc[0]), 1), "pieces": pieces}
 
 
 def rounded(c, nd=5):
@@ -140,7 +200,9 @@ def network(work, g):
     out["painted"] = compact(bpm.to_geojson(painted_lanes(g, boundary), ["name"]))
     nets = work / "data" / "networks"  # build_tool_networks.py: what the tools were told is protected
     bike, shared = edges_layer(nets / "bike" / "bike_network.gpkg"), edges_layer(nets / "shared" / "bike_network.gpkg")
-    out["protected"] = compact(bpm.to_geojson(bike, []))
+    # s: the Connect link after which this edge is in the biggest piece (tour's Link step)
+    steps, out["link_base"] = link_steps(work, bike)
+    out["protected"] = compact(bpm.to_geojson(bike.assign(s=steps), ["s"]))
     in_bike = set(zip(bike["u"], bike["v"], bike["key"]))
     extra = shared[[e not in in_bike for e in zip(shared["u"], shared["v"], shared["key"])]]
     out["protected_shared"] = compact(bpm.to_geojson(extra, []))  # added on top in the "shared" runs
@@ -188,6 +250,7 @@ def network(work, g):
     out["crashes"] = compact(json.loads(crashes[["year", "severity", "geometry"]].to_json(drop_id=True)))
     out["seeds"] = grow_seeds(work)
     out["mesh_covered"] = mesh_covered(work)
+    out["fix_stages"] = fix_stages(work)
     return out
 
 

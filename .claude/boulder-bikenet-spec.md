@@ -409,3 +409,31 @@ building a winter toggle.
   UTM, asserts the 120 kept pairs are inside it) and fade out together when building starts (their rank isn't in the
   output). Mostly long hull slivers. Card has a second fold, "How to improve it": grid points all weigh the same;
   real destinations as seeds (GrowBikeNet supports school/park/rail/file/tags), not tried on the page yet.
+- 2026-12-08 Fix + Link tour cards get the same treatment as Extend (animation, lead tied to the map, replay link,
+  How it works, How to improve it). Uncommitted.
+  - Fix animation: contact points (762 white dots, from the center out) -> streets under every candidate gap (3,270
+    gaps, 203 km, gray, same style as Grow's mesh) -> the 50 picks in rank order (`limit` on useNetworkLayers) ->
+    dots + gray fade -> zoom to #3. Data: `network.json` `fix_stages` {contacts, candidates (merged lines), n} from
+    `export_site_data.fix_stages`, which reruns fixbikenet's own steps up to find_actual_gaps on fix_streets.gpkg
+    (deterministic; asserts every kept gap's ends are contact points and it lies on the candidates). Export now
+    needs fixbikenet in its env. `useFixLayer`.
+  - Fix #1 Harvard Lane callout ("Its #1 is a quirk" + "Show it" -> tourShow zooms to it). Why it's #1: its ends
+    are 185 m apart (223 m by the crosswalks at Broadway & Table Mesa), but the gap is a 1,594 m detour (Table Mesa
+    -> Gillaspie -> Armer -> Toedtli -> Hanover -> S Lashley Ln) to a 22 m piece. Every crosswalk there is
+    highway=footway (footway=crossing): our bike baseline classes footway+bicycle=designated as "shared
+    path/sidewalk" (route_test.bike_class `walk`), one crossing (way 568386706) has no bicycle tag at all, and Fix's
+    network is drivable streets + protected only, so the short way doesn't exist for it. Only real detour in the
+    50 (8.6x straight line); #31 38th St is a small one (115 m vs 38 m by footways). Not fixed. Options: count
+    footway=crossing joining two protected edges as protected (build_tool_networks; a general rule, not a one-off),
+    or drop/flag gaps > ~2-3x their straight-line length. Card's improve fold says both.
+  - Link animation: protected network drawn by piece (biggest = usual blue, other 194 pale #9db7d3; base protected
+    layer hidden on this step), connections grow in order (x^2 ease over 4 s, early ones slow) and pieces turn blue
+    as they join; card counter "In one network: 40% today -> X%". Data: each `protected` feature's `s` = LinkBikeNet's
+    own `lcc_step` (Existing bike network layer, joined on u,v) and `link_base` {share 39.6, pieces 195}
+    (`export_site_data.link_steps`; 195 = 1 + sum num_components_added; step shares match lcc_share within ~1%).
+    `useLinkPieces`.
+  - largest_to_closest (LinkBikeNet's default) now runs on the imported networks (crash was only on the old OSM-tag
+    runs): 80% after 138 links / 6.4 mi vs largest_to_second 17 / 8.5 mi; 100% at 19.9 vs 23.8 mi. Not exported;
+    quoted in the Link improve fold (hardcoded, comment in Tour.tsx).
+  - Tour card body keyed by step (folds opened on one card used to stay open on the next).
+  - Test: `node tests/bikenet-fixlink-check.mjs <base> <shots>`; bikenet-tour-check waits ~6.5 s on Fix/Link.

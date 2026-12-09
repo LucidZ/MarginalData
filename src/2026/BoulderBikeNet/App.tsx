@@ -2,10 +2,21 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useJsonData } from "../../hooks/useJsonData";
-import { DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type SidewalkPref } from "./types";
+import { DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type SidewalkPref, type ToolId } from "./types";
 import { BikeGraph, type LatLng } from "./routing";
 import { bearingAt, midpoint } from "./streetview";
-import { planFeatures, toolFeatures, useNetworkLayers, useSeedLayer, type Inspect, type NetworkView, type Pick } from "./networkLayers";
+import {
+  planFeatures,
+  toolFeatures,
+  useFixLayer,
+  useLinkPieces,
+  useNetworkLayers,
+  useSeedLayer,
+  type FixStage,
+  type Inspect,
+  type NetworkView,
+  type Pick,
+} from "./networkLayers";
 import { usePins, useRouteLayers, type Slots } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
 import { DEFAULT_TOOL, toolName, toolTitle } from "./style";
@@ -129,6 +140,8 @@ export default function App() {
   const [planOn, setPlanOn] = useState(false);
   const [tour, setTour] = useState<number | null>(null); // step index while the tour is open
   const [seedStage, setSeedStage] = useState<0 | 1 | 2>(0); // tour Extend: Grow's seed points, then its mesh
+  const [fixStage, setFixStage] = useState<FixStage>(0); // tour Fix: contact points, then candidate gaps, then fade
+  const [tourN, setTourN] = useState<number | null>(null); // tour Fix/Link: recommendations drawn so far (null = all)
   const wantGraph = mode === "route" || tour !== null; // the tour ends on a ride, so fetch early
   useEffect(() => {
     if (!wantGraph || graph) return;
@@ -223,8 +236,10 @@ export default function App() {
   const select = useCallback((p: Pick) => setSelected(p.p.g), []);
   const tourStep = tour === null ? null : TOUR[tour];
   const recs = tourStep !== "credits" && tourStep !== "today";
-  useNetworkLayers(map, data, view, selected, mode === "network", inspect, select, recs);
+  useNetworkLayers(map, data, view, selected, mode === "network", inspect, select, recs, tourN);
   useSeedLayer(map, data, seedStage, view.mi);
+  useFixLayer(map, data, fixStage);
+  useLinkPieces(map, data, tourStep === "link" ? (tourN ?? Infinity) : null);
   usePins(map, pins, movePin, mode === "route");
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, view).map((p) => data.geoms[p.g]) : null), [mask, data, view]);
   useRouteLayers(map, graph, routes, profile, ghosts, pins, mode === "route", inspect, mask, mask ? today : null, planGeoms);
@@ -312,12 +327,15 @@ export default function App() {
     const motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setTour(i);
     setSeedStage(step !== "extend" ? 0 : motion ? 1 : 2);
+    setFixStage(step !== "fix" ? 0 : motion ? 1 : 2);
+    setTourN(null);
     setPhoto(null);
     setSelected(null);
     setPlanOn(step === "ride");
     setMode(step === "ride" ? "route" : "network");
     const tool = step === "fix" ? "fix" : step === "link" ? "link" : step === "agree" ? "agree" : DEFAULT_TOOL;
-    setViewRaw({ ...INITIAL_VIEW, tool, mi: TOUR_MI });
+    // Link draws the protected network piece by piece itself (useLinkPieces)
+    setViewRaw({ ...INITIAL_VIEW, tool, mi: TOUR_MI, layers: { ...INITIAL_VIEW.layers, protected: step !== "link" } });
     // Each tool card zooms to one example recommendation (Extend's after its build order grows in)
     const ex = step in TOUR_EXAMPLE ? TOUR_EXAMPLE[step as keyof typeof TOUR_EXAMPLE] : null;
     const showExample = () => {
@@ -325,7 +343,7 @@ export default function App() {
       const p = toolFeatures(data, DEFAULT_VERSION, ex[0])[ex[1] - 1];
       if (p) pick({ tool: ex[0], p, rank: ex[1] });
     };
-    if (ex && step !== "extend") return showExample();
+    if (ex && !motion) return showExample();
     if (step === "ride") {
       setProfile("balanced");
       setSidewalkPref("road");
@@ -333,7 +351,38 @@ export default function App() {
       return example(TOUR_RIDE);
     }
     fitCity();
-    if (step === "extend" && motion) {
+    const after = (ms: number, f: () => void) => {
+      exTimer.current = window.setTimeout(f, ms);
+    };
+    // Draw a tool's first n recommendations one by one over ms (ease: share of n by share of time)
+    const count = (n: number, ms: number, ease: (x: number) => number, then: () => void) => {
+      const t0 = performance.now();
+      const tick = (t: number) => {
+        const x = Math.min(1, (t - t0) / ms);
+        const k = Math.round(n * ease(x));
+        setTourN((v) => (v === k ? v : k));
+        if (x < 1) anim.current = requestAnimationFrame(tick);
+        else then();
+      };
+      anim.current = requestAnimationFrame(tick);
+    };
+    if (step === "fix" && motion) {
+      // Contact points, then every candidate gap in gray, then the 50 picks in rank order; the scaffolding
+      // fades before zooming to the example
+      setTourN(0);
+      const n = toolFeatures(data, DEFAULT_VERSION, "fix").length;
+      after(1000, () => {
+        setFixStage(2);
+        after(1100, () => count(n, 2400, (x) => x, () => after(400, () => {
+          setFixStage(3);
+          after(900, showExample);
+        })));
+      });
+    } else if (step === "link" && motion) {
+      // The pieces, then connections in order, slow at first (the early ones join the most path)
+      setTourN(0);
+      after(1200, () => count(toolFeatures(data, DEFAULT_VERSION, "link").length, 4000, (x) => x * x, () => after(600, showExample)));
+    } else if (step === "extend" && motion) {
       // Seed points, then the mesh joining them, then the build order grows in half a mile at a time
       // (each mesh edge's dashed line gives way to its routed link)
       const grow = () => {
@@ -353,6 +402,16 @@ export default function App() {
       }, 1000);
     } else showExample();
   };
+  // A tour card's "show it": stop the step's animation where it is and zoom to one recommendation
+  const tourShow = (tool: ToolId, rank: number) => {
+    if (!data) return;
+    cancelAnimationFrame(anim.current);
+    clearTimeout(exTimer.current);
+    setTourN(null);
+    setFixStage((s) => (s === 2 ? 3 : 0));
+    const p = toolFeatures(data, DEFAULT_VERSION, tool)[rank - 1];
+    if (p) pick({ tool, p, rank });
+  };
   const startTour = () => {
     if (phone) setSnap("half");
     goTour(0);
@@ -363,6 +422,8 @@ export default function App() {
     clearTimeout(exTimer.current);
     setTour(null);
     setSeedStage(0);
+    setFixStage(0);
+    setTourN(null);
     setPhoto(null);
     setSelected(null);
     setViewRaw(INITIAL_VIEW);
@@ -403,6 +464,8 @@ export default function App() {
             <Tour
               step={tour}
               go={goTour}
+              show={tourShow}
+              n={tourN}
               skip={() => endTour(false)}
               finish={() => endTour(true)}
               data={data}
