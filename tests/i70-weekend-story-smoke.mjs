@@ -35,7 +35,6 @@ const EXPECT = [
   [L, "friSun", "", 0, []],
   [L, "friSun", "peak", 0, ["peak"]],
   [L, "friSun", "peak", 0, ["peak"]],
-  [L, "thuMon", "gap", 0, ["gap"]],
   [L, "week", "gap", 0, ["gap"]],
   [L, "thuMon", "", 0, []],
   // The counter aside: three lanes on a canvas instead of the chart, then back to the chart before the picks.
@@ -55,11 +54,11 @@ const EXPECT = [
 ];
 // The scrub runs from this step to the next.
 const SCRUB = 2;
-// The zooms (Saturday out to Fri–Sun, Fri–Sun out to Thu–Mon, Thu–Mon out to Wed–Tue, back in to Thu–Mon,
+// The zooms (Saturday out to Fri–Sun, Fri–Sun out to Wed–Tue, back in to Thu–Mon,
 // the storm's Thu–Mon out to Thu–Tue)
 // run from these steps to the next; zooming in is drawn on the wider chart.
-const ZOOMS = [6, 9, 10, 11, 21];
-const ZOOM_IN = [11];
+const ZOOMS = [6, 9, 10, 20];
+const ZOOM_IN = [10];
 // The gold layer each highlight draws.
 const LAYER = {
   peak: ".i70s-peak-bar:not(.i70s-pick *)",
@@ -70,11 +69,11 @@ const LAYER = {
 };
 // The fill morphs into the holiday average on the way into the holiday beat; the storm line draws in on the
 // way into the first storm beat.
-const HOLIDAY_IN = 18;
-const STORM_IN = 19;
+const HOLIDAY_IN = 17;
+const STORM_IN = 18;
 // Steps with the dashed reference: today against 1996–98 up to the day-off beats, then the holiday beat's
 // ordinary weekend.
-const PINNED = (k) => (k >= 3 && k < 12) || k === 19;
+const PINNED = (k) => (k >= 3 && k < 11) || k === 18;
 
 const browser = await chromium.launch();
 for (const [name, viewport] of [

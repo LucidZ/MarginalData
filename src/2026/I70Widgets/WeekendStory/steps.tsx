@@ -73,8 +73,6 @@ const SAT_EARLY: [number, number][] = [[3, 4]];
 // Saturday eastbound: 10am–6pm, the day's return leaving early.
 const SAT_EB_MID: [number, number][] = [[7, 15]];
 // Thu–Mon: the two weekdays either side of the weekend, 3am to 3am.
-const TM_THU: [number, number] = [TM.thu * 24, (TM.thu + 1) * 24];
-const TM_MON: [number, number] = [TM.mon * 24, (TM.mon + 1) * 24];
 // Wed–Tue: the weekdays, Monday to Thursday (Wed and Thu at the start, Mon and Tue at the end).
 const WK_WEEKDAYS: [number, number][] = [
   [WK.wed * 24, (WK.thu + 1) * 24],
@@ -212,23 +210,6 @@ export const STEPS: Step[] = [
             {dayLong(n.day)} at {clock(n.i)}
           </Gold>
           , as weekenders head down before the rush.
-        </>
-      );
-    },
-  },
-  {
-    chart: "thuMon",
-    season: "today",
-    hl: { kind: "gap", dirs: ["wb", "eb"], ranges: [TM_THU, TM_MON], shade: false },
-    zoom: true,
-    text: (f, { first, label }) => {
-      const [t, n] = [f.thuMon.then, f.thuMon.now];
-      const wkd = (s: typeof t) => [TM.fri, TM.sat, TM.sun].reduce((a, d) => a + s.dayDir.wb[d] + s.dayDir.eb[d], 0);
-      const edges = (s: typeof t) => [TM.thu, TM.mon].reduce((a, d) => a + s.dayDir.wb[d] + s.dayDir.eb[d], 0);
-      return (
-        <>
-          And the weekend is spilling over. Since {label(first)}, Friday to Sunday traffic grew {pctWord(wkd(t), wkd(n))}, but
-          Thursday and Monday <Gold>{grew(edges(t), edges(n))}</Gold>.
         </>
       );
     },
