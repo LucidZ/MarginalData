@@ -410,7 +410,7 @@ building a winter toggle.
   output). Mostly long hull slivers. Card has a second fold, "How to improve it": grid points all weigh the same;
   real destinations as seeds (GrowBikeNet supports school/park/rail/file/tags), not tried on the page yet.
 - 2026-12-08 Fix + Link tour cards get the same treatment as Extend (animation, lead tied to the map, replay link,
-  How it works, How to improve it). Uncommitted.
+  How it works, How to improve it). `f355f6c`, pushed, not merged.
   - Fix animation: contact points (762 white dots, from the center out) -> streets under every candidate gap (3,270
     gaps, 203 km, gray, same style as Grow's mesh) -> the 50 picks in rank order (`limit` on useNetworkLayers) ->
     dots + gray fade -> zoom to #3. Data: `network.json` `fix_stages` {contacts, candidates (merged lines), n} from
