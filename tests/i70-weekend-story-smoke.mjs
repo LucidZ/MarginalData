@@ -88,7 +88,7 @@ for (const [name, viewport] of [
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
   await page.goto(`${BASE}/2026/I70Widgets/WeekendStory`);
-  await page.waitForSelector(".i70s-viz svg path");
+  await page.waitForSelector(".i70s-layer.is-on svg path");
   const state = () =>
     page.locator(".i70s-state").evaluate((el) => ({ ...el.dataset }));
 
@@ -113,21 +113,21 @@ for (const [name, viewport] of [
 
   for (let k = 0; k < EXPECT.length; k++) {
     await scrollTo(k);
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(550);
     const s = await state();
     const [season, chart, hl, windows, want, lanes = ""] = EXPECT[k];
     // The aside's canvas is drawn (some non-blank pixels) and the chart is gone.
     const canvasOk = lanes
-      ? await page.locator(".i70s-viz canvas").evaluate((c) => {
+      ? await page.locator(".i70s-layer.is-on canvas").evaluate((c) => {
           const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
           for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return true;
           return false;
         })
-      : (await page.locator(".i70s-viz canvas").count()) === 0;
+      : (await page.locator(".i70s-layer.is-on canvas").count()) === 0;
     const layers = {};
-    for (const [l, sel] of Object.entries(LAYER)) layers[l] = await page.locator(`.i70s-viz svg ${sel}`).count();
+    for (const [l, sel] of Object.entries(LAYER)) layers[l] = await page.locator(`.i70s-layer.is-on svg ${sel}`).count();
     const layersOk = Object.entries(layers).every(([l, n]) => (n > 0) === want.includes(l));
-    const win = await page.locator(".i70s-viz svg .i70s-window").count();
+    const win = await page.locator(".i70s-layer.is-on svg .i70s-window").count();
     const pinOk = PINNED(k) === (s.pin !== "");
     check(
       Number(s.step) === k && Number(s.season) === season && s.chart === chart && s.hl === hl && layersOk && win === windows && pinOk && s.lanes === lanes && canvasOk,
@@ -187,7 +187,7 @@ for (const [name, viewport] of [
     await page.waitForTimeout(80);
     const s = await state();
     if (Number(s.season) >= 2006 && Number(s.season) <= 2010)
-      sawDrift = await page.locator(".i70s-viz svg text", { hasText: "clock likely ran" }).count() > 0;
+      sawDrift = await page.locator(".i70s-layer.is-on svg text", { hasText: "clock likely ran" }).count() > 0;
   }
   check(sawDrift, "drift seasons show the clock note during the scrub");
 

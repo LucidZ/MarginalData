@@ -584,18 +584,28 @@
 .i70s-key-plain::before {
   display: none !important;
 }
-/* The counter aside swaps in for the chart (and back) with a short fade. */
-.i70s-swap {
-  animation: i70s-fade 300ms ease-out;
+/* The counter aside and the chart share one grid cell, both mounted. Swapping is
+   a dip fade: the outgoing layer fades first, the incoming one follows, so the
+   chart and the cars never sit blended at half strength. */
+.i70s-stack {
+  display: grid;
 }
-@keyframes i70s-fade {
-  from {
-    opacity: 0;
-  }
+.i70s-layer {
+  grid-area: 1 / 1;
+  min-width: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease-in;
+}
+.i70s-layer.is-on {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 280ms ease-out 170ms;
 }
 @media (prefers-reduced-motion: reduce) {
-  .i70s-swap {
-    animation: none;
+  .i70s-layer,
+  .i70s-layer.is-on {
+    transition: none;
   }
 }
 .i70s-peak text {

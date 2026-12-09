@@ -13,6 +13,30 @@ const SPEEDS = [60, 30, 10];
 const TRIP_MI = 10;
 /** Sim seconds per real second: a car every 1.5 s instead of every 3. */
 const PACE = 2;
+/** Cars drawn this much longer than life so they read as cars; even at 10 mph there's still road between them. */
+const CAR_DRAW = 1.6;
+/** Keep moving this long after going inactive, while the layer fades out (index's dip fade). */
+const FADE_OUT_MS = 600;
+
+/** A top-down car facing right: body, rear window, darker roof, windshield. `x` is the rear bumper. */
+const drawCar = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, body: string) => {
+  const top = y - h / 2;
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.roundRect(x, top, w, h, h * 0.38);
+  ctx.fill();
+  const inset = h * 0.17;
+  const glass = (x0: number, x1: number) => {
+    ctx.beginPath();
+    ctx.roundRect(x + w * x0, top + inset, w * (x1 - x0), h - inset * 2, Math.min(2, h * 0.15));
+    ctx.fill();
+  };
+  ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
+  glass(0.26, 0.58);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+  glass(0.12, 0.24);
+  glass(0.6, 0.77);
+};
 
 /** About what one tunnel lane carries on a winter weekend: CDOT's capacity for the two lanes, halved. */
 const tunnelLane = () => {
@@ -21,30 +45,33 @@ const tunnelLane = () => {
 };
 export const LANE_FLOW = tunnelLane();
 
-const fmtTrip = (mph: number) => {
-  const min = Math.round((TRIP_MI / mph) * 60);
-  return min >= 60 && min % 60 === 0 ? `${min / 60} hr` : `${min} min`;
-};
+/** Always minutes, so the column reads in one unit (60 min, not 1 hr). */
+const fmtTrip = (mph: number) => `${Math.round((TRIP_MI / mph) * 60)} min`;
 
 export type LanesFocus = "count" | "tally" | "time";
 
 interface Props {
+  /** Showing: the cars run. Hidden, they stop once the fade-out is over, and the tally starts over next time. */
+  active: boolean;
   focus: LanesFocus;
   height: number;
 }
 
-export default function CountLanes({ focus, height }: Props) {
+export default function CountLanes({ active, focus, height }: Props) {
   const [wrapRef, width] = useContainerWidth<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // The tally starts when the aside comes into view and runs on across its steps.
   const tRef = useRef<number | null>(null);
   const focusRef = useRef(focus);
   focusRef.current = focus;
+  const wasActive = useRef(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx || width <= 0) return;
+    if (active && !wasActive.current) tRef.current = null;
+    wasActive.current = active;
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -55,7 +82,8 @@ export default function CountLanes({ focus, height }: Props) {
     const roadM = compact ? 110 : 190;
     const counterM = roadM * 0.62;
     const left = compact ? 50 : 70;
-    const colW = compact ? 50 : 84;
+    // The tallies and trip times are the figure's takeaways: the biggest type in it, not axis labels.
+    const colW = compact ? 62 : 104;
     const right = colW * 2;
     const roadW = width - left - right;
     const pxPerM = roadW / roadM;
@@ -64,8 +92,13 @@ export default function CountLanes({ focus, height }: Props) {
     const rowH = Math.min((height - 52) / SPEEDS.length, compact ? 64 : 80);
     const head = (height - rowH * SPEEDS.length) / 2 + 8;
     const laneH = Math.min(compact ? 26 : 34, rowH * 0.5);
-    const carW = CAR_M * pxPerM;
-    const carH = Math.max(6, Math.min(carW * 0.7, laneH * 0.5));
+    const carW = CAR_M * CAR_DRAW * pxPerM;
+    const carH = Math.max(7, Math.min(carW * 0.5, laneH * 0.56));
+    const fadeW = compact ? 16 : 28;
+    // Value size: as big as the design wants, shrunk only if the widest value wouldn't fit its column.
+    ctx.font = `700 100px system-ui, sans-serif`;
+    const widest = Math.max(...SPEEDS.map((m) => ctx.measureText(fmtTrip(m)).width));
+    const valuePx = Math.min(compact ? 19 : 26, Math.floor((100 * (colW - 8)) / widest));
     // Start with the road already full, the counter about to log its first car.
     if (tRef.current == null) tRef.current = -headway / 2;
 
@@ -99,39 +132,55 @@ export default function CountLanes({ focus, height }: Props) {
 
       SPEEDS.forEach((mph, i) => {
         const y = yMid(i);
-        // Road
+        // Road, with a painted edge line along each side.
         ctx.fillStyle = v("--road");
         ctx.fillRect(xOf(0), y - laneH / 2, roadW, laneH);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+        const edge = Math.max(2, laneH * 0.09);
+        ctx.fillRect(xOf(0), y - laneH / 2 + edge, roadW, 1.25);
+        ctx.fillRect(xOf(0), y + laneH / 2 - edge - 1.25, roadW, 1.25);
         // Cars, front bumper of car k at counterM + speed * (t - k * headway).
         ctx.save();
         ctx.beginPath();
         ctx.rect(xOf(0), y - laneH / 2, roadW, laneH);
         ctx.clip();
-        ctx.fillStyle = v("--now");
+        const body = v("--now");
         const speed = mph * MPS_PER_MPH;
         const kMin = Math.ceil((t - (roadM + CAR_M - counterM) / speed) / headway);
         const kMax = Math.floor((t + counterM / speed) / headway);
         for (let k = kMin; k <= kMax; k++) {
+          // The counter logs a car as its front crosses; drawn longer than life, it grows backwards.
           const front = counterM + speed * (t - k * headway);
-          ctx.beginPath();
-          ctx.roundRect(xOf(front) - carW, y - carH / 2, carW, carH, Math.min(3, carH / 3));
-          ctx.fill();
+          drawCar(ctx, xOf(front) - carW, y, carW, carH, body);
         }
         ctx.restore();
+        // The road runs on past both ends: fade it into the page rather than cutting cars off at an edge.
+        const page = v("--page");
+        for (const [x0, x1] of [
+          [xOf(0), xOf(0) + fadeW],
+          [xOf(roadM), xOf(roadM) - fadeW],
+        ]) {
+          const g = ctx.createLinearGradient(x0, 0, x1, 0);
+          g.addColorStop(0, page);
+          g.addColorStop(1, `${page}00`);
+          ctx.fillStyle = g;
+          ctx.fillRect(Math.min(x0, x1), y - laneH / 2, fadeW, laneH);
+        }
 
         // Labels
         ctx.textBaseline = "middle";
-        ctx.font = `600 ${compact ? 12 : 14}px system-ui, sans-serif`;
+        // Speeds label the rows, axis-like; the values on the right are what the step reads.
+        ctx.font = `500 ${compact ? 12 : 13}px system-ui, sans-serif`;
         ctx.textAlign = "left";
-        ctx.fillStyle = v("--text-primary");
+        ctx.fillStyle = v("--text-secondary");
         ctx.fillText(`${mph} mph`, 0, y);
         ctx.textAlign = "center";
-        ctx.font = `${f === "tally" ? 600 : 400} ${compact ? 13 : 15}px system-ui, sans-serif`;
-        ctx.fillStyle = f === "tally" ? v("--gold-ink") : v("--text-secondary");
+        ctx.font = `${f === "tally" ? 700 : 500} ${valuePx}px system-ui, sans-serif`;
+        ctx.fillStyle = f === "tally" ? v("--gold-ink") : v("--text-primary");
         ctx.fillText(String(counted), width - right + colW / 2, y);
         const slow = i === SPEEDS.length - 1;
-        ctx.font = `${f === "time" && slow ? 600 : 400} ${compact ? 13 : 15}px system-ui, sans-serif`;
-        ctx.fillStyle = f === "time" ? (slow ? v("--gold-ink") : v("--text-primary")) : v("--text-secondary");
+        ctx.font = `${f === "time" && slow ? 700 : 500} ${valuePx}px system-ui, sans-serif`;
+        ctx.fillStyle = f === "time" && slow ? v("--gold-ink") : v("--text-primary");
         ctx.fillText(fmtTrip(mph), width - colW / 2, y);
       });
 
@@ -149,9 +198,12 @@ export default function CountLanes({ focus, height }: Props) {
       draw();
       return;
     }
+    draw();
     let raf = 0;
     let last = performance.now();
+    const stopAt = active ? Infinity : last + FADE_OUT_MS;
     const tick = (now: number) => {
+      if (now > stopAt) return;
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
       tRef.current = (tRef.current ?? 0) + dt * PACE;
@@ -160,7 +212,7 @@ export default function CountLanes({ focus, height }: Props) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [width, height]);
+  }, [width, height, active]);
 
   return (
     <div ref={wrapRef} className="i70s-lanes">

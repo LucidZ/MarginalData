@@ -6,7 +6,7 @@ import { useContainerWidth } from "../../I70Crossfilter/useContainerWidth";
 import { useData } from "../../I70Crossfilter/useData";
 import "../widgets.css";
 import { buildProfiles, DRIFT_WB, type Prof, type Profiles } from "../HeroCurve/heroData";
-import CountLanes, { LANE_FLOW } from "./CountLanes";
+import CountLanes, { LANE_FLOW, type LanesFocus } from "./CountLanes";
 import LensChart, { chartYMax } from "./LensChart";
 import { buildFacts, buildHolidayProfiles, CHARTS, lensSeries, poolLabel, POOL } from "./lensData";
 import { buildStorm, REF } from "./realData";
@@ -143,6 +143,10 @@ export default function WeekendStory() {
   const fillName = (k: number) => (k === REF ? (blend < 0.5 ? jm(last) : holName) : jm(k));
 
   const phone = vizWidth > 0 && vizWidth < 560;
+  // The aside keeps reading its last part while it fades out.
+  const lastLanes = useRef<LanesFocus>("count");
+  if (view.lanes) lastLanes.current = view.lanes;
+  const lanesFocus = lastLanes.current;
   // Mid-morph to the holiday average, the reference's name waits until the fill has stopped being today's.
   const showPin = pin != null && pin !== season && (!holView || blend >= 0.5);
 
@@ -174,26 +178,17 @@ export default function WeekendStory() {
             data-lanes={view.lanes ?? ""}
             hidden
           />
-          {view.lanes ? (
-            <div className="i70s-key" aria-hidden>
-              <span className="i70s-key-plain">Every lane: {fmtInt(LANE_FLOW)} cars an hour</span>
-            </div>
-          ) : (
-            <div className="i70s-key" aria-hidden>
-              <span className="i70s-key-now">
-                {holView && blend >= 0.5 && phone ? `Holiday weekends, ${poolLabel(last)}` : fillName(season)}
-              </span>
-              {showPin && <span className="i70s-key-then">{fillName(pin)}</span>}
-              {storm && reveal > 0 && <span className="i70s-key-event">MLK weekend {storm.yr}</span>}
-            </div>
-          )}
-          {view.lanes ? (
-            <div className="i70s-swap" key="lanes">
-              <CountLanes focus={view.lanes} height={phone ? 270 : 420} />
-            </div>
-          ) : (
-            profiles && (
-              <div className="i70s-swap" key="chart">
+          {/* Chart and counter aside share one cell: both stay mounted and swap with a dip fade. */}
+          <div className="i70s-stack">
+            <div className={`i70s-layer${view.lanes ? "" : " is-on"}`} aria-hidden={!!view.lanes}>
+              <div className="i70s-key" aria-hidden>
+                <span className="i70s-key-now">
+                  {holView && blend >= 0.5 && phone ? `Holiday weekends, ${poolLabel(last)}` : fillName(season)}
+                </span>
+                {showPin && <span className="i70s-key-then">{fillName(pin)}</span>}
+                {storm && reveal > 0 && <span className="i70s-key-event">MLK weekend {storm.yr}</span>}
+              </div>
+              {profiles && (
                 <LensChart
                   profiles={holBase ?? profiles}
                   chart={view.chart}
@@ -207,9 +202,15 @@ export default function WeekendStory() {
                   eventLine={storm && reveal > 0 && stormLine ? { ...stormLine, reveal, name: `MLK weekend ${storm.yr}` } : null}
                   height={phone ? 270 : 420}
                 />
+              )}
+            </div>
+            <div className={`i70s-layer${view.lanes ? " is-on" : ""}`} aria-hidden={!view.lanes}>
+              <div className="i70s-key" aria-hidden>
+                <span className="i70s-key-plain">Every lane: {fmtInt(LANE_FLOW)} cars an hour</span>
               </div>
-            )
-          )}
+              <CountLanes active={!!view.lanes} focus={lanesFocus} height={phone ? 270 : 420} />
+            </div>
+          </div>
         </div>
         <div className="i70s-steps">
           {STEPS.map((s, k) => (

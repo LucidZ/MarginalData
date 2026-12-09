@@ -299,7 +299,7 @@ export const STEPS: Step[] = [
     lanes: "time",
     text: () => (
       <>
-        But at 10 mph, ten miles take <Gold>an hour</Gold> instead of ten minutes. A busy road and a jammed one can
+        But at 10 mph, ten miles take <Gold>60 minutes</Gold> instead of 10. A busy road and a jammed one can
         count the same.
       </>
     ),
