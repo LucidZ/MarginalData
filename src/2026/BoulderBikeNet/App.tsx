@@ -24,7 +24,7 @@ import NetworkPanel from "./NetworkPanel";
 import RoutePanel, { EXAMPLES, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
 import Notes, { type NoteId } from "./Notes";
-import Tour, { EXPLAIN, TOUR, TOUR_EXAMPLE, TOUR_MI, TOUR_RIDE, type TourStep } from "./Tour";
+import Explainer, { EXPLAIN, EXPLAIN_EXAMPLE, EXPLAIN_MI, type ExplainStep } from "./Explainer";
 import "./App.css";
 
 type Mode = "network" | "route";
@@ -139,16 +139,15 @@ export default function App() {
   const [ghosts, setGhosts] = useState(true);
   const [sidewalkPref, setSidewalkPref] = useState<SidewalkPref>("road");
   const [planOn, setPlanOn] = useState(false);
-  const [tour, setTour] = useState<number | null>(null); // step index while the tour is open
-  // Notes cover the panel (tour card or network panel), which comes back as it was on close
+  const [explaining, setExplaining] = useState<ExplainStep | null>(null); // a method's "how it works" card
+  // Notes cover the panel (explainer card or network panel), which comes back as it was on close
   const [notes, setNotes] = useState<{ focus: NoteId | null } | null>(null);
-  const [tourSteps, setTourSteps] = useState<readonly TourStep[]>(TOUR); // the tour, or one method's explainer
   // An explainer returns to the panel as it was, on the method it explained
   const beforeExplain = useRef<{ view: NetworkView; tool: ToolId } | null>(null);
-  const [seedStage, setSeedStage] = useState<0 | 1 | 2>(0); // tour Extend: Grow's seed points, then its mesh
-  const [fixStage, setFixStage] = useState<FixStage>(0); // tour Fix: contact points, then candidate gaps, then fade
-  const [tourN, setTourN] = useState<number | null>(null); // tour Fix/Link: recommendations drawn so far (null = all)
-  const wantGraph = mode === "route" || tour !== null; // the tour ends on a ride, so fetch early
+  const [seedStage, setSeedStage] = useState<0 | 1 | 2>(0); // Grow card: its seed points, then its mesh
+  const [fixStage, setFixStage] = useState<FixStage>(0); // Fix card: contact points, then candidate gaps, then fade
+  const [tourN, setTourN] = useState<number | null>(null); // Fix/Link cards: recommendations drawn so far (null = all)
+  const wantGraph = mode === "route";
   useEffect(() => {
     if (!wantGraph || graph) return;
     let cancelled = false;
@@ -240,12 +239,10 @@ export default function App() {
 
   const inspect: Inspect = useCallback((geom, lat, lng, title) => setPhoto({ lat, lng, bearing: bearingAt(geom, lat, lng), title }), []);
   const select = useCallback((p: Pick) => setSelected(p.p.g), []);
-  const tourStep = tour === null ? null : tourSteps[tour];
-  const recs = tourStep !== "today";
-  useNetworkLayers(map, data, view, selected, mode === "network", inspect, select, recs, tourN);
+  useNetworkLayers(map, data, view, selected, mode === "network", inspect, select, tourN);
   useSeedLayer(map, data, seedStage, view.mi);
   useFixLayer(map, data, fixStage);
-  useLinkPieces(map, data, tourStep === "link" ? (tourN ?? Infinity) : null);
+  useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
   usePins(map, pins, movePin, mode === "route");
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, view).map((p) => data.geoms[p.g]) : null), [mask, data, view]);
   useRouteLayers(map, graph, routes, profile, ghosts, pins, mode === "route", inspect, mask, mask ? today : null, planGeoms);
@@ -320,43 +317,33 @@ export default function App() {
     setPhoto({ lat, lng, bearing: bearingAt(geom, lat, lng), title: toolTitle(k.tool, k.p, k.rank) });
   };
 
-  // Tour: each step sets the map from scratch, so Back and Next land on the same picture
+  // Explainer cards set the map from scratch, so replay lands on the same picture
   const anim = useRef(0);
   const exTimer = useRef(0);
   // Core of town (the city boundary also takes in outlying open space and the reservoir)
   const fitCity = () => map?.fitBounds(L.latLngBounds([39.978, -105.285], [40.06, -105.212]), reveal());
-  const goTour = (i: number, steps = tourSteps) => {
+  const goExplain = (step: ExplainStep) => {
     if (!data) return;
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
-    const step = steps[i];
-    setTourSteps(steps);
     const motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setTour(i);
+    setExplaining(step);
     setSeedStage(step !== "extend" ? 0 : motion ? 1 : 2);
     setFixStage(step !== "fix" ? 0 : motion ? 1 : 2);
     setTourN(null);
     setPhoto(null);
     setSelected(null);
-    setPlanOn(step === "ride");
-    setMode(step === "ride" ? "route" : "network");
-    const tool = step === "fix" ? "fix" : step === "link" ? "link" : step === "agree" ? "agree" : DEFAULT_TOOL;
+    setMode("network");
+    const tool = step === "extend" ? DEFAULT_TOOL : step;
     // Link draws the protected network piece by piece itself (useLinkPieces)
-    setViewRaw({ ...INITIAL_VIEW, tool, mi: TOUR_MI, layers: { ...INITIAL_VIEW.layers, protected: step !== "link" } });
+    setViewRaw({ ...INITIAL_VIEW, tool, mi: EXPLAIN_MI, layers: { ...INITIAL_VIEW.layers, protected: step !== "link" } });
     // Each tool card zooms to one example recommendation (Extend's after its build order grows in)
-    const ex = step in TOUR_EXAMPLE ? TOUR_EXAMPLE[step as keyof typeof TOUR_EXAMPLE] : null;
+    const ex = EXPLAIN_EXAMPLE[step];
     const showExample = () => {
-      if (!ex) return;
       const p = toolFeatures(data, DEFAULT_VERSION, ex[0])[ex[1] - 1];
       if (p) pick({ tool: ex[0], p, rank: ex[1] });
     };
-    if (ex && !motion) return showExample();
-    if (step === "ride") {
-      setProfile("balanced");
-      setSidewalkPref("road");
-      setGhosts(true);
-      return example(TOUR_RIDE);
-    }
+    if (!motion) return showExample();
     fitCity();
     const after = (ms: number, f: () => void) => {
       exTimer.current = window.setTimeout(f, ms);
@@ -395,9 +382,9 @@ export default function App() {
       const grow = () => {
         const t0 = performance.now(), ms = 2400;
         const tick = (t: number) => {
-          const mi = Math.round(2 * TOUR_MI * Math.min(1, (t - t0) / ms)) / 2;
+          const mi = Math.round(2 * EXPLAIN_MI * Math.min(1, (t - t0) / ms)) / 2;
           setViewRaw((v) => (v.mi === mi ? v : { ...v, mi }));
-          if (mi < TOUR_MI) anim.current = requestAnimationFrame(tick);
+          if (mi < EXPLAIN_MI) anim.current = requestAnimationFrame(tick);
           else exTimer.current = window.setTimeout(showExample, 600);
         };
         anim.current = requestAnimationFrame(tick);
@@ -407,9 +394,9 @@ export default function App() {
         setSeedStage(2);
         exTimer.current = window.setTimeout(grow, 1100);
       }, 1000);
-    } else showExample();
+    }
   };
-  // A tour card's "show it": stop the step's animation where it is and zoom to one recommendation
+  // A card's "show it": stop the step's animation where it is and zoom to one recommendation
   const tourShow = (tool: ToolId, rank: number) => {
     if (!data) return;
     cancelAnimationFrame(anim.current);
@@ -419,25 +406,18 @@ export default function App() {
     const p = toolFeatures(data, DEFAULT_VERSION, tool)[rank - 1];
     if (p) pick({ tool, p, rank });
   };
-  const startTour = () => {
-    if (phone) setSnap("half");
-    beforeExplain.current = null;
-    goTour(0, TOUR);
-  };
   const explain = (tool: ToolId) => {
     const step = EXPLAIN[tool];
     if (!step) return;
     if (phone) setSnap("half");
     beforeExplain.current = { view, tool };
-    goTour(0, [step]);
+    goExplain(step);
   };
-  // Leaving the tour puts everything back to the page defaults. Its last card leaves to either tab: the network,
-  // or an empty route with the plan switched on, so a new ride shows the same before and after as the tour's.
-  // Closing an explainer keeps the panel's settings and shows the method it explained.
-  const endTour = (toRoute: boolean) => {
+  // Closing an explainer keeps the panel's settings and shows the method it explained
+  const closeExplain = () => {
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
-    setTour(null);
+    setExplaining(null);
     setSeedStage(0);
     setFixStage(0);
     setTourN(null);
@@ -448,20 +428,9 @@ export default function App() {
     if (back && data) {
       const v = back.view;
       setViewRaw(data.tools[v.version][back.tool] ? { ...v, tool: back.tool } : v);
-      setMode("network");
-      fitCity();
-      return;
     }
-    setViewRaw(INITIAL_VIEW);
-    setPlanOn(toRoute);
-    setPins([null, null]);
-    setLabels(["", ""]);
-    setProfile("balanced");
-    setSidewalkPref("road");
-    setGhosts(true);
-    setMode(toRoute ? "route" : "network");
+    setMode("network");
     fitCity();
-    if (toRoute && !phone) setTimeout(() => document.querySelector<HTMLInputElement>(".bbn-search input:not([disabled])")?.focus(), 0);
   };
   useEffect(() => () => cancelAnimationFrame(anim.current), []);
 
@@ -488,23 +457,15 @@ export default function App() {
           <h1>Boulder's bike network</h1>
           {notes && data ? (
             <Notes data={data} focus={notes.focus} close={() => setNotes(null)} />
-          ) : tour !== null && data ? (
-            <Tour
-              steps={tourSteps}
-              step={tour}
-              go={goTour}
+          ) : explaining !== null && data ? (
+            <Explainer
+              id={explaining}
+              replay={() => goExplain(explaining)}
               show={tourShow}
               n={tourN}
-              skip={() => endTour(false)}
-              finish={endTour}
+              close={closeExplain}
               notes={(focus) => setNotes({ focus })}
               data={data}
-              ride={{
-                today: today?.byProfile.balanced ?? null,
-                plan: planned?.byProfile.balanced ?? null,
-                loading: graphStatus === "loading",
-                classes: graph?.D.classes ?? [],
-              }}
             />
           ) : (
           <>
@@ -514,9 +475,6 @@ export default function App() {
             <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning
             tools from Copenhagen. Click any line or spot to open it in Google Street View.
           </p>
-          <button className="bbn-btn bbn-btn-go bbn-tour-offer" onClick={startTour} disabled={!data}>
-            New here? Take the 1-minute tour
-          </button>
           <div ref={tabsRef} className="bbn-seg bbn-modes" role="tablist">
             <button role="tab" aria-selected={mode === "network"} className={mode === "network" ? "on" : ""} onClick={() => switchMode("network")}>
               The network

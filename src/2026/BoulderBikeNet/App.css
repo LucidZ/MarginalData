@@ -669,13 +669,6 @@ html.bbn-shell .site-footer {
   cursor: default;
 }
 
-.bbn-tour-offer {
-  display: block;
-  width: 100%;
-  padding: 7px 10px;
-  margin: 4px 0 10px;
-}
-
 .bbn-tour {
   margin-top: 8px;
 }
@@ -730,28 +723,6 @@ html.bbn-shell .site-footer {
 
 .bbn-tour-nav .bbn-btn {
   padding: 6px 14px;
-}
-
-.bbn-tour-out {
-  display: flex;
-  gap: 6px;
-}
-
-.bbn-tour-dots {
-  display: flex;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.bbn-tour-dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--bbn-line);
-}
-
-.bbn-tour-dots i.on {
-  background: var(--bbn-link);
 }
 
 /* Advanced method list: a "how it works" link beside each method that has an explainer */

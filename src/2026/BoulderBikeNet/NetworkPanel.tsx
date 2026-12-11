@@ -1,7 +1,7 @@
 import type { NetworkData, ToolId } from "./types";
 import { CLASS_COLOR, CRASH_COLOR, M_PER_MI, TOOLS, fmtMi, toolLength, toolName } from "./style";
 import { featureKey, isGrow, planFeatures, toolFeatures, type NetworkView, type Pick } from "./networkLayers";
-import { EXPLAIN } from "./Tour";
+import { EXPLAIN } from "./Explainer";
 
 interface Props {
   data: NetworkData;
@@ -49,15 +49,7 @@ export default function NetworkPanel({ data, view, setView, selected, onPick, ex
         <span className="bbn-sw" style={{ background: tool.color }} />
         <b>{tool.label}</b>
       </div>
-      <p className="bbn-muted">
-        {tool.desc}
-        {EXPLAIN[view.tool] && (
-          <>
-            {" "}
-            <button className="bbn-link" onClick={() => explain(view.tool)}>Show me how it works</button>
-          </>
-        )}
-      </p>
+      <p className="bbn-muted">{tool.desc}</p>
       {isGrow(view.tool) && <BudgetSlider data={data} view={view} set={set} />}
 
       <h2>{tool.listTitle}</h2>
@@ -98,7 +90,7 @@ export default function NetworkPanel({ data, view, setView, selected, onPick, ex
               <span className="bbn-sw" style={{ background: TOOLS[t].color }} />
               {TOOLS[t].label}
             </label>
-            {EXPLAIN[t] && t !== "grow_existing" && data.tools[view.version][t] && (
+            {EXPLAIN[t] && data.tools[view.version][t] && (
               <button className="bbn-link bbn-small" onClick={() => explain(t)} aria-label={`How ${TOOLS[t].label.toLowerCase()} works`}>
                 how it works
               </button>

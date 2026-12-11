@@ -474,3 +474,10 @@ building a winter toggle.
   MUPs ~40 mi; 124 proposed protected-intersection points; costs per segment; no phase/order field). Python urllib
   gets 403 there (requests/curl fine). Idea: city plan as the route's default plan, SortBikeNet for its order,
   inputs compared on the user's route. Also superblockify (OSM + GHS-POP, works for US cities; off-topic here).
+- 2026-12-11 (later) **Tour dropped.** Lucas: "the tour is a crutch, it's not intuitive enough"; the page has to
+  explain itself. `Tour.tsx` -> `Explainer.tsx`: only the Grow / Fix / Link "how it works" cards remain (animations,
+  examples, folds, citations unchanged), opened from the "how it works" link beside each method in Advanced (now
+  Grow too); the "Show me how it works" link under the main method description is gone. Removed: tour button,
+  today / agree / ride cards, Back/Next/dots, the ride card's Today/Plan legend (`RideCompare`). Lucas's copy edits
+  kept: the "only protected paths count" note now sits on Grow's card; Grow's card credits the ITU researchers.
+  Tests: `bikenet-tour-check.mjs` deleted; `bikenet-seeds-check.mjs` opens Grow's card from Advanced.

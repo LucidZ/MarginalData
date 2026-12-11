@@ -1,5 +1,5 @@
-// /2026/BoulderBikeNet tour, Extend step: seed dots, then mesh, then mesh edges give way to built links;
-// leaving the step clears them. The map draws to canvas, so check the screenshots.   node tests/bikenet-seeds-check.mjs <base_url> <shot_dir>
+// /2026/BoulderBikeNet Grow's "how it works" card (from Advanced): seed dots, then mesh, then mesh edges give way to built links;
+// closing the card clears them. The map draws to canvas, so check the screenshots.   node tests/bikenet-seeds-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
 const [base, out] = process.argv.slice(2);
 const browser = await chromium.launch();
@@ -10,10 +10,8 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
   await page.waitForSelector(".bbn-list li");
-  await page.getByRole("button", { name: /Take the 1-minute tour/ }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.waitForTimeout(400);
-  await page.getByRole("button", { name: "Next" }).click();
+  await page.locator(".bbn-adv summary").click();
+  await page.getByRole("button", { name: /How grow from what's there works/ }).click();
   const t0 = Date.now();
   for (const at of [800, 1800, 3200, 6000]) {
     await page.waitForTimeout(at - (Date.now() - t0));
@@ -28,10 +26,11 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   await page.screenshot({ path: `${out}/seed-${tag}-replay-800.png` });
   await page.waitForTimeout(5200);
   await page.screenshot({ path: `${out}/seed-${tag}-replay-6000.png` });
-  // Next clears them
-  await page.getByRole("button", { name: "Next" }).click();
+  // Done clears them
+  await page.getByRole("button", { name: "Done" }).click();
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/seed-${tag}-next.png` });
+  console.log(tag, "after Done: seed canvases", await page.locator(".leaflet-bbn-seeds-pane canvas").count(), "| card open:", await page.locator(".bbn-tour").count());
   console.log(tag, "errors", errors);
 }
 await browser.close();

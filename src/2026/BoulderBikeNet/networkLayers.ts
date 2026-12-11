@@ -42,7 +42,7 @@ export function planFeatures(data: NetworkData, view: NetworkView): ToolProps[] 
 }
 
 /**
- * The tour's Extend step: GrowBikeNet's seed points and the straight-line mesh joining them.
+ * Grow's explainer card: GrowBikeNet's seed points and the straight-line mesh joining them.
  * stage 1 = points, 2 = points + mesh. Each Grow link's key is its two seed ids, so every link is
  * one mesh edge; an edge's gray line goes away once its routed link is inside the build budget. The
  * mesh edges Grow drops (their route adds no new path) fade out together when building starts: the
@@ -141,7 +141,7 @@ export function useSeedLayer(map: L.Map | null, data: NetworkData | null, stage:
 export type FixStage = 0 | 1 | 2 | 3;
 
 /**
- * The tour's Fix step: FixBikeNet's first two stages, same look as Grow's seeds and mesh. stage 1 =
+ * Fix's explainer card: FixBikeNet's first two stages, same look as Grow's seeds and mesh. stage 1 =
  * contact points (where a protected path meets a street), 2 = + the streets under every candidate gap
  * (gray), 3 = both fade out. Its ranked picks are drawn by useNetworkLayers (`limit` grows them in).
  */
@@ -183,11 +183,11 @@ export function useFixLayer(map: L.Map | null, data: NetworkData | null, stage: 
   }, [out]);
 }
 
-/** Pieces of the protected network not yet joined to the biggest one, in the tour's Link step. */
+/** Pieces of the protected network not yet joined to the biggest one, in Link's explainer card. */
 const PIECE = { joined: { color: CLASS_COLOR.protected, weight: 2.6, opacity: 0.95 }, apart: { color: "#9db7d3", weight: 2.2, opacity: 0.95 } };
 
 /**
- * The tour's Link step: today's protected network drawn by piece, the biggest piece in the usual blue
+ * Link's explainer card: today's protected network drawn by piece, the biggest piece in the usual blue
  * and the rest pale, each turning blue once LinkBikeNet's first `n` connections join it. null = off
  * (the regular protected layer shows instead).
  */
@@ -233,8 +233,7 @@ export function useNetworkLayers(
   active: boolean,
   onInspect: Inspect,
   onSelect: (pick: Pick) => void,
-  recs = true, // false: inputs only (the tour's opening steps)
-  limit: number | null = null, // only the first N recommendations (the tour's Fix and Link animations)
+  limit: number | null = null, // only the first N recommendations (the Fix and Link cards' animations)
 ) {
   const cb = useRef({ onInspect, onSelect });
   cb.current = { onInspect, onSelect };
@@ -284,7 +283,7 @@ export function useNetworkLayers(
     if (!map || !data || !inputs.current) return;
     const ins = inputs.current;
     const group = L.featureGroup().addTo(map);
-    if (active && recs) {
+    if (active) {
       const t = view.tool;
       const all = toolFeatures(data, view.version, t);
       const feats = all.filter((p) => inBudget(t, p, view.mi)).slice(0, limit ?? undefined);
@@ -358,5 +357,5 @@ export function useNetworkLayers(
     return () => {
       group.remove();
     };
-  }, [map, data, view, selected, active, recs, limit]);
+  }, [map, data, view, selected, active, limit]);
 }
