@@ -11,6 +11,8 @@ interface Props {
   onPick: (pick: Pick | null) => void;
   explain: (tool: ToolId) => void; // open a method's "how it works" card
   notes: () => void; // open the Notes
+  show: boolean; // every recommendation drawn on the map
+  setShow: (on: boolean) => void;
 }
 
 // Grow from what's there is the page's method; the other two are for people who want to compare.
@@ -37,36 +39,59 @@ export function BudgetSlider({ data, view, set }: { data: NetworkData; view: Net
   );
 }
 
-export default function NetworkPanel({ data, view, setView, selected, onPick, explain, notes }: Props) {
+/** Advanced: which method makes "the plan", and the whole plan drawn on the map (the old network view). */
+export default function NetworkPanel({ data, view, setView, selected, onPick, explain, notes, show, setShow }: Props) {
   const set = (patch: Partial<NetworkView>) => setView({ ...view, ...patch });
   const tool = TOOLS[view.tool];
   const feats = toolFeatures(data, view.version, view.tool).slice(0, 10);
 
   return (
     <>
-      <h2>Recommendation</h2>
-      <div className="bbn-rec">
-        <span className="bbn-sw" style={{ background: tool.color }} />
-        <b>{tool.label}</b>
-      </div>
+      <h2>Plan method</h2>
+      {TOOL_ORDER.map((t) => (
+        <div className="bbn-method" key={t}>
+          <label className="bbn-check">
+            <input type="radio" name="bbn-tool" checked={view.tool === t} disabled={!data.tools[view.version][t]} onChange={() => set({ tool: t })} />
+            <span className="bbn-sw" style={{ background: TOOLS[t].color }} />
+            {TOOLS[t].label}
+          </label>
+          {EXPLAIN[t] && data.tools[view.version][t] && (
+            <button className="bbn-link bbn-small" onClick={() => explain(t)} aria-label={`How ${TOOLS[t].label.toLowerCase()} works`}>
+              how it works
+            </button>
+          )}
+        </div>
+      ))}
       <p className="bbn-muted">{tool.desc}</p>
-      {isGrow(view.tool) && <BudgetSlider data={data} view={view} set={set} />}
+      <p className="bbn-muted bbn-small">
+        Where each tool falls short on Boulder: <button className="bbn-link bbn-small" onClick={notes}>read my notes</button>.
+      </p>
 
-      <h2>{tool.listTitle}</h2>
-      <ol className="bbn-list">
-        {feats.map((p, i) => {
-          const isSel = p.g === selected;
-          return (
-            <li key={featureKey(p)} className={isSel ? "bbn-sel" : ""}>
-              <button className="bbn-link" aria-pressed={isSel} onClick={() => onPick(isSel ? null : { tool: view.tool, p, rank: i + 1 })}>
-                {toolName(p)}
-              </button>{" "}
-              <span className="bbn-muted bbn-nowrap">{toolLength(p)}</span>
-            </li>
-          );
-        })}
-      </ol>
-
+      <h2>The whole network</h2>
+      <label className="bbn-check">
+        <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
+        Show every recommendation on the map
+      </label>
+      {show && (
+        <>
+          {/* The plan box under the route has its own copy of the slider */}
+          {isGrow(view.tool) && <BudgetSlider data={data} view={view} set={set} />}
+          <h2>{tool.listTitle}</h2>
+          <ol className="bbn-list">
+            {feats.map((p, i) => {
+              const isSel = p.g === selected;
+              return (
+                <li key={featureKey(p)} className={isSel ? "bbn-sel" : ""}>
+                  <button className="bbn-link" aria-pressed={isSel} onClick={() => onPick(isSel ? null : { tool: view.tool, p, rank: i + 1 })}>
+                    {toolName(p)}
+                  </button>{" "}
+                  <span className="bbn-muted bbn-nowrap">{toolLength(p)}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
       <h2>Map layers</h2>
       {([
         ["protected", CLASS_COLOR.protected, "Protected paths today"],
@@ -79,28 +104,6 @@ export default function NetworkPanel({ data, view, setView, selected, onPick, ex
           {label}
         </label>
       ))}
-
-      <details className="bbn-adv">
-        <summary>Advanced</summary>
-        <h2>Recommendation method</h2>
-        {TOOL_ORDER.map((t) => (
-          <div className="bbn-method" key={t}>
-            <label className="bbn-check">
-              <input type="radio" name="bbn-tool" checked={view.tool === t} disabled={!data.tools[view.version][t]} onChange={() => set({ tool: t })} />
-              <span className="bbn-sw" style={{ background: TOOLS[t].color }} />
-              {TOOLS[t].label}
-            </label>
-            {EXPLAIN[t] && data.tools[view.version][t] && (
-              <button className="bbn-link bbn-small" onClick={() => explain(t)} aria-label={`How ${TOOLS[t].label.toLowerCase()} works`}>
-                how it works
-              </button>
-            )}
-          </div>
-        ))}
-        <p className="bbn-muted bbn-small">
-          Where each tool falls short on Boulder: <button className="bbn-link bbn-small" onClick={notes}>read my notes</button>.
-        </p>
-      </details>
     </>
   );
 }

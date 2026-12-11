@@ -1,4 +1,4 @@
-// "The network" mode: one BikeNetKit recommendation set at a time plus the input layers, drawn
+// The whole plan (Advanced, and the "how it works" cards): one BikeNetKit recommendation set at a time plus the input layers, drawn
 // on the shared Leaflet map. Ported from scripts/boulder_bikenet/build_preview_map.py.
 import { useEffect, useRef } from "react";
 import L from "leaflet";
@@ -345,8 +345,8 @@ export function useNetworkLayers(
       }
     }
     const show = (l: L.Layer, on: boolean) => (on ? l.addTo(map) : l.remove());
-    show(ins.painted, active && view.layers.painted);
-    show(ins.crashes, active && view.layers.crashes);
+    show(ins.painted, view.layers.painted);
+    show(ins.crashes, view.layers.crashes);
     // The protected network stays on in route mode, as faint context under the route
     show(ins.protected, view.layers.protected);
     show(ins.protected_shared, view.layers.protected && active && view.version.startsWith("shared"));

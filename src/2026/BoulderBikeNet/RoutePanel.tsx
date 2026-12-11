@@ -1,11 +1,12 @@
 import type { LatLng, RouteResult, Routes } from "./routing";
-import type { BikeClass, NetworkData, ProfileId, SidewalkPref, ToolId, ToolProps } from "./types";
+import type { BikeClass, NetworkData, ProfileId, SidewalkPref, ToolProps } from "./types";
 import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { isGrow, type NetworkView } from "./networkLayers";
-import { BudgetSlider, TOOL_ORDER } from "./NetworkPanel";
+import { BudgetSlider } from "./NetworkPanel";
 import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, SIDEWALK_PREFS, SPEED_MPH, TOOLS, TOOL_PKG, fmtLen, fmtMi, rideMin } from "./style";
+import type { Ref } from "react";
 import SearchBox from "./SearchBox";
 
 // Rough neighborhood points (same as scripts/boulder_bikenet/route_test.py)
@@ -48,12 +49,8 @@ interface Props {
   locateMsg: string;
   example: (i: number) => void;
   profile: ProfileId;
-  setProfile: (p: ProfileId) => void;
-  ghosts: boolean;
-  setGhosts: (on: boolean) => void;
-  sidewalkPref: SidewalkPref;
-  setSidewalkPref: (p: SidewalkPref) => void;
   plan: PlanInfo;
+  fromRef?: Ref<HTMLDivElement>; // the From/To box (the phone sheet's peek height ends below it)
 }
 
 const pct = (x: number, of: number) => `${Math.round((100 * x) / of)}%`;
@@ -88,13 +85,10 @@ function PlanBox({ plan, R, T, classes }: { plan: PlanInfo; R: RouteResult; T: R
   const dm = R.m - T.m;
   return (
     <div className="bbn-plan">
-      <h2>The plan</h2>
-      <select value={view.tool} onChange={(e) => set({ tool: e.target.value as ToolId })} aria-label="Recommendation method">
-        {TOOL_ORDER.map((t) => (
-          <option key={t} value={t}>{TOOLS[t].label}</option>
-        ))}
-      </select>
-      <p className="bbn-muted bbn-small">{TOOL_PKG[view.tool]}'s suggestions, not the City of Boulder's plan.</p>
+      <h2>The plan: {TOOLS[view.tool].label.toLowerCase()}</h2>
+      <p className="bbn-muted bbn-small">
+        {TOOL_PKG[view.tool]}'s suggestions, not the City of Boulder's plan. Other methods are under Advanced.
+      </p>
       {grow && <BudgetSlider data={data} view={view} set={set} />}
       {changed ? (
         <>
@@ -142,15 +136,9 @@ function PlanBox({ plan, R, T, classes }: { plan: PlanInfo; R: RouteResult; T: R
 }
 
 export default function RoutePanel(props: Props) {
-  const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, example, profile, setProfile, ghosts, setGhosts, sidewalkPref, setSidewalkPref, plan } =
-    props;
+  const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, example, profile, plan, fromRef } = props;
   const R = routes?.byProfile[profile];
   const T = plan.today?.byProfile[profile];
-  const direct = routes?.byProfile.direct;
-  // Other styles that find exactly this route
-  const same = R && routes
-    ? (Object.keys(PROFILES) as ProfileId[]).filter((p) => p !== profile && routes.byProfile[p]?.steps.join() === R.steps.join())
-    : [];
 
   let prompt = "";
   if (status === "loading") prompt = "Loading Boulder's street network (about 0.8 MB)…";
@@ -160,7 +148,7 @@ export default function RoutePanel(props: Props) {
 
   return (
     <>
-      <div className="bbn-fromto">
+      <div ref={fromRef} className="bbn-fromto">
         <SearchBox index={places} badge="A" color={PIN_COLORS[0]} placeholder="From: address or place" value={labels[0]}
           onPick={(p) => setPin(0, p)} onClear={() => setPin(0, null)} />
         <SearchBox index={places} badge="B" color={PIN_COLORS[1]} placeholder="To: address or place" value={labels[1]}
@@ -172,31 +160,7 @@ export default function RoutePanel(props: Props) {
         </div>
         {locateMsg && <div className="bbn-muted">{locateMsg}</div>}
       </div>
-      <p className="bbn-muted bbn-small">Search and routing run in your browser. Nothing you type or click is sent anywhere.</p>
-      <h2>Route style</h2>
-      <div className="bbn-seg bbn-seg-3">
-        {(Object.keys(PROFILES) as ProfileId[]).map((p) => (
-          <button key={p} className={p === profile ? "on" : ""} onClick={() => setProfile(p)}>
-            <b>{PROFILES[p].name}</b>
-            <span>{PROFILES[p].short}</span>
-          </button>
-        ))}
-      </div>
-      <p className="bbn-muted">
-        {PROFILES[profile].desc}
-        {same.length > 0 && ` On this ride, ${same.map((p) => PROFILES[p].name).join(" and ")} ${same.length > 1 ? "find" : "finds"} the same route.`}
-      </p>
-      <h2>Where bikes may use the sidewalk, prefer</h2>
-      <div className="bbn-seg">
-        {(Object.keys(SIDEWALK_PREFS) as SidewalkPref[]).map((p) => (
-          <button key={p} className={p === sidewalkPref ? "on" : ""} onClick={() => setSidewalkPref(p)}>
-            {SIDEWALK_PREFS[p].name}
-          </button>
-        ))}
-      </div>
-      <p className="bbn-muted">{SIDEWALK_PREFS[sidewalkPref].desc}</p>
-
-      {prompt && <div className="bbn-empty">{prompt}</div>}
+            {prompt && <div className="bbn-empty">{prompt}</div>}
 
       {R && routes && (
         <>
@@ -249,7 +213,70 @@ export default function RoutePanel(props: Props) {
 
           {plan.on && T && <PlanBox plan={plan} R={R} T={T} classes={classes} />}
 
-          <h2>Compare styles</h2>
+        </>
+      )}
+
+      {!R && (
+        <>
+          <h2>Or try an example</h2>
+          <div className="bbn-examples">
+            {EXAMPLES.map((x, i) => (
+              <button key={x.a + x.b} className="bbn-link" onClick={() => example(i)} disabled={status !== "ready"}>
+                {x.a} → {x.b}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {(pins[0] || pins[1]) && <button className="bbn-btn" onClick={() => { setPin(0, null); setPin(1, null); }}>Clear route</button>}
+
+      <p className="bbn-muted bbn-small">Search and routing run in your browser. Nothing you type or click is sent anywhere.</p>
+      <p className="bbn-muted bbn-note">
+        Protected = separated paths and cycle tracks. Painted = on-street bike lanes. Busy street = arterial with no bike lane.
+        Off road = protected paths plus sidewalks where bikes are allowed. Lanes count per direction of travel. The plan treats
+        each recommended link as a protected path; one-way streets stay one-way.
+      </p>
+    </>
+  );
+}
+
+
+interface OptionsProps {
+  routes: Routes | null;
+  profile: ProfileId;
+  setProfile: (p: ProfileId) => void;
+  ghosts: boolean;
+  setGhosts: (on: boolean) => void;
+  sidewalkPref: SidewalkPref;
+  setSidewalkPref: (p: SidewalkPref) => void;
+  planOn: boolean;
+}
+
+/** Advanced: how the route is chosen (style, sidewalks) and the styles side by side. */
+export function RouteOptions({ routes, profile, setProfile, ghosts, setGhosts, sidewalkPref, setSidewalkPref, planOn }: OptionsProps) {
+  const R = routes?.byProfile[profile];
+  const direct = routes?.byProfile.direct;
+  // Other styles that find exactly this route
+  const same = R && routes
+    ? (Object.keys(PROFILES) as ProfileId[]).filter((p) => p !== profile && routes.byProfile[p]?.steps.join() === R.steps.join())
+    : [];
+  return (
+    <>
+      <h2>Route style</h2>
+      <div className="bbn-seg bbn-seg-3">
+        {(Object.keys(PROFILES) as ProfileId[]).map((p) => (
+          <button key={p} className={p === profile ? "on" : ""} onClick={() => setProfile(p)}>
+            <b>{PROFILES[p].name}</b>
+            <span>{PROFILES[p].short}</span>
+          </button>
+        ))}
+      </div>
+      <p className="bbn-muted">
+        {PROFILES[profile].desc}
+        {same.length > 0 && ` On this ride, ${same.map((p) => PROFILES[p].name).join(" and ")} ${same.length > 1 ? "find" : "finds"} the same route.`}
+      </p>
+      {R && routes && (
+        <>
           <table className="bbn-table">
             <thead>
               <tr><th>Style</th><th>mi</th><th>extra</th><th>off road</th><th>busy st.</th></tr>
@@ -273,27 +300,19 @@ export default function RoutePanel(props: Props) {
           </table>
           <label className="bbn-check">
             <input type="checkbox" checked={ghosts} onChange={(e) => setGhosts(e.target.checked)} />{" "}
-            {plan.on ? "Show today's route on the map" : "Show the other styles on the map"}
+            {planOn ? "Show today's route on the map" : "Show the other styles on the map"}
           </label>
         </>
       )}
-
-      <h2>Try an example</h2>
-      <div className="bbn-examples">
-        {EXAMPLES.map((x, i) => (
-          <button key={x.a + x.b} className="bbn-link" onClick={() => example(i)} disabled={status !== "ready"}>
-            {x.a} → {x.b}
+      <h2>Where bikes may use the sidewalk, prefer</h2>
+      <div className="bbn-seg">
+        {(Object.keys(SIDEWALK_PREFS) as SidewalkPref[]).map((p) => (
+          <button key={p} className={p === sidewalkPref ? "on" : ""} onClick={() => setSidewalkPref(p)}>
+            {SIDEWALK_PREFS[p].name}
           </button>
         ))}
       </div>
-      {(pins[0] || pins[1]) && <button className="bbn-btn" onClick={() => { setPin(0, null); setPin(1, null); }}>Clear route</button>}
-
-      <p className="bbn-muted bbn-note">
-        Protected = separated paths and cycle tracks. Painted = on-street bike lanes. Busy street = arterial with no bike lane.
-        Off road = protected paths plus sidewalks where bikes are allowed. Lanes count per direction of travel. The plan treats
-        each recommended link as a protected path; one-way streets stay one-way.
-      </p>
+      <p className="bbn-muted">{SIDEWALK_PREFS[sidewalkPref].desc}</p>
     </>
   );
 }
-

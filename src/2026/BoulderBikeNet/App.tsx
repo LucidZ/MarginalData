@@ -21,13 +21,12 @@ import { usePins, useRouteLayers, type Slots } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
 import { DEFAULT_TOOL, toolName, toolTitle } from "./style";
 import NetworkPanel from "./NetworkPanel";
-import RoutePanel, { EXAMPLES, type GraphStatus, type PlanInfo } from "./RoutePanel";
+import RoutePanel, { EXAMPLES, RouteOptions, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
 import Notes, { type NoteId } from "./Notes";
 import Explainer, { EXPLAIN, EXPLAIN_EXAMPLE, EXPLAIN_MI, type ExplainStep } from "./Explainer";
 import "./App.css";
 
-type Mode = "network" | "route";
 type Snap = "peek" | "half" | "full"; // phone bottom-sheet stops
 
 const PHONE = "(max-width: 760px)";
@@ -55,7 +54,7 @@ export default function App() {
   // screen) and the app fills the viewport below the site header. On phones the panel is a bottom
   // sheet over the map.
   const rootRef = useRef<HTMLDivElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
+  const fromRef = useRef<HTMLDivElement>(null);
   const phone = useMedia(PHONE);
   const [rootH, setRootH] = useState(0);
   const [peekH, setPeekH] = useState(170);
@@ -67,8 +66,8 @@ export default function App() {
     const measure = () => {
       root.style.setProperty("--bbn-header-h", `${header?.getBoundingClientRect().height ?? 0}px`);
       setRootH(root.clientHeight);
-      const t = tabsRef.current;
-      if (t) setPeekH(t.offsetTop + t.offsetHeight + 12); // title, intro and mode tabs
+      const t = fromRef.current;
+      if (t) setPeekH(t.offsetTop + t.offsetHeight + 12); // title, intro and the From/To boxes
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -119,7 +118,8 @@ export default function App() {
   };
 
   const { data, error } = useJsonData<NetworkData>("/data/boulder-bikenet/network.json");
-  const [mode, setMode] = useState<Mode>("network");
+  const [showNetwork, setShowNetwork] = useState(false); // Advanced: every recommendation on the map
+  const [advOpen, setAdvOpen] = useState(false);
   const [view, setViewRaw] = useState<NetworkView>(INITIAL_VIEW);
   const [selected, setSelected] = useState<number | null>(null); // geometry index of the highlighted rec
   const setView = (v: NetworkView) => {
@@ -128,7 +128,7 @@ export default function App() {
   };
   const [photo, setPhoto] = useState<PhotoTarget | null>(null);
 
-  // Route mode: the street graph and the address list are fetched the first time it's opened
+  // The street graph and the address list
   const [graph, setGraph] = useState<BikeGraph | null>(null);
   const [graphStatus, setGraphStatus] = useState<GraphStatus>("loading");
   const [places, setPlaces] = useState<PlaceIndex | null>(null);
@@ -147,9 +147,8 @@ export default function App() {
   const [seedStage, setSeedStage] = useState<0 | 1 | 2>(0); // Grow card: its seed points, then its mesh
   const [fixStage, setFixStage] = useState<FixStage>(0); // Fix card: contact points, then candidate gaps, then fade
   const [tourN, setTourN] = useState<number | null>(null); // Fix/Link cards: recommendations drawn so far (null = all)
-  const wantGraph = mode === "route";
   useEffect(() => {
-    if (!wantGraph || graph) return;
+    if (graph) return;
     let cancelled = false;
     setGraphStatus("loading");
     fetch("/data/boulder-bikenet/graph.json")
@@ -173,11 +172,11 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [wantGraph, graph]);
+  }, [graph]);
   const today = useMemo(() => (graph && pins[0] && pins[1] ? graph.route(pins[0], pins[1], sidewalkPref) : null), [graph, pins, sidewalkPref]);
 
   // "With the plan built": the network view's recommendations become protected edges
-  const planOnRoute = planOn && mode === "route" && !!graph && !!data;
+  const planOnRoute = planOn && !!graph && !!data;
   const allRecs = useMemo(() => (data ? toolFeatures(data, view.version, view.tool) : []), [data, view.version, view.tool]);
   const inPlan = useMemo(() => (data ? planFeatures(data, view).length : 0), [data, view]);
   const recEdges = useMemo(() => (graph ? allRecs.map((p) => graph.D.plan?.[p.g] ?? []) : []), [graph, allRecs]);
@@ -239,22 +238,25 @@ export default function App() {
 
   const inspect: Inspect = useCallback((geom, lat, lng, title) => setPhoto({ lat, lng, bearing: bearingAt(geom, lat, lng), title }), []);
   const select = useCallback((p: Pick) => setSelected(p.p.g), []);
-  useNetworkLayers(map, data, view, selected, mode === "network", inspect, select, tourN);
+  // The whole plan on the map: from Advanced, and while a method's "how it works" card is open (the route
+  // and its pins step aside for the card)
+  const routeShown = explaining === null;
+  useNetworkLayers(map, data, view, selected, showNetwork || !routeShown, inspect, select, tourN);
   useSeedLayer(map, data, seedStage, view.mi);
   useFixLayer(map, data, fixStage);
   useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
-  usePins(map, pins, movePin, mode === "route");
+  usePins(map, pins, movePin, routeShown);
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, view).map((p) => data.geoms[p.g]) : null), [mask, data, view]);
-  useRouteLayers(map, graph, routes, profile, ghosts, pins, mode === "route", inspect, mask, mask ? today : null, planGeoms);
+  useRouteLayers(map, graph, routes, profile, ghosts, pins, routeShown, inspect, mask, mask ? today : null, planGeoms);
 
-  // Empty-map clicks: drop pins in route mode (until there are two), otherwise offer Street View there
-  const clickState = useRef({ mode, pins, graphStatus });
-  clickState.current = { mode, pins, graphStatus };
+  // Empty-map clicks: drop pins (until there are two), otherwise offer Street View there
+  const clickState = useRef({ routeShown, pins, graphStatus });
+  clickState.current = { routeShown, pins, graphStatus };
   useEffect(() => {
     if (!map) return;
     const onClick = (e: L.LeafletMouseEvent) => {
       const s = clickState.current;
-      if (s.mode === "route" && (!s.pins[0] || !s.pins[1])) {
+      if (s.routeShown && (!s.pins[0] || !s.pins[1])) {
         if (s.graphStatus === "ready") setSlot(s.pins[0] ? 1 : 0, [e.latlng.lat, e.latlng.lng]);
         return;
       }
@@ -333,7 +335,6 @@ export default function App() {
     setTourN(null);
     setPhoto(null);
     setSelected(null);
-    setMode("network");
     const tool = step === "extend" ? DEFAULT_TOOL : step;
     // Link draws the protected network piece by piece itself (useLinkPieces)
     setViewRaw({ ...INITIAL_VIEW, tool, mi: EXPLAIN_MI, layers: { ...INITIAL_VIEW.layers, protected: step !== "link" } });
@@ -429,16 +430,10 @@ export default function App() {
       const v = back.view;
       setViewRaw(data.tools[v.version][back.tool] ? { ...v, tool: back.tool } : v);
     }
-    setMode("network");
-    fitCity();
+    if (pins[0] || pins[1]) frame(pins[0], pins[1]);
+    else fitCity();
   };
   useEffect(() => () => cancelAnimationFrame(anim.current), []);
-
-  const switchMode = (m: Mode) => {
-    setMode(m);
-    setPhoto(null);
-    if (phone && snap === "peek") setSnap("half");
-  };
 
   return (
     <div ref={rootRef} className="bbn-root" style={{ "--bbn-sheet-h": `${sheetH}px` } as React.CSSProperties}>
@@ -470,55 +465,68 @@ export default function App() {
           ) : (
           <>
           <p className="bbn-muted">
-            Boulder is consistently ranked among the most bike-friendly cities in the US. So where would it build next to get
-            even better, and how does your own ride look today? Recommendations from{" "}
+            Boulder is consistently ranked among the most bike-friendly cities in the US. How does your ride look today, and
+            how would it change if the city built where{" "}
             <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning
-            tools from Copenhagen. Click any line or spot to open it in Google Street View.
+            tools from Copenhagen, suggest? Click any line or spot to open it in Google Street View.
           </p>
-          <div ref={tabsRef} className="bbn-seg bbn-modes" role="tablist">
-            <button role="tab" aria-selected={mode === "network"} className={mode === "network" ? "on" : ""} onClick={() => switchMode("network")}>
-              The network
-            </button>
-            <button role="tab" aria-selected={mode === "route"} className={mode === "route" ? "on" : ""} onClick={() => switchMode("route")}>
-              Your route
-            </button>
-          </div>
           {error && <div className="bbn-empty">Couldn't load the map data. Reload to try again.</div>}
-          {!data && !error && <div className="bbn-empty">Loading…</div>}
-          {data && mode === "network" && <NetworkPanel data={data} view={view} setView={setView} selected={selected} onPick={pick} explain={explain} notes={() => setNotes({ focus: null })} />}
-          {mode === "route" && (
-            <RoutePanel
-              status={graphStatus}
-              classes={graph?.D.classes ?? []}
+          <RoutePanel
+            status={graphStatus}
+            classes={graph?.D.classes ?? []}
+            routes={routes}
+            places={places}
+            pins={pins}
+            labels={labels}
+            setPin={pickPlace}
+            swap={swap}
+            locate={locate}
+            locateMsg={locateMsg}
+            example={example}
+            profile={profile}
+            fromRef={fromRef}
+            plan={{
+              on: planOn,
+              setOn: setPlanOn,
+              data: data ?? null,
+              view,
+              set: (patch) => setView({ ...view, ...patch }),
+              today,
+              feats: allRecs,
+              inPlan,
+              firstK,
+              used,
+            } satisfies PlanInfo}
+          />
+          <details className="bbn-adv" open={advOpen} onToggle={(e) => setAdvOpen(e.currentTarget.open)}>
+            <summary>Advanced</summary>
+            <RouteOptions
               routes={routes}
-              places={places}
-              pins={pins}
-              labels={labels}
-              setPin={pickPlace}
-              swap={swap}
-              locate={locate}
-              locateMsg={locateMsg}
-              example={example}
               profile={profile}
               setProfile={setProfile}
               ghosts={ghosts}
               setGhosts={setGhosts}
               sidewalkPref={sidewalkPref}
               setSidewalkPref={setSidewalkPref}
-              plan={{
-                on: planOn,
-                setOn: setPlanOn,
-                data: data ?? null,
-                view,
-                set: (patch) => setView({ ...view, ...patch }),
-                today,
-                feats: allRecs,
-                inPlan,
-                firstK,
-                used,
-              } satisfies PlanInfo}
+              planOn={planOn}
             />
-          )}
+            {data && (
+              <NetworkPanel
+                data={data}
+                view={view}
+                setView={setView}
+                selected={selected}
+                onPick={pick}
+                explain={explain}
+                notes={() => setNotes({ focus: null })}
+                show={showNetwork}
+                setShow={(on) => {
+                  setShowNetwork(on);
+                  if (!on) setSelected(null);
+                }}
+              />
+            )}
+          </details>
           </>
           )}
         </div>
