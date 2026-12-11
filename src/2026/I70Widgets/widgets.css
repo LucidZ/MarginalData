@@ -732,3 +732,15 @@
     font-size: 0.7rem;
   }
 }
+/* A diff: the extra cars one day carries over the dashed day laid on it. */
+.i70s-diff path {
+  fill: var(--gold-fill);
+}
+.i70s-diff-label text {
+  font-size: 11.5px;
+  font-weight: 500;
+  fill: var(--text-secondary);
+  paint-order: stroke;
+  stroke: var(--surface-1);
+  stroke-width: 3px;
+}

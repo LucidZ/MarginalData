@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { fmtInt } from "../../I70Crossfilter/format";
 import { fmtPct } from "../HeroCurve/heroData";
 import { POPULATION } from "../PopVsWeekend/population";
-import { clockHour, dayName, departures, TM, topPeak, WK, type ChartId, type Facts, type Highlight } from "./lensData";
+import { clockHour, dayName, dayTotal, TM, topPeak, WK, type ChartId, type Facts, type Highlight } from "./lensData";
 import type { Storm } from "./realData";
 import { LANE_FLOW, type LanesFocus } from "./CountLanes";
 
@@ -31,6 +31,8 @@ export interface Step {
   noThen?: boolean;
   /** The fill becomes the average holiday weekend, today's ordinary average the dashed reference. */
   holiday?: boolean;
+  /** The ordinary average leaves the holiday weekends out (from the day-off beats on, which give them their own beat). */
+  plain?: boolean;
   /** On a holiday step: the reference goes and the real storm weekend is drawn over the fill in gold. */
   storm?: boolean;
   /** Scrolling from this step to the next plays the seasons from 1996 to today. */
@@ -289,73 +291,69 @@ export const STEPS: Step[] = [
     chart: "thuMon",
     season: "today",
     noThen: true,
+    plain: true,
     hl: null,
     text: () => (
       <>
         So the counts can't tell you how long you'll sit in traffic. What they can tell you is how many people pick the
-        same hour you do.
+        same day you do. (Holiday weekends aside, for now.)
       </>
     ),
   },
+  // Thursday's whole day laid over Friday's, heading up: gold = the cars Friday adds.
   {
     chart: "thuMon",
     season: "today",
     noThen: true,
-    hl: (f) => {
-      const d = departures(f);
-      return { kind: "pick", picks: [{ dir: "wb", i: d.thuUp }, { dir: "wb", i: d.friUp }] };
-    },
+    plain: true,
+    hl: { kind: "diff", dir: "wb", day: TM.fri, refDay: TM.thu, ref: "fill", label: "Thursday" },
     text: (f) => {
-      const d = departures(f);
-      const s = f.thuMon.now;
+      const s = f.plain.now;
       return (
         <>
-          Take Friday off and you can head up Thursday after work. Reach the tunnel at {clock(d.thuUp)} and there are{" "}
-          <Gold>{fewer(s.wb[d.friUp], s.wb[d.thuUp])}</Gold> cars than at the same hour on Friday.
+          Take Friday off and head up on Thursday: over the whole day,{" "}
+          <Gold>{fewer(dayTotal(s, "wb", TM.fri), dayTotal(s, "wb", TM.thu))}</Gold> cars make the trip than on Friday.
         </>
       );
     },
   },
+  // Monday's whole day laid over Sunday's, heading home: gold = the cars Sunday adds.
   {
     chart: "thuMon",
     season: "today",
     noThen: true,
-    hl: (f) => {
-      const d = departures(f);
-      return { kind: "pick", picks: [{ dir: "eb", i: d.sunHome }, { dir: "eb", i: d.monHome }] };
-    },
+    plain: true,
+    hl: { kind: "diff", dir: "eb", day: TM.sun, refDay: TM.mon, ref: "fill", label: "Monday" },
     text: (f) => {
-      const d = departures(f);
-      const s = f.thuMon.now;
-      const upSaving = 1 - s.wb[d.thuUp] / s.wb[d.friUp];
-      const homeSaving = 1 - s.eb[d.monHome] / s.eb[d.sunHome];
+      const s = f.plain.now;
+      const up = 1 - dayTotal(s, "wb", TM.thu) / dayTotal(s, "wb", TM.fri);
+      const home = 1 - dayTotal(s, "eb", TM.mon) / dayTotal(s, "eb", TM.sun);
       return (
         <>
-          Take Monday off and you skip Sunday's rush home: at {clock(d.monHome)}, Monday has{" "}
-          <Gold>{fewer(s.eb[d.sunHome], s.eb[d.monHome])}</Gold> cars than Sunday
-          {homeSaving > upSaving ? ", the bigger of the two savings." : "."}
+          Take Monday off and you skip Sunday's rush home:{" "}
+          <Gold>{fewer(dayTotal(s, "eb", TM.sun), dayTotal(s, "eb", TM.mon))}</Gold> cars head home than on Sunday
+          {home - up > 0.03 ? ", the bigger of the two savings." : up - home > 0.03 ? "." : ", about the same saving."}
         </>
       );
     },
   },
-  // The fill turns into the average holiday weekend; today's ordinary one stays as the dashed reference.
+  // The fill turns into the average holiday weekend; the ordinary one stays as the dashed reference.
+  // Gold = the cars a holiday Monday adds over an ordinary one.
   {
     chart: "thuMon",
     season: "today",
     holiday: true,
-    hl: (f) => {
-      const d = departures(f);
-      return { kind: "pick", picks: [{ dir: "eb", i: d.sunHome, ref: true }, { dir: "eb", i: d.monHome, holiday: true }] };
-    },
+    plain: true,
+    hl: { kind: "diff", dir: "eb", day: TM.mon, refDay: TM.mon, ref: "pin" },
     text: (f) => {
-      const d = departures(f);
-      const hol = f.holiday.now.eb[d.monHome];
-      const sun = f.thuMon.now.eb[d.sunHome];
+      const hol = dayTotal(f.holiday.now, "eb", TM.mon);
+      const mon = dayTotal(f.plain.now, "eb", TM.mon);
+      const sun = dayTotal(f.plain.now, "eb", TM.sun);
       const r = hol / sun;
       return (
         <>
-          Unless everyone has the same idea. On MLK and Presidents' Day weekends, Monday at {clock(d.monHome)} brings{" "}
-          <Gold>{fmtInt(hol)}</Gold> cars an hour home,{" "}
+          Unless everyone has the same idea. On MLK and Presidents' Day weekends, Monday brings{" "}
+          <Gold>{about(hol - mon)} more</Gold> cars home than an ordinary Monday,{" "}
           {Math.abs(r - 1) < 0.08 ? "about as many as an ordinary Sunday." : `${Math.round(r * 100)}% of an ordinary Sunday.`}
         </>
       );
@@ -365,6 +363,7 @@ export const STEPS: Step[] = [
     chart: "thuMon",
     season: "today",
     holiday: true,
+    plain: true,
     storm: true,
     hl: null,
     text: (_, { storm }) =>
@@ -379,6 +378,7 @@ export const STEPS: Step[] = [
     chart: "thuMon",
     season: "today",
     holiday: true,
+    plain: true,
     storm: true,
     zoom: true,
     hl: (_, { storm }) => (storm?.shut ? { kind: "window", windows: [storm.shut] } : null),
@@ -397,6 +397,7 @@ export const STEPS: Step[] = [
     chart: "thuTue",
     season: "today",
     holiday: true,
+    plain: true,
     storm: true,
     hl: { kind: "window", windows: [[TM.tue * 24, (TM.tue + 1) * 24]] },
     text: (_, { storm }) => {

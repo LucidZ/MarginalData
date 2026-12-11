@@ -32,7 +32,25 @@ export type Highlight =
   | { kind: "peak"; dirs: Dir[]; top?: boolean }
   | { kind: "gap"; dirs: Dir[]; ranges?: [number, number][]; shade?: boolean; windows?: [number, number][] }
   | { kind: "pick"; picks: Pick[]; then?: boolean }
-  | { kind: "window"; windows: [number, number][] };
+  | { kind: "window"; windows: [number, number][] }
+  | Diff;
+
+/**
+ * One day's whole day against a reference day, one direction: the reference
+ * drawn as a dashed step over this day's slot, gold from it up to the fill
+ * wherever the fill is higher (the extra cars). `ref: "fill"` takes the
+ * reference from the fill's own `refDay` (another day laid over this one,
+ * named by `label` on the chart); `"pin"` is the dashed reference's same day,
+ * already drawn, so only the gold is added.
+ */
+export interface Diff {
+  kind: "diff";
+  dir: Dir;
+  day: number;
+  refDay: number;
+  ref: "fill" | "pin";
+  label?: string;
+}
 
 /** Hours each chart starts after midnight. */
 export const OFFSET = 3;
@@ -171,6 +189,22 @@ export const buildHolidayProfiles = (ds: Dataset, first: number, last: number): 
   ]);
 };
 
+/**
+ * The dataset with every MLK and Presidents' Day weekend (Wednesday before to
+ * Tuesday after, the days the holiday average pools) marked unusable, so
+ * buildProfiles averages ordinary weekends only. The day-off beats compare
+ * these against the holiday average instead of counting holidays twice.
+ */
+export const withoutHolidayWeekends = (ds: Dataset): Dataset => {
+  const closure = [...ds.days.closure];
+  for (let i = 0; i < ds.n; i++) {
+    const h = ds.days.holiday[i];
+    if ((h !== MLK && h !== PRESIDENTS) || ds.dates[i].getUTCDay() !== 1) continue;
+    for (let off = -5; off <= 1; off++) if (i + off >= 0 && i + off < ds.n) closure[i + off] = 1;
+  }
+  return { ...ds, days: { ...ds.days, closure } };
+};
+
 /** "2024–26": the seasons the average keyed `yr` pools. */
 export const poolLabel = (yr: number) => {
   const h = (POOL - 1) / 2;
@@ -179,12 +213,16 @@ export const poolLabel = (yr: number) => {
 
 // --- What the copy quotes ----------------------------------------------------
 
-/** 1996 and today on each chart, and the holiday weekend's Thu–Mon. */
-export type Facts = Record<StoryChart | "holiday", { then: Season; now: Season }>;
+/** 1996 and today on each chart, the holiday weekend's Thu–Mon, and the ordinary (holidays left out) Thu–Mon. */
+export type Facts = Record<StoryChart | "holiday" | "plain", { then: Season; now: Season }>;
 
-export const buildFacts = (profiles: Profiles, holiday: Profiles, first: number, last: number): Facts | null => {
+export const buildFacts = (profiles: Profiles, holiday: Profiles, plain: Profiles, first: number, last: number): Facts | null => {
   const out = {} as Facts;
-  for (const [id, src, chart] of [...CHART_IDS.map((c) => [c, profiles, c] as const), ["holiday", holiday, "thuMon"] as const]) {
+  for (const [id, src, chart] of [
+    ...CHART_IDS.map((c) => [c, profiles, c] as const),
+    ["holiday", holiday, "thuMon"] as const,
+    ["plain", plain, "thuMon"] as const,
+  ]) {
     const then = season(src, first, chart);
     const now = season(src, last, chart);
     if (!then || !now) return null;
@@ -198,19 +236,5 @@ export const TM = { thu: 0, fri: 1, sat: 2, sun: 3, mon: 4, tue: 5 };
 // Wed–Tue days.
 export const WK = { wed: 0, thu: 1, fri: 2, sat: 3, sun: 4, mon: 5, tue: 6 };
 
-/**
- * The departure hours the day-off beats compare (series hours on Thu–Mon):
- * Friday's busiest hour heading up against the same hour Thursday, and
- * Sunday's busiest heading home against the same hour Monday, both today.
- */
-export const departures = (f: Facts) => {
-  const s = f.thuMon.now;
-  const up = clockHour(dayTop(s, TM.fri, "wb").i);
-  const home = clockHour(dayTop(s, TM.sun, "eb").i);
-  return {
-    thuUp: hourIndex(TM.thu, up),
-    friUp: hourIndex(TM.fri, up),
-    sunHome: hourIndex(TM.sun, home),
-    monHome: hourIndex(TM.mon, home),
-  };
-};
+/** One day's whole-day total one way, 3am to 3am. */
+export const dayTotal = (s: Season, dir: Dir, day: number) => s.dayDir[dir][day];

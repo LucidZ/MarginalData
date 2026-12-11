@@ -42,11 +42,13 @@ const EXPECT = [
   [L, "thuMon", "", 0, [], "tally"],
   [L, "thuMon", "", 0, [], "time"],
   [L, "thuMon", "", 0, []],
-  [L, "thuMon", "pick", 0, ["pick"]],
-  [L, "thuMon", "pick", 0, ["pick"]],
-  // Holiday beat: the fill = the average holiday weekend (season key 0), today's ordinary weekend the dashed
-  // reference, its Sunday bar drawn as a dashed reference pick beside the holiday Monday's gold one.
-  [0, "thuMon", "pick", 0, ["pick", "then"]],
+  // Day-off beats (ordinary average, holidays left out): Thursday laid over Friday, then Monday over Sunday,
+  // dashed, gold = the busy day's extra cars.
+  [L, "thuMon", "diff", 0, ["diff", "diffRef"]],
+  [L, "thuMon", "diff", 0, ["diff", "diffRef"]],
+  // Holiday beat: the fill = the average holiday weekend (season key 0), the ordinary weekend the dashed
+  // reference, gold = holiday Monday's extra cars over an ordinary Monday (same day, no laid-over line).
+  [0, "thuMon", "diff", 0, ["diff"]],
   // Storm beats: the fill still the holiday average, no reference, the storm weekend's gold line, shaded hours.
   [0, "thuMon", "", 0, ["event"]],
   [0, "thuMon", "window", 1, ["event"]],
@@ -66,6 +68,8 @@ const LAYER = {
   pick: ".i70s-pick rect",
   then: ".i70s-pick .is-then",
   event: ".i70s-event path",
+  diff: ".i70s-diff path",
+  diffRef: ".i70s-diff-ref",
 };
 // The fill morphs into the holiday average on the way into the holiday beat; the storm line draws in on the
 // way into the first storm beat.

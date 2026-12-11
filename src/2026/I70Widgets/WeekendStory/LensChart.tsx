@@ -101,6 +101,7 @@ export default function LensChart({
   const gap = hl?.kind === "gap" ? hl : null;
   const gapRanges: [number, number][] = gap?.ranges ?? [[0, nHours]];
   const pick = hl?.kind === "pick" ? hl : null;
+  const diff = hl?.kind === "diff" ? hl : null;
   // Room up top for day names and the labels of picks that reach high.
   const topFor = (n: number) => (n > 1 ? 46 : 30);
   const zt = zoom?.t ?? 1;
@@ -169,6 +170,31 @@ export default function LensChart({
         .y1((p) => y(sign * p[1]))(stepPoints(v, Math.max(from, 0), Math.min(to, v.length))) ?? ""
     );
   };
+
+  // Diff: the reference day's hours (another day of the fill, or the dashed reference's same day) laid
+  // over the day's slot, and gold from it up to the fill where the fill is higher.
+  const diffParts = (() => {
+    if (!diff) return null;
+    const src = diff.ref === "pin" ? (pinYr != null ? series(pinYr, diff.dir) : null) : series(cur, diff.dir);
+    const fill = series(cur, diff.dir);
+    if (!src || !fill) return null;
+    const sign = diff.dir === "wb" ? 1 : -1;
+    const ref = Array.from({ length: 24 }, (_, h) => src[diff.refDay * 24 + h]);
+    const at = diff.day * 24;
+    const pts: [number, number, number][] = ref.map((r, h) => [at + h, r, Math.max(r, fill[at + h])]);
+    pts.push([at + 24, ref[23], pts[23][2]]);
+    const gold =
+      area<[number, number, number]>()
+        .curve(curveStepAfter)
+        .x((p) => x(p[0]))
+        .y0((p) => y(sign * p[1]))
+        .y1((p) => y(sign * p[2]))(pts) ?? "";
+    // Drawn only when it isn't the dashed reference already on the chart.
+    const shifted = diff.ref === "fill" || diff.refDay !== diff.day ? new Array(nHours).fill(NaN) : null;
+    if (shifted) ref.forEach((v, h) => (shifted[at + h] = v));
+    const top = Math.max(...pts.map((p) => p[2]));
+    return { sign, gold, line: shifted ? path(shifted, sign as 1 | -1) : null, top };
+  })();
 
   // Peak: today's bars all labeled (just each direction's top on phones and on 1996).
   const peakDots = (() => {
@@ -285,6 +311,12 @@ export default function LensChart({
               </g>
             )}
 
+            {diffParts && (
+              <g className="i70s-diff">
+                <path d={diffParts.gold} />
+              </g>
+            )}
+
             {/* peak: the busiest hour's whole bar, axis to count; pale and dashed on 1996 */}
             {peakDots.map(({ p, then: isThen }, k) => {
               const top = y((p.dir === "wb" ? 1 : -1) * p.v);
@@ -395,6 +427,10 @@ export default function LensChart({
                 <path d={path(series(pinYr, "eb"), -1)} fill="none" stroke="var(--then)" strokeWidth={1.75} strokeDasharray="4 3" />
               </g>
             )}
+            {/* a diff's reference day, laid over the day it's compared with */}
+            {diffParts?.line && (
+              <path className="i70s-diff-ref" d={diffParts.line} fill="none" stroke="var(--then)" strokeWidth={1.75} strokeDasharray="4 3" />
+            )}
             {/* one real weekend, gold, drawn in from the left */}
             {eventLine && eventLine.reveal > 0 && (
               <>
@@ -408,6 +444,19 @@ export default function LensChart({
               </>
             )}
           </g>
+
+          {/* a laid-over day's name, a dashed swatch and the name, just past the day's tallest bar */}
+          {diff?.label && diffParts?.line && (
+            <g
+              className="i70s-diff-label"
+              transform={`translate(${x(diff.day * 24 + 12)},${Math.min(height - m.bottom - 6, Math.max(m.top + 12, y(diffParts.sign * diffParts.top) + (diffParts.sign > 0 ? -10 : 20)))})`}
+            >
+              <line x1={-(diff.label.length * 3.4) - 22} x2={-(diff.label.length * 3.4) - 4} y1={-4} y2={-4} stroke="var(--then)" strokeWidth={1.75} strokeDasharray="4 3" />
+              <text x={-(diff.label.length * 3.4)} y={0}>
+                {diff.label}
+              </text>
+            </g>
+          )}
 
           {/* peak labels, over the lines */}
           {peakDots.map(({ p, then: isThen, label, moving }, k) => {

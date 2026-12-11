@@ -8,7 +8,7 @@ import "../widgets.css";
 import { buildProfiles, DRIFT_WB, type Prof, type Profiles } from "../HeroCurve/heroData";
 import CountLanes, { LANE_FLOW, type LanesFocus } from "./CountLanes";
 import LensChart, { chartYMax } from "./LensChart";
-import { buildFacts, buildHolidayProfiles, CHARTS, lensSeries, poolLabel, POOL } from "./lensData";
+import { buildFacts, buildHolidayProfiles, CHARTS, lensSeries, poolLabel, POOL, withoutHolidayWeekends } from "./lensData";
 import { buildStorm, REF } from "./realData";
 import { popGrowth, STEPS, type Ctx } from "./steps";
 import { useStepProgress } from "./useStepProgress";
@@ -51,17 +51,27 @@ export default function WeekendStory() {
     [pooled, first, last],
   );
   const holiday = useMemo(() => (ds && profiles ? buildHolidayProfiles(ds, first, last) : null), [ds, profiles, first, last]);
+  // From the day-off beats on, the ordinary average leaves the holiday weekends out (they get their own beat).
+  const plain = useMemo(() => {
+    if (!ds) return null;
+    const p = buildProfiles(withoutHolidayWeekends(ds), "smooth");
+    return new Map([...p].filter(([yr]) => yr >= first && yr <= last));
+  }, [ds, first, last]);
   const facts = useMemo(
-    () => (profiles && holiday ? buildFacts(profiles, holiday, first, last) : null),
-    [profiles, holiday, first, last],
+    () => (profiles && holiday && plain ? buildFacts(profiles, holiday, plain, first, last) : null),
+    [profiles, holiday, plain, first, last],
   );
   const storm = useMemo(() => (ds && holiday ? buildStorm(ds, holiday, last) : null), [ds, holiday, last]);
   const ctx: Ctx = { first, last, storm, label: poolLabel };
   // The holiday and storm beats keep the Thu–Mon chart's scale, so swapping profiles doesn't rescale it.
-  const thuMonMax = useMemo(() => (profiles ? chartYMax(profiles, "thuMon") : undefined), [profiles]);
+  const thuMonMax = useMemo(
+    () => (profiles && plain ? Math.max(chartYMax(profiles, "thuMon"), chartYMax(plain, "thuMon")) : undefined),
+    [profiles, plain],
+  );
   const holName = `MLK & Presidents' Day weekends, ${poolLabel(last)}`;
   /** An ordinary average's name: "Jan–Mar 2024–26". */
   const jm = (yr: number) => `Jan–Mar ${poolLabel(yr)}`;
+  const plainName = (yr: number, short = false) => (short ? `No holidays, ${poolLabel(yr)}` : `${jm(yr)}, holiday weekends left out`);
 
   // On phones the chart is pinned across the top, so measure steps against
   // the middle of the band below it (same as the voter-age story).
@@ -114,8 +124,9 @@ export default function WeekendStory() {
   }
   if (!storm) reveal = 0;
   const holView = blend > 0;
+  const base = view.plain ? plain : profiles;
   const holBase: Profiles | null = useMemo(() => {
-    const p = profiles?.get(last);
+    const p = base?.get(last);
     const h = holiday?.get(last);
     return holView && p && h
       ? new Map([
@@ -123,7 +134,7 @@ export default function WeekendStory() {
           [last, p],
         ])
       : null;
-  }, [holView, profiles, holiday, last, blend]);
+  }, [holView, base, holiday, last, blend]);
   // The storm weekend's own hours on whichever chart is showing (Thu–Mon, or Thu–Tue once it widens).
   const stormDows = CHARTS[view.chart].dows;
   const stormLine = useMemo(
@@ -140,9 +151,10 @@ export default function WeekendStory() {
       : null;
   const hl =
     scrubbing || zooming || morphing || !facts ? null : typeof view.hl === "function" ? view.hl(facts, ctx) : view.hl;
-  const fillName = (k: number) => (k === REF ? (blend < 0.5 ? jm(last) : holName) : jm(k));
-
   const phone = vizWidth > 0 && vizWidth < 560;
+  const ordName = (k: number) => (view.plain ? plainName(k, phone) : jm(k));
+  const fillName = (k: number) => (k === REF ? (blend < 0.5 ? ordName(last) : holName) : ordName(k));
+
   // The aside keeps reading its last part while it fades out.
   const lastLanes = useRef<LanesFocus>("count");
   if (view.lanes) lastLanes.current = view.lanes;
@@ -188,9 +200,9 @@ export default function WeekendStory() {
                 {showPin && <span className="i70s-key-then">{fillName(pin)}</span>}
                 {storm && reveal > 0 && <span className="i70s-key-event">MLK weekend {storm.yr}</span>}
               </div>
-              {profiles && (
+              {base && (
                 <LensChart
-                  profiles={holBase ?? profiles}
+                  profiles={holBase ?? base}
                   chart={view.chart}
                   season={season}
                   pin={pin}
@@ -198,7 +210,7 @@ export default function WeekendStory() {
                   hl={hl}
                   zoom={zoom}
                   seasonName={fillName}
-                  yMax={holView ? thuMonMax : undefined}
+                  yMax={holView || view.plain ? thuMonMax : undefined}
                   eventLine={storm && reveal > 0 && stormLine ? { ...stormLine, reveal, name: `MLK weekend ${storm.yr}` } : null}
                   height={phone ? 270 : 420}
                 />
@@ -235,7 +247,7 @@ export default function WeekendStory() {
         and flagged closures are left out. Each chart runs 3am to 3am, so the night's last cars count with the day they
         belong to, and multi-day charts lay each weekday's average end to end: a typical weekend, not a real one.
         Holiday weekends (Thursday through Monday around MLK and Presidents' Day) are averaged over the same{" "}
-        {POOL} winters; the ordinary averages include them. Counts are cars through the tunnel each hour, not travel time:
+        {POOL} winters; the ordinary averages include them, except from the day-off beats on, where they're left out. Counts are cars through the tunnel each hour, not travel time:
         when traffic backs up, the count stops at what the road can pass. The storm weekend ({storm ? `MLK ${storm.yr}` : "MLK 2024"})
         is drawn as recorded over the same pooled holiday average, which leaves out its closure Monday; snow is
         the {storm?.station ?? "Dillon"} co-op station's (NOAA GHCN-Daily), Friday 8am to Tuesday 8am. In the weekend
