@@ -88,18 +88,20 @@ export function Stage({
   );
 }
 
-const TW = 36;
-const TH = 24;
-export function Thumb({ d, i }: { d: FlagData; i: number }) {
+// One flag cut out of the atlas, `tw` pixels wide (3:2).
+export function Thumb({ d, i, tw = 36, className = "flc-thumb" }: { d: FlagData; i: number; tw?: number; className?: string }) {
+  const th = (tw * 2) / 3;
   return (
     <span
-      className="flc-thumb"
+      className={className}
       role="img"
       aria-label={d.flags[i].name}
       style={{
+        width: tw,
+        height: th,
         backgroundImage: `url(${ATLAS_URL})`,
-        backgroundSize: `${COLS * TW}px auto`,
-        backgroundPosition: `-${(i % COLS) * TW}px -${Math.floor(i / COLS) * TH}px`,
+        backgroundSize: `${COLS * tw}px auto`,
+        backgroundPosition: `-${(i % COLS) * tw}px -${Math.floor(i / COLS) * th}px`,
       }}
     />
   );

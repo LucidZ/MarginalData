@@ -76,8 +76,11 @@ async function loadFlag(code: string, palette: [string, number][]): Promise<Load
   return { code, w: c.width, h: c.height, data, idx, bbox };
 }
 
-export default function PaletteSection({ d }: { d: FlagData }) {
-  const [code, setCode] = useState("mx");
+// Pass code + onCode to drive the picked flag from outside (the palette grid).
+export default function PaletteSection({ d, code: outer, onCode }: { d: FlagData; code?: string; onCode?: (code: string) => void }) {
+  const [own, setOwn] = useState("mx");
+  const code = outer ?? own;
+  const setCode = onCode ?? setOwn;
   const [stripes, setStripes] = useState<"equal" | "area">("equal");
   const [hover, setHover] = useState<number | null>(null);
   const [picked, setPicked] = useState<number | null>(null);

@@ -1,4 +1,4 @@
-// Smoke test for /2026/FlagColors: every section renders, hover readouts and
+// Smoke test for /2026/FlagScratchPad (was /2026/FlagColors): every section renders, hover readouts and
 // controls respond (seven sections, the last the flag by committee), no console errors, no sideways scroll on a phone.
 //   node tests/flag-colors-check.mjs <base_url> <shot_dir>
 // e.g. node tests/flag-colors-check.mjs http://localhost:5197 tests/screenshots/flag-colors
@@ -17,7 +17,7 @@ async function open(viewport) {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   const t0 = Date.now();
-  await page.goto(`${base}/2026/FlagColors`);
+  await page.goto(`${base}/2026/FlagScratchPad`);
   await page.waitForSelector(".flc-section .flc-stage canvas");
   console.log(`${viewport.width}px: data ready in ${Date.now() - t0} ms`);
   return page;

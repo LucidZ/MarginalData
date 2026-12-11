@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { FAMILIES, H, NONE, SWATCH, W, hex, pct, pixelAt, where, type Family, type FlagData } from "./data";
 import { FlagList, PaintedCanvas, Stage, usePin } from "./Stage";
 
-type View = Family | "top";
+export type View = Family | "top";
 const BASE: Partial<Record<Family, string>> = { white: "#6d7177" };
 const baseOf = (f: Family) => BASE[f] ?? "#ececec";
 
@@ -161,7 +161,8 @@ function CutSlider({ d, view, cut, avg, onChange }: { d: FlagData; view: Family;
   );
 }
 
-export default function HeatSection({ d }: { d: FlagData }) {
+// notes: an optional caption per view, shown under the map for the view picked.
+export default function HeatSection({ d, notes }: { d: FlagData; notes?: Partial<Record<View, ReactNode>> }) {
   const [view, setView] = useState<View>("red");
   const avg = useMemo(() => averages(d), [d]);
   // One cutoff per color, each starting at that color's average.
@@ -201,6 +202,11 @@ export default function HeatSection({ d }: { d: FlagData }) {
             </button>
           ))}
         </div>
+        {notes?.[view] && (
+          <p className="flc-note" aria-live="polite">
+            {notes[view]}
+          </p>
+        )}
       </div>
       <aside className="flc-panel" aria-live="polite">
         <div className="flc-where">{where(pins.pt.x, pins.pt.y)}</div>

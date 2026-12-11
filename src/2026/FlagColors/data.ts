@@ -129,3 +129,36 @@ export function where(x: number, y: number): string {
 }
 
 export const pixelAt = (p: { x: number; y: number }) => Math.floor(p.y * H) * W + Math.floor(p.x * W);
+
+// Per color: share of all flag area, flags using it, top-half and hoist-half
+// leans, and where it peaks.
+export function familyStats(d: FlagData) {
+  return FAMILIES.map((f, j) => {
+    const c = d.counts[j];
+    let tot = 0;
+    let topHalf = 0;
+    let hoist = 0;
+    let peak = 0;
+    let peakAt = 0;
+    for (let p = 0; p < W * H; p++) {
+      const v = c[p];
+      tot += v;
+      if (p < (W * H) / 2) topHalf += v;
+      if (p % W < W / 2) hoist += v;
+      if (v > peak) {
+        peak = v;
+        peakAt = p;
+      }
+    }
+    return {
+      f,
+      area: tot / (d.N * W * H),
+      flags: d.flags.filter((r) => r.share[j] > 0.01).length,
+      top: topHalf / tot,
+      hoist: hoist / tot,
+      peak: peak / d.N,
+      peakWhere: where(((peakAt % W) + 0.5) / W, (Math.floor(peakAt / W) + 0.5) / H),
+    };
+  });
+}
+export type FamilyStat = ReturnType<typeof familyStats>[number];
