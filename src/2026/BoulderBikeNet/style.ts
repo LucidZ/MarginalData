@@ -61,6 +61,15 @@ export const TOOLS: Record<ToolId, { label: string; listTitle: string; desc: str
 
 export const DEFAULT_TOOL: ToolId = "grow_existing";
 
+/** The BikeNetKit package behind each method, for crediting it by name. */
+export const TOOL_PKG: Record<ToolId, string> = {
+  grow_existing: "GrowBikeNet",
+  grow: "GrowBikeNet",
+  fix: "FixBikeNet",
+  link: "LinkBikeNet",
+  agree: "BikeNetKit",
+};
+
 export const ACCENT = "#e8590c"; // "new vs default"
 export const CRASH_COLOR = "#c2255c";
 

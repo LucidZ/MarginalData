@@ -459,3 +459,18 @@ building a winter toggle.
   fall short", one h3 per tool). Opened from each Grow/Fix/Link card ("Where it falls short: read my notes", scrolls
   to that tool's section) and from Advanced in the network panel. Notes cover the panel; Done/Esc returns to
   whatever was there (tour card or panel), state untouched. Test: `node tests/bikenet-notes-check.mjs <base> <shots>`.
+
+## MVP cut (2026-12-11)
+- Lucas: complexity is creeping; focus on the MVP, hide or drop extras. No "take action" links either
+  (Boulder is small; if it gets engagement he'll talk to people directly).
+- Cut from the UI, still in network.json + code paths: Build from scratch, Where the methods agree, the
+  What-counts-as-protected (+ shared sidewalks) and Data-fed-to-the-tools (crashes) toggles. Advanced = Grow /
+  Fix / Link (`TOOL_ORDER` in NetworkPanel, also used by the route panel's plan dropdown). Crash map layer kept.
+- Route panel plan box says whose plan it is: "<GrowBikeNet|FixBikeNet|LinkBikeNet>'s suggestions, not the City
+  of Boulder's plan." (`TOOL_PKG` in style.ts).
+- Parked for v2: City of Boulder's plan is public GIS — `gis.bouldercolorado.gov/ags_svr3/rest/services/trans/
+  TransProposedProjects/MapServer` (layer 27 Low Stress proposed network ~191 mi of upgrades on existing streets:
+  Neighborhood Green Streets 82, protected lanes 43, buffered lanes 37, designated routes 16; layer 6 proposed
+  MUPs ~40 mi; 124 proposed protected-intersection points; costs per segment; no phase/order field). Python urllib
+  gets 403 there (requests/curl fine). Idea: city plan as the route's default plan, SortBikeNet for its order,
+  inputs compared on the user's route. Also superblockify (OSM + GHS-POP, works for US cities; off-topic here).

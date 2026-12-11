@@ -59,13 +59,6 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   await page.waitForTimeout(1200);
   console.log(tag, "after Esc:", flat(await page.locator(".bbn-rec").innerText()), "| tour open:", await page.locator(".bbn-tour").count());
   await page.screenshot({ path: `${out}/link-${tag}-esc.png` });
-  // Agree's explainer from the top link
-  await page.locator(".bbn-adv summary").click();
-  await page.getByRole("radio", { name: /Where the methods agree/ }).check();
-  await page.getByRole("button", { name: "Show me how it works" }).click();
-  await page.waitForTimeout(900);
-  console.log(tag, "agree card:", flat(await page.locator(".bbn-tour").innerText()).slice(0, 400));
-  await page.screenshot({ path: `${out}/agree-${tag}.png` });
   console.log(tag, "errors", errors);
 }
 await browser.close();

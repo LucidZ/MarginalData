@@ -1,6 +1,6 @@
-import { DEFAULT_VERSION, type NetworkData, type ToolId, type VersionId } from "./types";
-import { CLASS_COLOR, CRASH_COLOR, M_PER_MI, REC_DARK, TOOLS, agreeLabel, fmtMi, toolLength, toolName } from "./style";
-import { featureKey, isGrow, planFeatures, showsDiff, toolFeatures, type NetworkView, type Pick } from "./networkLayers";
+import type { NetworkData, ToolId } from "./types";
+import { CLASS_COLOR, CRASH_COLOR, M_PER_MI, TOOLS, fmtMi, toolLength, toolName } from "./style";
+import { featureKey, isGrow, planFeatures, toolFeatures, type NetworkView, type Pick } from "./networkLayers";
 import { EXPLAIN } from "./Tour";
 
 interface Props {
@@ -13,8 +13,10 @@ interface Props {
   notes: () => void; // open the Notes
 }
 
-// Grow from what's there is the page's method; the rest are for people who want to compare
-const TOOL_ORDER: ToolId[] = ["grow_existing", "grow", "fix", "link", "agree"];
+// Grow from what's there is the page's method; the other two are for people who want to compare.
+// Cut for the MVP (2026-12-11), still in the data: Build from scratch, Where the methods agree, and the
+// shared-sidewalk / crash-fed versions.
+export const TOOL_ORDER: ToolId[] = ["grow_existing", "fix", "link"];
 
 /** Build-order slider: first N miles of a Grow run. */
 export function BudgetSlider({ data, view, set }: { data: NetworkData; view: NetworkView; set: (patch: Partial<NetworkView>) => void }) {
@@ -37,16 +39,8 @@ export function BudgetSlider({ data, view, set }: { data: NetworkData; view: Net
 
 export default function NetworkPanel({ data, view, setView, selected, onPick, explain, notes }: Props) {
   const set = (patch: Partial<NetworkView>) => setView({ ...view, ...patch });
-  const shared = view.version.startsWith("shared"), crashes = view.version.endsWith("_crashes");
-  // Fix isn't run with shared sidewalks counted as protected
-  const pickVersion = (s: boolean, c: boolean) =>
-    set({ version: `${s ? "shared" : "bike"}${c ? "_crashes" : ""}` as VersionId, ...(s && view.tool === "fix" ? { tool: "grow_existing" } : {}) });
   const tool = TOOLS[view.tool];
-  const of = data.tools[view.version][view.tool]?.of ?? 3;
-
   const feats = toolFeatures(data, view.version, view.tool).slice(0, 10);
-  const base = new Set(toolFeatures(data, DEFAULT_VERSION, view.tool).slice(0, 10).map(featureKey));
-  const mark = showsDiff(data, view);
 
   return (
     <>
@@ -64,28 +58,18 @@ export default function NetworkPanel({ data, view, setView, selected, onPick, ex
           </>
         )}
       </p>
-      {view.tool === "agree" && (
-        <div className="bbn-legend">
-          <div><i className="bbn-sw" style={{ background: REC_DARK }} />{agreeLabel(of, of)}</div>
-          <div><i className="bbn-sw" style={{ background: tool.color }} />{agreeLabel(2, of)}</div>
-        </div>
-      )}
       {isGrow(view.tool) && <BudgetSlider data={data} view={view} set={set} />}
 
       <h2>{tool.listTitle}</h2>
       <ol className="bbn-list">
         {feats.map((p, i) => {
           const isSel = p.g === selected;
-          const cls = [isSel ? "bbn-sel" : "", mark && !base.has(featureKey(p)) ? "bbn-new" : ""].join(" ");
           return (
-            <li key={featureKey(p)} className={cls}>
+            <li key={featureKey(p)} className={isSel ? "bbn-sel" : ""}>
               <button className="bbn-link" aria-pressed={isSel} onClick={() => onPick(isSel ? null : { tool: view.tool, p, rank: i + 1 })}>
                 {toolName(p)}
               </button>{" "}
-              <span className="bbn-muted bbn-nowrap">
-                {toolLength(p)}
-                {"n" in p && p.n >= of ? " · all agree" : ""}
-              </span>
+              <span className="bbn-muted bbn-nowrap">{toolLength(p)}</span>
             </li>
           );
         })}
@@ -93,7 +77,7 @@ export default function NetworkPanel({ data, view, setView, selected, onPick, ex
 
       <h2>Map layers</h2>
       {([
-        ["protected", CLASS_COLOR.protected, shared ? "Protected paths today (+ shared sidewalks, light blue)" : "Protected paths today"],
+        ["protected", CLASS_COLOR.protected, "Protected paths today"],
         ["painted", CLASS_COLOR.painted, "Painted bike lanes"],
         ["crashes", CRASH_COLOR, `Bike crashes 2018–24 (${data.crashes.features.length})`],
       ] as const).map(([k, color, label]) => (
@@ -121,35 +105,9 @@ export default function NetworkPanel({ data, view, setView, selected, onPick, ex
             )}
           </div>
         ))}
-        {!data.tools[view.version].fix && <p className="bbn-muted">Gap closing isn't run with shared sidewalks counted.</p>}
         <p className="bbn-muted bbn-small">
           Where each tool falls short on Boulder: <button className="bbn-link bbn-small" onClick={notes}>read my notes</button>.
         </p>
-        <h2>What counts as protected today</h2>
-        <div className="bbn-seg">
-          <button className={!shared ? "on" : ""} onClick={() => pickVersion(false, crashes)}>
-            Bike facilities only
-          </button>
-          <button className={shared ? "on" : ""} onClick={() => pickVersion(true, crashes)}>
-            + Shared sidewalks
-          </button>
-        </div>
-        <h2>Data fed to the tools</h2>
-        <div className="bbn-seg">
-          <button className={!crashes ? "on" : ""} onClick={() => pickVersion(shared, false)}>
-            None
-          </button>
-          <button className={crashes ? "on" : ""} onClick={() => pickVersion(shared, true)}>
-            Crashes
-          </button>
-        </div>
-        <p className="bbn-muted">{data.notes[view.version]}</p>
-        {view.version !== DEFAULT_VERSION && (
-          <label className="bbn-check">
-            <input type="checkbox" checked={view.diff} onChange={(e) => set({ diff: e.target.checked })} />
-            Highlight changes vs the default
-          </label>
-        )}
       </details>
     </>
   );

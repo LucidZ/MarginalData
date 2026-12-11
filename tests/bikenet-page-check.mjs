@@ -46,20 +46,16 @@ await page.screenshot({ path: `${out}/2-fix-photo.png` });
 
 console.log("selected list item:", await page.locator(".bbn-list li.bbn-sel").textContent());
 
-// Advanced: other method + data version
+// Advanced: the three methods only (scratch, agree and the data versions were cut for the MVP)
 await page.locator(".bbn-adv summary").click();
-await page.getByLabel("Close the worst gaps").check();
-await page.getByRole("button", { name: "Crashes", exact: true }).click();
+const methods = await page.locator(".bbn-adv input[type=radio]").evaluateAll((rs) => rs.map((r) => r.parentElement.textContent.trim()));
+console.log("advanced methods:", methods.join(" | "), methods.length === 3 ? "OK" : "FAIL: expected 3");
+console.log("version toggles gone:", (await page.locator(".bbn-adv .bbn-seg").count()) === 0 ? "OK" : "FAIL");
+await page.getByRole("radio", { name: "Close the gaps between paths" }).check();
 await page.waitForTimeout(500);
-console.log("fix list (crashes):", (await page.locator(".bbn-list").innerText()).replace(/\s+/g, " ").slice(0, 120));
-await page.screenshot({ path: `${out}/3-advanced-fix-crashes.png` });
-// Shared sidewalks: Fix isn't run, so picking it moves the method to Extend
-await page.getByRole("button", { name: "+ Shared sidewalks" }).click();
-await page.waitForTimeout(500);
-console.log("shared: fix disabled", await page.getByLabel(/Close the worst gaps/).isDisabled(), "| list:",
-  (await page.locator(".bbn-list").innerText()).replace(/\s+/g, " ").slice(0, 120));
-await page.screenshot({ path: `${out}/3a-advanced-shared.png` });
-await page.getByRole("button", { name: "Bike facilities only" }).click();
+console.log("fix list:", (await page.locator(".bbn-list").innerText()).replace(/\s+/g, " ").slice(0, 120));
+await page.screenshot({ path: `${out}/3-advanced-fix.png` });
+await page.getByRole("radio", { name: "Grow from what's there" }).check();
 
 await page.getByRole("tab", { name: "Your route" }).click();
 const t0 = Date.now();

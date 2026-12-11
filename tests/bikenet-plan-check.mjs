@@ -21,18 +21,12 @@ async function open(viewport) {
   return page;
 }
 
-// ---- Network: agreement view + rank badges ----
+// ---- Network: rank badges ----
 const page = await open({ width: 1400, height: 900 });
 await page.waitForTimeout(1200);
 console.log("rank badges on map:", await page.locator(".bbn-rank").count());
 console.log("slider context:", flat(await page.locator(".bbn-range + .bbn-small").innerText()));
 await page.screenshot({ path: `${out}/p1-network-ranks.png` });
-await page.locator(".bbn-adv summary").click();
-await page.getByLabel("Where the methods agree").check();
-await page.waitForTimeout(600);
-console.log("agree list:", flat(await page.locator(".bbn-list").innerText()).slice(0, 300));
-await page.screenshot({ path: `${out}/p2-agree.png` });
-await page.getByLabel("Extend today's network").check();
 
 // ---- Route: each example, today vs plan, per method ----
 await page.getByRole("tab", { name: "Your route" }).click();
@@ -45,7 +39,12 @@ for (let i = 0; i < n; i++) {
   await page.getByRole("button", { name: "With the plan built" }).click();
   await page.waitForSelector(".bbn-plan");
   console.log(`\n${name}`);
-  for (const tool of ["grow_existing", "agree", "fix", "link"]) {
+  if (i === 0) {
+    const opts = await page.locator(".bbn-plan select option").allInnerTexts();
+    console.log("  plan methods:", opts.join(" | "), opts.length === 3 ? "OK" : "FAIL: expected 3");
+    console.log("  plan label:", flat(await page.locator(".bbn-plan select + p").innerText()));
+  }
+  for (const tool of ["grow_existing", "fix", "link"]) {
     await page.locator(".bbn-plan select").selectOption(tool);
     await page.waitForTimeout(250);
     const t0 = Date.now();

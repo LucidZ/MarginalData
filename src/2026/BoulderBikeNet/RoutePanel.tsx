@@ -4,8 +4,8 @@ import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { isGrow, type NetworkView } from "./networkLayers";
-import { BudgetSlider } from "./NetworkPanel";
-import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, SIDEWALK_PREFS, SPEED_MPH, TOOLS, fmtLen, fmtMi, rideMin } from "./style";
+import { BudgetSlider, TOOL_ORDER } from "./NetworkPanel";
+import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, SIDEWALK_PREFS, SPEED_MPH, TOOLS, TOOL_PKG, fmtLen, fmtMi, rideMin } from "./style";
 import SearchBox from "./SearchBox";
 
 // Rough neighborhood points (same as scripts/boulder_bikenet/route_test.py)
@@ -58,7 +58,6 @@ interface Props {
 
 const pct = (x: number, of: number) => `${Math.round((100 * x) / of)}%`;
 export const offRoad = (x: RouteResult) => x.by.protected + x.by["shared path/sidewalk"];
-const PLAN_TOOLS: ToolId[] = ["grow_existing", "agree", "fix", "link", "grow"];
 
 /** Route split by class; in plan mode, the protected share is split into today's and the plan's new links. */
 export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] }) {
@@ -83,7 +82,7 @@ function PlanBox({ plan, R, T, classes }: { plan: PlanInfo; R: RouteResult; T: R
   if (!data) return null;
   const grow = isGrow(view.tool);
   const changed = R.cost < T.cost * (1 - MIN_GAIN);
-  const kind = view.tool === "fix" ? "gap" : view.tool === "link" ? "connection" : view.tool === "agree" ? "stretch" : "link";
+  const kind = view.tool === "fix" ? "gap" : view.tool === "link" ? "connection" : "link";
   const miAt = (k: number) => Math.ceil((2 * (feats[k - 1] as { length_cumulative: number }).length_cumulative) / M_PER_MI) / 2;
   const total = grow && feats.length ? `all ${miAt(feats.length)} mi of it` : `all ${feats.length} of them`;
   const dm = R.m - T.m;
@@ -91,10 +90,11 @@ function PlanBox({ plan, R, T, classes }: { plan: PlanInfo; R: RouteResult; T: R
     <div className="bbn-plan">
       <h2>The plan</h2>
       <select value={view.tool} onChange={(e) => set({ tool: e.target.value as ToolId })} aria-label="Recommendation method">
-        {PLAN_TOOLS.filter((t) => data.tools[view.version][t]).map((t) => (
+        {TOOL_ORDER.map((t) => (
           <option key={t} value={t}>{TOOLS[t].label}</option>
         ))}
       </select>
+      <p className="bbn-muted bbn-small">{TOOL_PKG[view.tool]}'s suggestions, not the City of Boulder's plan.</p>
       {grow && <BudgetSlider data={data} view={view} set={set} />}
       {changed ? (
         <>
