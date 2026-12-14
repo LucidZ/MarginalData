@@ -1,0 +1,34 @@
+import { SPEED_MPH } from "./style";
+
+/** The ⓘ view: what the page is, how to use it, what the terms mean. Kept off the main card. */
+export default function About({ notes }: { notes: () => void }) {
+  return (
+    <div className="bbn-about">
+      <p>
+        Boulder is consistently ranked among the most bike-friendly cities in the US. How does your ride look today, and how
+        would it change if the city built where{" "}
+        <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning tools
+        from Copenhagen, suggest?
+      </p>
+      <h2>Using the map</h2>
+      <ul>
+        <li>Search for two places or tap the map twice to plot a ride. Drag the pins to adjust it.</li>
+        <li>Flip between <b>Today</b> and <b>With the plan built</b> to see what changes.</li>
+        <li>Once a ride is plotted, click any line or spot to open it in Google Street View.</li>
+        <li>The gear holds the route style, other planning methods and the whole network.</li>
+      </ul>
+      <h2>Terms</h2>
+      <p className="bbn-small">
+        <b>Protected</b> = separated paths and cycle tracks. <b>Painted</b> = on-street bike lanes. <b>Busy street</b> =
+        arterial with no bike lane. <b>Off the road</b> = protected paths plus sidewalks where bikes are allowed. Lanes count
+        per direction of travel. The plan treats each recommended link as a protected path; one-way streets stay one-way.
+        Ride times assume {SPEED_MPH} mph.
+      </p>
+      <h2>Privacy</h2>
+      <p className="bbn-small">Search and routing run in your browser. Nothing you type or click is sent anywhere.</p>
+      <p className="bbn-small">
+        Where each tool falls short on Boulder: <button className="bbn-link bbn-small" onClick={notes}>read my notes</button>.
+      </p>
+    </div>
+  );
+}

@@ -11,9 +11,9 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
-  await page.waitForSelector(".bbn-list li");
+  await page.getByRole("button", { name: "Settings" }).waitFor();
   // From the Fix explainer
-  await page.locator(".bbn-adv summary").click();
+  if (!(await page.locator(".bbn-settings").count())) await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: /How close the gaps/ }).click();
   await page.waitForTimeout(500);
   await page.getByRole("button", { name: "read my notes" }).click();
@@ -30,13 +30,13 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   await page.keyboard.press("Escape");
   await page.waitForTimeout(800);
   // From the panel
-  await page.locator(".bbn-adv summary").click();
-  await page.locator(".bbn-adv").getByRole("button", { name: "read my notes" }).click();
+  if (!(await page.locator(".bbn-settings").count())) await page.getByRole("button", { name: "Settings" }).click();
+  await page.locator(".bbn-settings").getByRole("button", { name: "read my notes" }).click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/notes-${tag}-panel.png` });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
-  console.log(tag, "after Esc: method", flat(await page.locator(".bbn-rec").innerText()), "| notes open:", await page.locator(".bbn-notes").count());
+  console.log(tag, "after Esc: method", flat(await page.locator(".bbn-settings input[type=radio]:checked").evaluate((r) => r.parentElement.textContent)), "| notes open:", await page.locator(".bbn-notes").count());
   console.log(tag, "errors", errors);
 }
 await browser.close();

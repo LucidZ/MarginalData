@@ -9,8 +9,8 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
-  await page.waitForSelector(".bbn-adv summary");
-  await page.locator(".bbn-adv summary").click();
+  await page.getByRole("button", { name: "Settings" }).waitFor();
+  await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: /How grow from what's there works/ }).click();
   const t0 = Date.now();
   for (const at of [800, 1800, 3200, 6000]) {

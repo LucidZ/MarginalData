@@ -5,7 +5,7 @@ import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { isGrow, type NetworkView } from "./networkLayers";
 import { BudgetSlider } from "./NetworkPanel";
-import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, SIDEWALK_PREFS, SPEED_MPH, TOOLS, TOOL_PKG, fmtLen, fmtMi, rideMin } from "./style";
+import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, SIDEWALK_PREFS, TOOL_PKG, fmtLen, fmtMi, rideMin } from "./style";
 import type { Ref } from "react";
 import SearchBox from "./SearchBox";
 
@@ -47,7 +47,7 @@ interface Props {
   swap: () => void;
   locate: () => void;
   locateMsg: string;
-  example: (i: number) => void;
+  example: () => void; // the next example ride
   profile: ProfileId;
   plan: PlanInfo;
   fromRef?: Ref<HTMLDivElement>; // the From/To box (the phone sheet's peek height ends below it)
@@ -74,35 +74,28 @@ export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] 
   );
 }
 
-function PlanBox({ plan, R, T, classes }: { plan: PlanInfo; R: RouteResult; T: RouteResult; classes: BikeClass[] }) {
+/** Plan details under the ride card: the build-order slider, what changes, which recommendations it rides on. */
+function PlanDetails({ plan, R, T }: { plan: PlanInfo; R: RouteResult; T: RouteResult }) {
   const { data, view, set, feats, inPlan, firstK, used } = plan;
   if (!data) return null;
   const grow = isGrow(view.tool);
   const changed = R.cost < T.cost * (1 - MIN_GAIN);
   const kind = view.tool === "fix" ? "gap" : view.tool === "link" ? "connection" : "link";
   const miAt = (k: number) => Math.ceil((2 * (feats[k - 1] as { length_cumulative: number }).length_cumulative) / M_PER_MI) / 2;
-  const total = grow && feats.length ? `all ${miAt(feats.length)} mi of it` : `all ${feats.length} of them`;
   const dm = R.m - T.m;
   return (
     <div className="bbn-plan">
-      <h2>The plan: {TOOLS[view.tool].label.toLowerCase()}</h2>
-      <p className="bbn-muted bbn-small">
-        {TOOL_PKG[view.tool]}'s suggestions, not the City of Boulder's plan. Other methods are under Advanced.
-      </p>
       {grow && <BudgetSlider data={data} view={view} set={set} />}
-      {changed ? (
+      {changed && (
         <>
-          <div className="bbn-bars">
-            <span>Today</span>
-            <ClassBar R={T} classes={classes} />
-            <span>Plan</span>
-            <ClassBar R={R} classes={classes} />
-          </div>
-          <div className="bbn-delta">
-            Off the road: {pct(offRoad(T), T.m)} → <b>{pct(offRoad(R), R.m)}</b>
-            {T.by["busy street"] > 0 && <> · busy streets: {pct(T.by["busy street"], T.m)} → <b>{pct(R.by["busy street"], R.m)}</b></>}
-            {Math.abs(dm) >= 30 && <> · {dm > 0 ? "+" : "−"}{fmtLen(Math.abs(dm))}</>}
-          </div>
+          {/* Off the road is the card's headline; the rest of the change goes here */}
+          {(T.by["busy street"] > 0 || Math.abs(dm) >= 30) && (
+            <div className="bbn-delta">
+              {T.by["busy street"] > 0 && <>Busy streets: {pct(T.by["busy street"], T.m)} → <b>{pct(R.by["busy street"], R.m)}</b></>}
+              {T.by["busy street"] > 0 && Math.abs(dm) >= 30 && " · "}
+              {Math.abs(dm) >= 30 && <>{fmtLen(Math.abs(dm))} {dm > 0 ? "longer" : "shorter"}</>}
+            </div>
+          )}
           {used.length > 0 && (
             <div className="bbn-muted">
               Rides on {kind} {used.slice(0, 4).map((u) => `#${u.rank} ${u.name}`).join(", ")}
@@ -113,24 +106,25 @@ function PlanBox({ plan, R, T, classes }: { plan: PlanInfo; R: RouteResult; T: R
             <div className="bbn-muted bbn-small">Your ride first gets better at {miAt(firstK)} mi of build order.</div>
           )}
         </>
-      ) : firstK === null ? (
-        <p className="bbn-muted">
-          {R.planned > 0 ? `These recommendations barely touch this ride (${fmtLen(R.planned)} of new path)` : "None of these recommendations changes this ride"},
-          even {total}.
-        </p>
-      ) : grow ? (
-        <p className="bbn-muted">
-          {!view.mi
-            ? "Nothing is built yet."
-            : R.planned > 0
-              ? `The first ${view.mi} mi barely touch this ride (${fmtLen(R.planned)} of new path).`
-              : `Nothing in the first ${view.mi} mi changes this ride.`}{" "}
-          It gets better at <b>{miAt(firstK)} mi</b> of build order.{" "}
-          <button className="bbn-link" onClick={() => set({ mi: miAt(firstK) })}>Show that</button>
-        </p>
-      ) : (
-        <p className="bbn-muted">This ride doesn't change.</p>
       )}
+    </div>
+  );
+}
+
+/** The one line under the bar: off-road share today, or today → with the plan. */
+function Headline({ plan, R, T }: { plan: PlanInfo; R: RouteResult; T?: RouteResult }) {
+  const { data, view, set, feats, firstK } = plan;
+  if (!plan.on || !T || !data) return <div className="bbn-head-line"><b className="bbn-num">{pct(offRoad(R), R.m)}</b> off the road</div>;
+  const grow = isGrow(view.tool);
+  const miAt = (k: number) => Math.ceil((2 * (feats[k - 1] as { length_cumulative: number }).length_cumulative) / M_PER_MI) / 2;
+  if (R.cost < T.cost * (1 - MIN_GAIN))
+    return <div className="bbn-head-line">{pct(offRoad(T), T.m)} → <b className="bbn-num bbn-up">{pct(offRoad(R), R.m)}</b> off the road</div>;
+  if (firstK === null) return <div className="bbn-head-line bbn-muted">The plan doesn't change this ride.</div>;
+  if (!grow) return <div className="bbn-head-line bbn-muted">This ride doesn't change.</div>;
+  return (
+    <div className="bbn-head-line bbn-muted">
+      {view.mi ? `The plan's first ${view.mi} mi don't change this ride.` : "Nothing is built yet."} It improves at{" "}
+      <b>{miAt(firstK)} mi</b>: <button className="bbn-link" onClick={() => set({ mi: miAt(firstK) })}>show that</button>
     </div>
   );
 }
@@ -139,103 +133,100 @@ export default function RoutePanel(props: Props) {
   const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, example, profile, plan, fromRef } = props;
   const R = routes?.byProfile[profile];
   const T = plan.today?.byProfile[profile];
-
-  let prompt = "";
-  if (status === "loading") prompt = "Loading Boulder's street network (about 0.8 MB)…";
-  else if (status === "error") prompt = "Couldn't load the street network. Reload to try again.";
-  else if (!pins[0] || !pins[1]) prompt = "";
-  else if (!R) prompt = "No route found between these points.";
+  const any = !!(pins[0] || pins[1]);
+  const both = !!(pins[0] && pins[1]);
+  const changed = !!(plan.on && R && T && R.cost < T.cost * (1 - MIN_GAIN));
 
   return (
     <>
       <div ref={fromRef} className="bbn-fromto">
-        <SearchBox index={places} badge="A" color={PIN_COLORS[0]} placeholder="From: address or place" value={labels[0]}
+        <SearchBox index={places} badge="A" color={PIN_COLORS[0]} placeholder="From: search or tap the map" value={labels[0]}
           onPick={(p) => setPin(0, p)} onClear={() => setPin(0, null)} />
-        <SearchBox index={places} badge="B" color={PIN_COLORS[1]} placeholder="To: address or place" value={labels[1]}
+        <SearchBox index={places} badge="B" color={PIN_COLORS[1]} placeholder="To: search or tap the map" value={labels[1]}
           onPick={(p) => setPin(1, p)} onClear={() => setPin(1, null)} />
         <div className="bbn-fromto-ctl">
-          <button className="bbn-link" onClick={locate}>Use my location</button>
-          <button className="bbn-link" onClick={swap} disabled={!pins[0] && !pins[1]}>⇅ Swap</button>
-          <span className="bbn-muted">or click the map</span>
+          {!pins[0] && <button className="bbn-link" onClick={locate}>Use my location</button>}
+          {!any && (
+            <button className="bbn-link" onClick={example} disabled={status !== "ready"}>Try an example</button>
+          )}
+          {any && <button className="bbn-link" onClick={swap}>⇅ Swap</button>}
+          {any && <button className="bbn-link" onClick={() => { setPin(0, null); setPin(1, null); }}>Clear</button>}
         </div>
-        {locateMsg && <div className="bbn-muted">{locateMsg}</div>}
+        {locateMsg && <div className="bbn-muted bbn-small">{locateMsg}</div>}
+        {status === "loading" && <div className="bbn-muted bbn-small">Loading the street network…</div>}
+        {status === "error" && <div className="bbn-empty">Couldn't load the street network. Reload to try again.</div>}
+        {status === "ready" && both && !R && <div className="bbn-empty">No route found between these points.</div>}
       </div>
-            {prompt && <div className="bbn-empty">{prompt}</div>}
 
       {R && routes && (
-        <>
-          <h2>Your ride</h2>
+        <div className="bbn-ride">
+          <div className="bbn-big">
+            {fmtMi(R.m)} mi <small>· about {rideMin(R.m)} min</small>
+          </div>
           <div className="bbn-seg">
             <button className={!plan.on ? "on" : ""} onClick={() => plan.setOn(false)}>Today</button>
             <button className={plan.on ? "on" : ""} onClick={() => plan.setOn(true)}>With the plan built</button>
           </div>
-          <div className="bbn-big">
-            {fmtMi(R.m)} mi <small>· about {rideMin(R.m)} min at {SPEED_MPH} mph</small>
-          </div>
-          {R.via.length > 0 && <div className="bbn-muted">Mostly via {R.via.join(", ")}</div>}
-          <ClassBar R={R} classes={classes} />
-          <div className="bbn-legend">
-            {R.planned >= 0.005 * R.m && (
-              <div>
-                <i className="bbn-sw" style={{ background: REC_COLOR }} />
-                New protected link (the plan)
-                <span className="bbn-pct">{pct(R.planned, R.m)}</span>
-              </div>
-            )}
-            {classes.map((c) => [c, c === "protected" ? R.by[c] - R.planned : R.by[c]] as const)
-              .filter(([, m]) => m >= 0.005 * R.m) // rows that would round to 0% only add noise
-              .sort((a, b) => b[1] - a[1])
-              .map(([c, m]) => (
-                <div key={c}>
-                  <i className="bbn-sw" style={{ background: CLASS_COLOR[c] }} />
-                  {CLASS_LABEL[c]}
-                  <span className="bbn-pct">{pct(m, R.m)}</span>
+          {changed && T ? (
+            <div className="bbn-bars">
+              <span>Today</span>
+              <ClassBar R={T} classes={classes} />
+              <span>Plan</span>
+              <ClassBar R={R} classes={classes} />
+            </div>
+          ) : (
+            <ClassBar R={R} classes={classes} />
+          )}
+          <Headline plan={plan} R={R} T={T} />
+          {plan.on && (
+            <div className="bbn-muted bbn-small bbn-whose">
+              {TOOL_PKG[plan.view.tool]}'s suggestions, not the City of Boulder's plan.
+            </div>
+          )}
+
+          <details className="bbn-details">
+            <summary>Details</summary>
+            {R.via.length > 0 && <div className="bbn-muted">Mostly via {R.via.join(", ")}</div>}
+            <div className="bbn-legend">
+              {R.planned >= 0.005 * R.m && (
+                <div>
+                  <i className="bbn-sw" style={{ background: REC_COLOR }} />
+                  New protected link (the plan)
+                  <span className="bbn-pct">{pct(R.planned, R.m)}</span>
                 </div>
-              ))}
-          </div>
-          {R.by["shared path/sidewalk"] >= 50 && (
-            <p className="bbn-muted bbn-small">
-              {fmtLen(R.by["shared path/sidewalk"])} is on sidewalks or walking paths where bikes are allowed: off the road, but
-              shared with people on foot, so expect to slow down.
-            </p>
-          )}
-          {R.by["path/sidewalk (untagged)"] >= 50 && (
-            <p className="bbn-muted bbn-small">
-              {fmtLen(R.by["path/sidewalk (untagged)"])} is on paths where OpenStreetMap doesn't say whether bikes are allowed. Know
-              the answer? Click the purple stretch and leave a note for OpenStreetMap's mappers.
-            </p>
-          )}
-          {R.by.dismount > 0 && (
-            <p className="bbn-muted bbn-small">
-              {fmtLen(R.by.dismount)} where riding isn't allowed (dismount zones, no-bikes paths): walk your bike there.
-            </p>
-          )}
-
-          {plan.on && T && <PlanBox plan={plan} R={R} T={T} classes={classes} />}
-
-        </>
+              )}
+              {classes.map((c) => [c, c === "protected" ? R.by[c] - R.planned : R.by[c]] as const)
+                .filter(([, m]) => m >= 0.005 * R.m) // rows that would round to 0% only add noise
+                .sort((a, b) => b[1] - a[1])
+                .map(([c, m]) => (
+                  <div key={c}>
+                    <i className="bbn-sw" style={{ background: CLASS_COLOR[c] }} />
+                    {CLASS_LABEL[c]}
+                    <span className="bbn-pct">{pct(m, R.m)}</span>
+                  </div>
+                ))}
+            </div>
+            {plan.on && T && <PlanDetails plan={plan} R={R} T={T} />}
+            {R.by["shared path/sidewalk"] >= 50 && (
+              <p className="bbn-muted bbn-small">
+                {fmtLen(R.by["shared path/sidewalk"])} is on sidewalks or walking paths where bikes are allowed: off the road, but
+                shared with people on foot, so expect to slow down.
+              </p>
+            )}
+            {R.by["path/sidewalk (untagged)"] >= 50 && (
+              <p className="bbn-muted bbn-small">
+                {fmtLen(R.by["path/sidewalk (untagged)"])} is on paths where OpenStreetMap doesn't say whether bikes are allowed.
+                Know the answer? Click the purple stretch and leave a note for OpenStreetMap's mappers.
+              </p>
+            )}
+            {R.by.dismount > 0 && (
+              <p className="bbn-muted bbn-small">
+                {fmtLen(R.by.dismount)} where riding isn't allowed (dismount zones, no-bikes paths): walk your bike there.
+              </p>
+            )}
+          </details>
+        </div>
       )}
-
-      {!R && (
-        <>
-          <h2>Or try an example</h2>
-          <div className="bbn-examples">
-            {EXAMPLES.map((x, i) => (
-              <button key={x.a + x.b} className="bbn-link" onClick={() => example(i)} disabled={status !== "ready"}>
-                {x.a} → {x.b}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      {(pins[0] || pins[1]) && <button className="bbn-btn" onClick={() => { setPin(0, null); setPin(1, null); }}>Clear route</button>}
-
-      <p className="bbn-muted bbn-small">Search and routing run in your browser. Nothing you type or click is sent anywhere.</p>
-      <p className="bbn-muted bbn-note">
-        Protected = separated paths and cycle tracks. Painted = on-street bike lanes. Busy street = arterial with no bike lane.
-        Off road = protected paths plus sidewalks where bikes are allowed. Lanes count per direction of travel. The plan treats
-        each recommended link as a protected path; one-way streets stay one-way.
-      </p>
     </>
   );
 }

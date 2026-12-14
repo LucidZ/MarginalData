@@ -21,7 +21,7 @@ html.bbn-shell .site-footer {
   --bbn-accent: #e8590c;
   --bbn-link: #1c5fa8;
 
-  display: flex;
+  display: block;
   /* Fill the viewport below the site header (measured in App) */
   height: calc(100dvh - var(--bbn-header-h, 51px));
   position: relative;
@@ -32,13 +32,19 @@ html.bbn-shell .site-footer {
   border-top: 1px solid var(--bbn-line);
 }
 
+/* Desktop: a card floating over the map's top-left corner, as tall as its content (CARD_EDGE in App) */
 .bbn-panel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 1001;
   width: 340px;
-  flex: none;
+  max-height: calc(100% - 24px);
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--bbn-line);
   background: var(--bbn-bg);
+  border-radius: 12px;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.16);
   box-sizing: border-box;
 }
 
@@ -47,7 +53,7 @@ html.bbn-shell .site-footer {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 14px 16px 24px;
+  padding: 12px 16px 14px;
 }
 
 /* Phone sheet grab bar; hidden on desktop */
@@ -56,9 +62,39 @@ html.bbn-shell .site-footer {
 }
 
 .bbn-panel h1 {
-  font-size: 17px;
-  margin: 0 0 4px;
+  font-size: 16px;
+  margin: 0;
   color: var(--bbn-ink);
+  flex: 1;
+}
+
+/* Title row: name, then ⓘ and ⚙ */
+.bbn-title {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.bbn-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--bbn-muted);
+  cursor: pointer;
+}
+
+.bbn-icon:hover {
+  background: var(--bbn-soft);
+  color: var(--bbn-ink);
+}
+
+.bbn-icon.on {
+  background: var(--bbn-ink);
+  color: #fff;
 }
 
 .bbn-panel h2 {
@@ -78,10 +114,9 @@ html.bbn-shell .site-footer {
 }
 
 .bbn-mapwrap {
-  flex: 1;
-  position: relative;
+  position: absolute;
+  inset: 0;
   display: flex;
-  min-width: 0;
 }
 
 .bbn-map {
@@ -293,6 +328,92 @@ html.bbn-shell .site-footer {
   font-size: 12px;
 }
 
+/* Ride card */
+.bbn-ride {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--bbn-line);
+}
+
+.bbn-ride .bbn-big {
+  margin: 0 0 6px;
+}
+
+.bbn-head-line {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bbn-head-line b.bbn-num {
+  font-size: 18px;
+}
+
+.bbn-head-line b.bbn-up {
+  color: #0f6b30;
+}
+
+.bbn-whose {
+  margin-top: 2px;
+}
+
+.bbn-details {
+  margin-top: 8px;
+}
+
+.bbn-details summary {
+  cursor: pointer;
+  color: var(--bbn-link);
+  margin-bottom: 4px;
+}
+
+.bbn-details .bbn-legend {
+  margin: 4px 0 6px;
+}
+
+/* At-a-glance key, over the map until a ride is plotted */
+.bbn-maplegend {
+  position: absolute;
+  left: 12px;
+  bottom: 24px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 8px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.14);
+  padding: 7px 10px;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.bbn-maplegend div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 1px 0;
+}
+
+.bbn-sw-thick {
+  height: 5px;
+}
+
+/* ⓘ and ⚙ views */
+.bbn-about ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.bbn-about li {
+  margin: 3px 0;
+}
+
+.bbn-about,
+.bbn-settings {
+  margin-top: 8px;
+}
+
+.bbn-settings > h2:first-child {
+  margin-top: 4px;
+}
+
 /* Route result */
 .bbn-big {
   font-size: 22px;
@@ -372,7 +493,7 @@ html.bbn-shell .site-footer {
 
 /* From / To search */
 .bbn-fromto {
-  margin: 12px 0 4px;
+  margin: 10px 0 0;
 }
 
 .bbn-search {
@@ -435,10 +556,15 @@ html.bbn-shell .site-footer {
 
 .bbn-fromto-ctl {
   display: flex;
-  gap: 14px;
+  gap: 12px;
   align-items: baseline;
   padding-left: 30px;
   flex-wrap: wrap;
+}
+
+.bbn-fromto > .bbn-small,
+.bbn-fromto > .bbn-empty {
+  margin: 6px 0 0 30px;
 }
 
 .bbn-small {
@@ -471,11 +597,7 @@ html.bbn-shell .site-footer {
 
 /* Today / with the plan */
 .bbn-plan {
-  margin-top: 14px;
-  padding: 10px 12px;
-  border: 1px solid var(--bbn-line);
-  border-radius: 8px;
-  background: var(--bbn-soft);
+  margin: 8px 0;
 }
 
 .bbn-plan h2 {
@@ -602,10 +724,12 @@ html.bbn-shell .site-footer {
 
   .bbn-panel {
     position: absolute;
+    top: auto;
     left: 0;
     right: 0;
     bottom: 0;
     width: auto;
+    max-height: none;
     z-index: 1001;
     border-right: 0;
     border-radius: 14px 14px 0 0;
@@ -643,9 +767,16 @@ html.bbn-shell .site-footer {
     padding-top: 0;
   }
 
-  /* Street View card sits at the top so the sheet never covers it */
+  /* The sheet covers the bottom; the key sits at the top */
+  .bbn-maplegend {
+    top: 10px;
+    bottom: auto;
+    left: 10px;
+  }
+
+  /* Street View card sits at the top so the sheet never covers it (zoom buttons are bottom-right) */
   .bbn-photo {
-    left: 54px;
+    left: 10px;
     right: 10px;
     width: auto;
     max-width: none;

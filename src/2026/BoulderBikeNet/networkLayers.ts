@@ -234,6 +234,7 @@ export function useNetworkLayers(
   onInspect: Inspect,
   onSelect: (pick: Pick) => void,
   limit: number | null = null, // only the first N recommendations (the Fix and Link cards' animations)
+  quiet = false, // the empty page's glance: lines only, no rank badges, clicks fall through to the map (pins)
 ) {
   const cb = useRef({ onInspect, onSelect });
   cb.current = { onInspect, onSelect };
@@ -302,22 +303,25 @@ export function useNetworkLayers(
         const geom = data.geoms[p.g];
         if (isSel) L.geoJSON(geom, { style: { color: "#111", weight: 11, opacity: 0.9 }, interactive: false }).addTo(group);
         const line = L.geoJSON(geom, {
+          interactive: !quiet,
           style: {
             color: isNew ? ACCENT : all3 ? REC_DARK : TOOLS[t].color,
             weight: isSel ? 6 : t === "agree" ? (all3 ? 7 : 4.5) : (isNew ? 6 : 5) - (3 * i) / n,
             opacity: isSel ? 1 : dim ? 0.3 : changed && !isNew ? 0.45 : 0.95,
           },
         });
-        line.bindTooltip((isNew ? "<b>New vs default</b><br>" : "") + toolTooltip(t, p, i + 1, of), { sticky: true });
-        line.on("click", (e: L.LeafletMouseEvent) => {
-          L.DomEvent.stopPropagation(e);
-          cb.current.onSelect({ tool: t, p, rank: i + 1 });
-          cb.current.onInspect(geom, e.latlng.lat, e.latlng.lng, toolTitle(t, p, i + 1));
-        });
+        if (!quiet) {
+          line.bindTooltip((isNew ? "<b>New vs default</b><br>" : "") + toolTooltip(t, p, i + 1, of), { sticky: true });
+          line.on("click", (e: L.LeafletMouseEvent) => {
+            L.DomEvent.stopPropagation(e);
+            cb.current.onSelect({ tool: t, p, rank: i + 1 });
+            cb.current.onInspect(geom, e.latlng.lat, e.latlng.lng, toolTitle(t, p, i + 1));
+          });
+        }
         group.addLayer(line);
       }
       // Numbers on the map for the panel's top 10
-      feats.slice(0, 10).forEach((p, i) => {
+      if (!quiet) feats.slice(0, 10).forEach((p, i) => {
         const pick = { tool: t, p, rank: i + 1 };
         const m = L.marker(midpoint(data.geoms[p.g]), { icon: rankIcon(i + 1, p.g === selected), keyboard: false, zIndexOffset: 500 });
         m.bindTooltip(toolTooltip(t, p, i + 1, of), { direction: "top", offset: [0, -8] });
@@ -357,5 +361,5 @@ export function useNetworkLayers(
     return () => {
       group.remove();
     };
-  }, [map, data, view, selected, active, limit]);
+  }, [map, data, view, selected, active, limit, quiet]);
 }

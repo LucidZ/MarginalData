@@ -1,6 +1,6 @@
-// Smoke test for /2026/BoulderBikeNet (route-first; the network views live under Advanced): an example
-// route, route options, search, dropped pins, then Advanced's methods and a Fix gap's Street View card,
-// phone layout. Records transferred bytes per data file.
+// Smoke test for /2026/BoulderBikeNet (minimal card: From/To, ride card with Details; ⓘ About and ⚙ Settings
+// hold the rest): the empty glance map, an example route, Settings' route options, search, dropped pins,
+// About, Settings' methods and a list item's Street View card, phone layout. Records transferred bytes per data file.
 //   node tests/bikenet-page-check.mjs <base_url> <shot_dir>
 // e.g. node tests/bikenet-page-check.mjs http://localhost:5191 tests/screenshots/bikenet
 import { chromium } from "playwright";
@@ -27,7 +27,7 @@ async function open(viewport) {
   });
   await page.goto(`${base}/2026/BoulderBikeNet`);
   const t0 = Date.now();
-  await page.waitForSelector(".bbn-examples button:not([disabled])", { timeout: 20000 });
+  await page.getByRole("button", { name: "Try an example" }).and(page.locator(":not([disabled])")).waitFor({ timeout: 20000 });
   console.log(`graph ready ${Date.now() - t0} ms after load`);
   return page;
 }
@@ -38,34 +38,55 @@ const header = await page.evaluate(() => document.querySelector("header")?.getBo
 const rootTop = await page.evaluate(() => document.querySelector(".bbn-root").getBoundingClientRect());
 console.log(`header height ${header}px; app ${Math.round(rootTop.top)}..${Math.round(rootTop.bottom)} of 900`);
 await page.waitForTimeout(1500); // tiles
+console.log("panel (empty):", (await page.locator(".bbn-panel-body").innerText()).replace(/\s+/g, " "));
+console.log("map key:", (await page.locator(".bbn-maplegend").innerText().catch(() => "(none)")).replace(/\s+/g, " "));
+const card = await page.locator(".bbn-panel").boundingBox();
+console.log(`card ${Math.round(card.width)}x${Math.round(card.height)} at ${Math.round(card.x)},${Math.round(card.y)}`);
 await page.screenshot({ path: `${out}/1-route-empty.png` });
 
-await page.locator(".bbn-examples button").first().click();
+const clear = () => page.getByRole("button", { name: "Clear", exact: true }).click();
+await page.getByRole("button", { name: "Try an example" }).click();
 await page.waitForSelector(".bbn-big");
 await page.waitForTimeout(1200);
-console.log("example route:", (await page.locator(".bbn-big").textContent()).trim());
+console.log("example route:", (await page.locator(".bbn-ride").innerText()).replace(/\s+/g, " "));
+console.log("map key after route:", await page.locator(".bbn-maplegend").count());
 await page.screenshot({ path: `${out}/4-route-example.png` });
-await page.locator(".bbn-adv summary").click(); // route style, compare table and sidewalks are in Advanced
-console.log("compare:", (await page.locator(".bbn-table tbody").innerText()).replace(/\s+/g, " "));
+await page.getByRole("button", { name: "With the plan built" }).click();
+await page.waitForTimeout(800);
+console.log("with the plan:", (await page.locator(".bbn-ride").innerText()).replace(/\s+/g, " "));
+await page.screenshot({ path: `${out}/4c-route-plan.png` });
+await page.locator(".bbn-details summary").click();
+await page.waitForTimeout(300);
+console.log("details:", (await page.locator(".bbn-details").innerText()).replace(/\s+/g, " ").slice(0, 400));
+await page.screenshot({ path: `${out}/4d-route-plan-details.png` });
+await page.getByRole("button", { name: "Today", exact: true }).click();
 const legend = async () => (await page.locator(".bbn-legend").innerText()).replace(/\s+/g, " ");
 console.log("  legend (prefer road):", await legend());
+
+await page.getByRole("button", { name: "Settings" }).click(); // route style, compare table and sidewalks
+console.log("compare:", (await page.locator(".bbn-table tbody").innerText()).replace(/\s+/g, " "));
+await page.screenshot({ path: `${out}/4e-settings.png` });
 await page.getByRole("button", { name: "The sidewalk" }).click();
 await page.waitForTimeout(600);
+await page.getByRole("button", { name: "Done" }).click();
+await page.locator(".bbn-details summary").click();
 console.log("  prefer sidewalk:", (await page.locator(".bbn-big").textContent()).trim(), "|", await legend());
-console.log("  sidewalk note:", await page.locator(".bbn-legend + p").textContent().catch(() => "(none)"));
+console.log("  sidewalk note:", await page.locator(".bbn-details p").first().textContent().catch(() => "(none)"));
 await page.screenshot({ path: `${out}/4a-route-prefer-sidewalk.png` });
+await page.getByRole("button", { name: "Settings" }).click();
 await page.getByRole("button", { name: "The road" }).click();
+await page.keyboard.press("Escape"); // back to the ride card
 
 // Search: address in From, place name in To
-await page.getByRole("button", { name: "Clear route" }).click();
-const from = page.getByPlaceholder("From: address or place");
+await clear();
+const from = page.getByPlaceholder("From: search or tap the map");
 await from.click();
 const ts = Date.now();
 await from.fill("1777 broad");
 await page.waitForSelector(".bbn-results li");
 console.log(`search "1777 broad" (${Date.now() - ts} ms):`, (await page.locator(".bbn-results").innerText()).replace(/\n/g, " | "));
 await page.keyboard.press("Enter");
-const to = page.getByPlaceholder("To: address or place");
+const to = page.getByPlaceholder("To: search or tap the map");
 await to.click();
 await to.fill("norlin");
 await page.waitForSelector(".bbn-results li");
@@ -83,7 +104,7 @@ await page.waitForTimeout(600);
 await page.screenshot({ path: `${out}/4b-route-search.png` });
 
 // Drop pins by clicking the map
-await page.getByRole("button", { name: "Clear route" }).click();
+await clear();
 const box = await page.locator(".bbn-map").boundingBox();
 await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.35);
 await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.65);
@@ -93,8 +114,15 @@ await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/5-route-pins.png` });
 
 
-// Advanced (still open): the whole plan on the map, its list, a list item's Street View card
-await page.getByRole("button", { name: "Clear route" }).click();
+// About
+await page.getByRole("button", { name: "About this map" }).click();
+console.log("about:", (await page.locator(".bbn-about").innerText()).replace(/\s+/g, " ").slice(0, 200));
+await page.screenshot({ path: `${out}/5a-about.png` });
+await page.getByRole("button", { name: "Done" }).click();
+
+// Settings: the whole plan on the map, its list, a list item's Street View card
+await clear();
+await page.getByRole("button", { name: "Settings" }).click();
 await page.getByText("Show every recommendation on the map").click();
 await page.waitForSelector(".bbn-list li");
 await page.waitForTimeout(800);
@@ -109,8 +137,8 @@ await page.screenshot({ path: `${out}/7-network-photo.png` });
 console.log("selected list item:", await page.locator(".bbn-list li.bbn-sel").textContent());
 
 // The three methods only (scratch, agree and the data versions were cut for the MVP)
-const methods = await page.locator(".bbn-adv input[type=radio]").evaluateAll((rs) => rs.map((r) => r.parentElement.textContent.trim()));
-console.log("advanced methods:", methods.join(" | "), methods.length === 3 ? "OK" : "FAIL: expected 3");
+const methods = await page.locator(".bbn-settings input[type=radio]").evaluateAll((rs) => rs.map((r) => r.parentElement.textContent.trim()));
+console.log("settings methods:", methods.join(" | "), methods.length === 3 ? "OK" : "FAIL: expected 3");
 await page.getByRole("radio", { name: "Close the gaps between paths" }).check();
 await page.waitForTimeout(500);
 console.log("fix list:", (await page.locator(".bbn-list").innerText()).replace(/\s+/g, " ").slice(0, 120));
@@ -121,8 +149,9 @@ await page.getByRole("radio", { name: "Grow from what's there" }).check();
 // ---- Phone ----
 const phone = await open({ width: 390, height: 844 });
 await phone.waitForTimeout(1500);
+console.log("phone sheet (peek):", JSON.stringify(await phone.locator(".bbn-panel").boundingBox()));
 await phone.screenshot({ path: `${out}/9-phone-peek.png` });
-await phone.locator(".bbn-examples button").nth(1).click();
+await phone.getByRole("button", { name: "Try an example" }).click();
 await phone.waitForSelector(".bbn-big");
 await phone.waitForTimeout(1200);
 await phone.screenshot({ path: `${out}/10-phone-route.png`, fullPage: true });

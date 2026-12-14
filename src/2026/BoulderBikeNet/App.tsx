@@ -6,6 +6,7 @@ import { DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, ty
 import { BikeGraph, type LatLng } from "./routing";
 import { bearingAt, midpoint } from "./streetview";
 import {
+  isGrow,
   planFeatures,
   toolFeatures,
   useFixLayer,
@@ -19,15 +20,34 @@ import {
 } from "./networkLayers";
 import { usePins, useRouteLayers, type Slots } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
-import { DEFAULT_TOOL, toolName, toolTitle } from "./style";
+import { CLASS_COLOR, DEFAULT_TOOL, REC_COLOR, TOOLS, toolName, toolTitle } from "./style";
 import NetworkPanel from "./NetworkPanel";
 import RoutePanel, { EXAMPLES, RouteOptions, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
 import Notes, { type NoteId } from "./Notes";
+import About from "./About";
 import Explainer, { EXPLAIN, EXPLAIN_EXAMPLE, EXPLAIN_MI, type ExplainStep } from "./Explainer";
 import "./App.css";
 
 type Snap = "peek" | "half" | "full"; // phone bottom-sheet stops
+type Pane = "main" | "about" | "settings"; // the card's views: the ride, ⓘ and ⚙
+
+// Desktop: the panel is a card floating over the map's top-left corner (width + margin, see App.css)
+const CARD_EDGE = 340 + 12;
+
+const InfoIcon = () => (
+  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+    <circle cx="10" cy="10" r="8.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    <circle cx="10" cy="6.2" r="1.1" fill="currentColor" />
+    <path d="M10 9v5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>
+);
+const GearIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3.2" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+  </svg>
+);
 
 const PHONE = "(max-width: 760px)";
 function useMedia(q: string) {
@@ -66,8 +86,7 @@ export default function App() {
     const measure = () => {
       root.style.setProperty("--bbn-header-h", `${header?.getBoundingClientRect().height ?? 0}px`);
       setRootH(root.clientHeight);
-      const t = fromRef.current;
-      if (t) setPeekH(t.offsetTop + t.offsetHeight + 12); // title, intro and the From/To boxes
+      measurePeek.current();
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -78,6 +97,12 @@ export default function App() {
       ro.disconnect();
     };
   }, []);
+  // Phone peek: down to the ride's headline once there is a ride, else the title and From/To boxes
+  const measurePeek = useRef(() => {});
+  measurePeek.current = () => {
+    const end = rootRef.current?.querySelector<HTMLElement>(".bbn-head-line") ?? fromRef.current;
+    if (end) setPeekH(end.offsetTop + end.offsetHeight + 12);
+  };
   const [snap, setSnap] = useState<Snap>("peek");
   const [dragH, setDragH] = useState<number | null>(null);
   const stops: Record<Snap, number> = {
@@ -111,7 +136,7 @@ export default function App() {
   };
   // Map framing keeps clear of the sheet; a full sheet drops to half so the framed spot is visible
   const reveal = (): L.FitBoundsOptions => {
-    if (!phone) return { padding: [60, 60] };
+    if (!phone) return { paddingTopLeft: [CARD_EDGE + 40, 40], paddingBottomRight: [50, 40] };
     const s = snap === "full" ? "half" : snap;
     if (s !== snap) setSnap(s);
     return { paddingTopLeft: [40, 40], paddingBottomRight: [40, stops[s] + 30] };
@@ -119,7 +144,8 @@ export default function App() {
 
   const { data, error } = useJsonData<NetworkData>("/data/boulder-bikenet/network.json");
   const [showNetwork, setShowNetwork] = useState(false); // Advanced: every recommendation on the map
-  const [advOpen, setAdvOpen] = useState(false);
+  const [pane, setPane] = useState<Pane>("main");
+  const togglePane = (p: Pane) => setPane((cur) => (cur === p ? "main" : p));
   const [view, setViewRaw] = useState<NetworkView>(INITIAL_VIEW);
   const [selected, setSelected] = useState<number | null>(null); // geometry index of the highlighted rec
   const setView = (v: NetworkView) => {
@@ -217,7 +243,8 @@ export default function App() {
   const [map, setMap] = useState<L.Map | null>(null);
   useEffect(() => {
     if (!mapDiv.current) return;
-    const m = L.map(mapDiv.current, { preferCanvas: true, zoomControl: true }).setView([40.015, -105.255], 13);
+    const m = L.map(mapDiv.current, { preferCanvas: true, zoomControl: false }).setView([40.015, -105.255], 13);
+    L.control.zoom({ position: "bottomright" }).addTo(m); // the card covers the top-left corner
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       attribution: "Tiles &copy; Esri | Data &copy; OpenStreetMap contributors, City of Boulder",
       maxZoom: 19,
@@ -241,7 +268,9 @@ export default function App() {
   // The whole plan on the map: from Advanced, and while a method's "how it works" card is open (the route
   // and its pins step aside for the card)
   const routeShown = explaining === null;
-  useNetworkLayers(map, data, view, selected, showNetwork || !routeShown, inspect, select, tourN);
+  // Before a ride is plotted the map shows the plan at a glance: lines only, taps still drop pins
+  const glance = routeShown && !showNetwork && !(pins[0] && pins[1]);
+  useNetworkLayers(map, data, view, selected, showNetwork || !routeShown || glance, inspect, select, tourN, glance);
   useSeedLayer(map, data, seedStage, view.mi);
   useFixLayer(map, data, fixStage);
   useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
@@ -279,8 +308,10 @@ export default function App() {
     setSlot(i, p ? p.ll : null, p?.label);
     if (p) frame(i ? pins[0] : p.ll, i ? p.ll : pins[1]);
   };
-  const example = (i: number) => {
-    const x = EXAMPLES[i];
+  // "Try an example" steps through the example rides
+  const exampleN = useRef(0);
+  const example = () => {
+    const x = EXAMPLES[exampleN.current++ % EXAMPLES.length];
     setSlot(0, x.la, x.a);
     setSlot(1, x.lb, x.b);
     frame(x.la, x.lb);
@@ -434,6 +465,32 @@ export default function App() {
     else fitCity();
   };
   useEffect(() => () => cancelAnimationFrame(anim.current), []);
+  useLayoutEffect(() => measurePeek.current(), [routes, planOn, profile, pane, notes, explaining, graphStatus]);
+  // Frame the town once the map exists (the card covers part of it on desktop)
+  const framed = useRef(false);
+  useEffect(() => {
+    if (!map || framed.current || !rootH) return;
+    framed.current = true;
+    fitCity();
+  });
+  // Esc leaves ⓘ and ⚙ (the explainer and notes handle their own)
+  useEffect(() => {
+    if (pane === "main" || notes || explaining !== null) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPane("main");
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pane, notes, explaining]);
+  const legend = glance && data && (
+    <div className="bbn-maplegend">
+      <div><i className="bbn-sw" style={{ background: CLASS_COLOR.protected }} />Protected paths today</div>
+      {(!isGrow(view.tool) || view.mi > 0) && (
+        <div>
+          <i className="bbn-sw bbn-sw-thick" style={{ background: REC_COLOR }} />
+          {isGrow(view.tool) ? `Suggested: the next ${view.mi} mi` : `Suggested: ${TOOLS[view.tool].label.toLowerCase()}`}
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div ref={rootRef} className="bbn-root" style={{ "--bbn-sheet-h": `${sheetH}px` } as React.CSSProperties}>
@@ -449,7 +506,17 @@ export default function App() {
           <i />
         </button>
         <div className="bbn-panel-body">
-          <h1>Boulder's bike network</h1>
+          <div className="bbn-title">
+            <h1>Boulder's bike network</h1>
+            <button className={`bbn-icon${pane === "about" ? " on" : ""}`} aria-label="About this map" aria-pressed={pane === "about"}
+              title="About this map" onClick={() => togglePane("about")}>
+              <InfoIcon />
+            </button>
+            <button className={`bbn-icon${pane === "settings" ? " on" : ""}`} aria-label="Settings" aria-pressed={pane === "settings"}
+              title="Settings" onClick={() => togglePane("settings")}>
+              <GearIcon />
+            </button>
+          </div>
           {notes && data ? (
             <Notes data={data} focus={notes.focus} close={() => setNotes(null)} />
           ) : explaining !== null && data ? (
@@ -462,77 +529,78 @@ export default function App() {
               notes={(focus) => setNotes({ focus })}
               data={data}
             />
-          ) : (
-          <>
-          <p className="bbn-muted">
-            Boulder is consistently ranked among the most bike-friendly cities in the US. How does your ride look today, and
-            how would it change if the city built where{" "}
-            <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning
-            tools from Copenhagen, suggest? Click any line or spot to open it in Google Street View.
-          </p>
-          {error && <div className="bbn-empty">Couldn't load the map data. Reload to try again.</div>}
-          <RoutePanel
-            status={graphStatus}
-            classes={graph?.D.classes ?? []}
-            routes={routes}
-            places={places}
-            pins={pins}
-            labels={labels}
-            setPin={pickPlace}
-            swap={swap}
-            locate={locate}
-            locateMsg={locateMsg}
-            example={example}
-            profile={profile}
-            fromRef={fromRef}
-            plan={{
-              on: planOn,
-              setOn: setPlanOn,
-              data: data ?? null,
-              view,
-              set: (patch) => setView({ ...view, ...patch }),
-              today,
-              feats: allRecs,
-              inPlan,
-              firstK,
-              used,
-            } satisfies PlanInfo}
-          />
-          <details className="bbn-adv" open={advOpen} onToggle={(e) => setAdvOpen(e.currentTarget.open)}>
-            <summary>Advanced</summary>
-            <RouteOptions
-              routes={routes}
-              profile={profile}
-              setProfile={setProfile}
-              ghosts={ghosts}
-              setGhosts={setGhosts}
-              sidewalkPref={sidewalkPref}
-              setSidewalkPref={setSidewalkPref}
-              planOn={planOn}
-            />
-            {data && (
-              <NetworkPanel
-                data={data}
-                view={view}
-                setView={setView}
-                selected={selected}
-                onPick={pick}
-                explain={explain}
-                notes={() => setNotes({ focus: null })}
-                show={showNetwork}
-                setShow={(on) => {
-                  setShowNetwork(on);
-                  if (!on) setSelected(null);
-                }}
+          ) : pane === "about" ? (
+            <>
+              <About notes={() => setNotes({ focus: null })} />
+              <button className="bbn-btn" onClick={() => setPane("main")}>Done</button>
+            </>
+          ) : pane === "settings" ? (
+            <div className="bbn-settings">
+              <RouteOptions
+                routes={routes}
+                profile={profile}
+                setProfile={setProfile}
+                ghosts={ghosts}
+                setGhosts={setGhosts}
+                sidewalkPref={sidewalkPref}
+                setSidewalkPref={setSidewalkPref}
+                planOn={planOn}
               />
-            )}
-          </details>
-          </>
+              {data && (
+                <NetworkPanel
+                  data={data}
+                  view={view}
+                  setView={setView}
+                  selected={selected}
+                  onPick={pick}
+                  explain={explain}
+                  notes={() => setNotes({ focus: null })}
+                  show={showNetwork}
+                  setShow={(on) => {
+                    setShowNetwork(on);
+                    if (!on) setSelected(null);
+                  }}
+                />
+              )}
+              <button className="bbn-btn" onClick={() => setPane("main")}>Done</button>
+            </div>
+          ) : (
+            <>
+              {error && <div className="bbn-empty">Couldn't load the map data. Reload to try again.</div>}
+              <RoutePanel
+                status={graphStatus}
+                classes={graph?.D.classes ?? []}
+                routes={routes}
+                places={places}
+                pins={pins}
+                labels={labels}
+                setPin={pickPlace}
+                swap={swap}
+                locate={locate}
+                locateMsg={locateMsg}
+                example={example}
+                profile={profile}
+                fromRef={fromRef}
+                plan={{
+                  on: planOn,
+                  setOn: setPlanOn,
+                  data: data ?? null,
+                  view,
+                  set: (patch) => setView({ ...view, ...patch }),
+                  today,
+                  feats: allRecs,
+                  inPlan,
+                  firstK,
+                  used,
+                } satisfies PlanInfo}
+              />
+            </>
           )}
         </div>
       </aside>
       <div className="bbn-mapwrap">
         <div ref={mapDiv} className="bbn-map" />
+        {legend}
         {photo && <StreetViewPanel map={map} target={photo} onClose={() => setPhoto(null)} />}
       </div>
     </div>

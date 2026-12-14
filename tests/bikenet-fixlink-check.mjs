@@ -13,9 +13,9 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
-  await page.waitForSelector(".bbn-list li");
+  await page.getByRole("button", { name: "Settings" }).waitFor();
   const how = async (name) => {
-    await page.locator(".bbn-adv summary").click();
+    if (!(await page.locator(".bbn-settings").count())) await page.getByRole("button", { name: "Settings" }).click();
     await page.getByRole("button", { name }).click();
   };
   await how(/How close the gaps/);
@@ -41,7 +41,7 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   // Done keeps Fix selected; then Link's explainer
   await page.getByRole("button", { name: "Done" }).click();
   await page.waitForTimeout(600);
-  console.log(tag, "after Done:", flat(await page.locator(".bbn-rec").innerText()), "| list:", flat(await page.locator(".bbn-list li").first().innerText()));
+  console.log(tag, "after Done:", flat(await page.locator(".bbn-settings input[type=radio]:checked").evaluate((r) => r.parentElement.textContent)), "| list:", flat(await page.locator(".bbn-list li").first().innerText({ timeout: 500 }).catch(() => "(network list off)")));
   await how(/How connect isolated/);
   t0 = Date.now();
   for (const at of [600, 1600, 2200, 3200, 5400, 7000]) {
@@ -57,7 +57,7 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   await page.waitForTimeout(1500);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(1200);
-  console.log(tag, "after Esc:", flat(await page.locator(".bbn-rec").innerText()), "| tour open:", await page.locator(".bbn-tour").count());
+  console.log(tag, "after Esc:", flat(await page.locator(".bbn-settings input[type=radio]:checked").evaluate((r) => r.parentElement.textContent)), "| tour open:", await page.locator(".bbn-tour").count());
   await page.screenshot({ path: `${out}/link-${tag}-esc.png` });
   console.log(tag, "errors", errors);
 }
