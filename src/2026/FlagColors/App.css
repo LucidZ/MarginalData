@@ -1283,3 +1283,7 @@
     height: 36px;
   }
 }
+
+.flc-gray-table td:first-child {
+  text-transform: none;
+}

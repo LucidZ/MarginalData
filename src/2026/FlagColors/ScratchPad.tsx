@@ -7,6 +7,7 @@ import AccentSection from "./AccentSection";
 import PaletteSection from "./PaletteSection";
 import HistorySection from "./HistorySection";
 import CommitteeSection from "./CommitteeSection";
+import GraySection from "./GraySection";
 import FlagNav from "./Nav";
 import "./App.css";
 
@@ -62,6 +63,12 @@ function Pad({ d }: { d: FlagData }) {
         <h2>Flag by committee</h2>
         <Idea>Every color gets its fair share of area and every flag votes per pixel; place the colors so the most votes land on their own color.</Idea>
         <CommitteeSection d={d} />
+      </section>
+
+      <section className="flc-section">
+        <h2>Every flag in grayscale, averaged</h2>
+        <Idea>Desaturate all {d.N} flags (in their real colors, not the seven families) and average them into one gray flag.</Idea>
+        <GraySection d={d} />
       </section>
 
       <section className="flc-section">
