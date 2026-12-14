@@ -298,8 +298,12 @@ export default function App() {
   }, [map, setSlot]);
 
   // Frame whatever pins are set
+  // The last pins framed, until the user moves the map: if the phone sheet then grows (the ride card
+  // appears under From/To), those pins are framed again above the taller sheet
+  const lastFrame = useRef<{ a: LatLng | null; b: LatLng | null } | null>(null);
   const frame = (a: LatLng | null, b: LatLng | null) => {
     if (!map || !(a || b)) return;
+    lastFrame.current = { a, b };
     const pad = reveal();
     if (a && b) map.fitBounds(L.latLngBounds([a, b]), pad);
     else map.fitBounds(L.latLngBounds([(a ?? b)!, (a ?? b)!]), { ...pad, maxZoom: Math.max(map.getZoom(), 15) });
@@ -466,6 +470,23 @@ export default function App() {
   };
   useEffect(() => () => cancelAnimationFrame(anim.current), []);
   useLayoutEffect(() => measurePeek.current(), [routes, planOn, profile, pane, notes, explaining, graphStatus]);
+  useEffect(() => {
+    if (!map) return;
+    // The user took over the map (drag, pinch, wheel, zoom buttons); a tap that drops a pin changes the pins anyway
+    const forget = () => (lastFrame.current = null);
+    const el = map.getContainer();
+    el.addEventListener("pointerdown", forget);
+    el.addEventListener("wheel", forget, { passive: true });
+    return () => {
+      el.removeEventListener("pointerdown", forget);
+      el.removeEventListener("wheel", forget);
+    };
+  }, [map]);
+  useEffect(() => {
+    const f = lastFrame.current;
+    if (!phone || snap !== "peek" || !f || f.a !== pins[0] || f.b !== pins[1]) return;
+    frame(f.a, f.b);
+  }, [stops.peek]); // eslint-disable-line react-hooks/exhaustive-deps
   // Frame the town once the map exists (the card covers part of it on desktop)
   const framed = useRef(false);
   useEffect(() => {
