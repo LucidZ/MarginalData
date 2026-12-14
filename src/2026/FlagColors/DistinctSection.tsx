@@ -38,7 +38,8 @@ function distinctMaps(d: FlagData) {
   return { global, win, rarest };
 }
 
-export default function DistinctSection({ d }: { d: FlagData }) {
+// simple: points only, no measure toggle and no rarest-color inset.
+export default function DistinctSection({ d, simple }: { d: FlagData; simple?: boolean }) {
   const L = useMemo(() => distinctMaps(d), [d]);
   const [mode, setMode] = useState<Measure>("points");
   const pins = usePin({ x: 0.1, y: 0.12 });
@@ -54,7 +55,7 @@ export default function DistinctSection({ d }: { d: FlagData }) {
       }
       ctx.putImageData(img, 0, 0);
     },
-    [L, mode, rgb]
+    [L, mode, rgb],
   );
   const paintRarest = useCallback(
     (ctx: CanvasRenderingContext2D) => {
@@ -65,7 +66,7 @@ export default function DistinctSection({ d }: { d: FlagData }) {
       }
       ctx.putImageData(img, 0, 0);
     },
-    [L, rgb]
+    [L, rgb],
   );
 
   const px = pixelAt(pins.pt);
@@ -88,17 +89,23 @@ export default function DistinctSection({ d }: { d: FlagData }) {
                   <i key={f} title={f} style={{ background: SWATCH[f] }} />
                 ))}
               </span>
-              <span>{mode === "points" ? "Color furthest above its usual share" : "Color with the highest multiple of its usual share"}</span>
+              <span>
+                {mode === "points"
+                  ? "Color furthest above its usual share"
+                  : "Color with the highest multiple of its usual share"}
+              </span>
             </div>
-            <Seg
-              label="Measure"
-              value={mode}
-              onChange={setMode}
-              options={[
-                ["points", "Points above usual"],
-                ["times", "Times usual"],
-              ]}
-            />
+            {!simple && (
+              <Seg
+                label="Measure"
+                value={mode}
+                onChange={setMode}
+                options={[
+                  ["points", "Points above usual"],
+                  ["times", "Times usual"],
+                ]}
+              />
+            )}
           </div>
         </div>
         <aside className="flc-panel" aria-live="polite">
@@ -125,15 +132,17 @@ export default function DistinctSection({ d }: { d: FlagData }) {
           <FlagList d={d} items={by[sel].map((i) => ({ i }))} />
         </aside>
       </div>
-      <div className="flc-aside-note">
-        <PaintedCanvas paint={paintRarest} className="flc-inset" />
-        <p>
-          Taken literally, "the rarest color at each spot" is just this: orange nearly everywhere. Orange is on so few flags
-          ({d.flags.filter((f) => f.share[1] > 0.01).length} of {d.N}) that it is the least common color almost anywhere it
-          shows up at all. Comparing each color with its usual share, as above, asks the fairer question: which color is
-          unusually common <em>here</em>?
-        </p>
-      </div>
+      {!simple && (
+        <div className="flc-aside-note">
+          <PaintedCanvas paint={paintRarest} className="flc-inset" />
+          <p>
+            Taken literally, "the rarest color at each spot" is just this: orange nearly everywhere. Orange is on so few flags (
+            {d.flags.filter((f) => f.share[1] > 0.01).length} of {d.N}) that it is the least common color almost anywhere it shows
+            up at all. Comparing each color with its usual share, as above, asks the fairer question: which color is unusually
+            common <em>here</em>?
+          </p>
+        </div>
+      )}
     </>
   );
 }
