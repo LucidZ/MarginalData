@@ -181,7 +181,7 @@ export default function HeroChart({ profiles, span, season: cur, pins, showTrail
             </text>
           ))}
           <text className="i70w-direct" x={m.left + 6} y={m.top + 14}>
-            ↑ Westbound, to the mountains{isDrift(cur) && "*"}
+            ↑ Westbound, toward the mountains{isDrift(cur) && "*"}
           </text>
           {isDrift(cur) && (
             <text className="i70w-direct" x={m.left + 6} y={m.top + 30} style={{ fill: "var(--muted)" }}>
@@ -191,7 +191,7 @@ export default function HeroChart({ profiles, span, season: cur, pins, showTrail
             </text>
           )}
           <text className="i70w-direct" x={m.left + 6} y={height - m.bottom - 8}>
-            ↓ Eastbound, home
+            ↓ Eastbound, toward Denver
           </text>
           {showNet && (
             <g className="i70w-net-axis">

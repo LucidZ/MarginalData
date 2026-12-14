@@ -69,7 +69,7 @@ export default function HeroCurve() {
       <h1>The winter weekend, season by season</h1>
       <p className="i70w-intro">
         The average January–March day at the Eisenhower Tunnel, hour by hour. Above the line: cars heading west,
-        up to the mountains. Below: cars heading east, home to Denver. Press play to run it from 1996 to today.
+        up toward the mountains. Below: cars heading east, toward Denver. Press play to run it from 1996 to today.
         Earlier seasons stay behind as a faint trail; pinned seasons stay labeled.
       </p>
 

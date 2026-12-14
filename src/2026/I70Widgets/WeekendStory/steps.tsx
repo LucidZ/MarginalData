@@ -98,7 +98,7 @@ export const STEPS: Step[] = [
     text: (_, { first, label }) => (
       <>
         This was an average winter Saturday at the Eisenhower Tunnel in {label(first)}. Vehicles heading up into Summit County
-        above the line, and then heading towards Denver below it.
+        above the line, and then heading toward Denver below it.
       </>
     ),
   },
