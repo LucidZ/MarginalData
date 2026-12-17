@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FAMILIES, H, NONE, SWATCH, W, hex, pct, pixelAt, where, type Family, type FlagData } from "./data";
 import { FlagList, PaintedCanvas, Stage, usePin } from "./Stage";
 
@@ -108,7 +108,10 @@ export function ColorRows({ values, labels, sel, scale = 1, wide }: { values: nu
 
 // Cutoff slider for one color. Track runs 0..max share; it is painted the way
 // the map is (flat below the cutoff, the stretched ramp above), with min /
-// average / max ticks that snap the cutoff when clicked.
+// average / max ticks that snap the cutoff when clicked. The cutoff moves one
+// flag at a time, except that it can sit exactly on the (fractional) average:
+// "at least 35.1 flags" paints the same map as "at least 36", but the thumb and
+// label then line up with the avg tick.
 function CutSlider({ d, view, cut, avg, onChange }: { d: FlagData; view: Family; cut: number; avg: number; onChange: (v: number) => void }) {
   const c = d.counts[FAMILIES.indexOf(view)];
   const [lo, hi] = rangeOf(c);
@@ -118,15 +121,28 @@ function CutSlider({ d, view, cut, avg, onChange }: { d: FlagData; view: Family;
   const track = `linear-gradient(90deg, ${belowOf(view)} 0%, ${belowOf(view)} ${at(edge)}, ${ramp(edge)} ${at(edge)}, ${ramp(hi)} 100%)`;
   let shown = 0;
   for (const v of c) if (v >= cut) shown++;
+  const need = Math.ceil(cut);
+  const onAvg = cut === avg && !Number.isInteger(avg);
+  // Native step="any" so the thumb can rest on the average; drags and keys
+  // still land on whole flags.
+  const stepTo = (v: number) => onChange(Math.min(hi, Math.max(0, v)));
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    const up = e.key === "ArrowRight" || e.key === "ArrowUp";
+    const down = e.key === "ArrowLeft" || e.key === "ArrowDown";
+    if (!up && !down) return;
+    e.preventDefault();
+    stepTo(Math.ceil(cut) + (up ? 1 : -1));
+  };
   const ticks: [string, number, number][] = [
     ["min", lo, lo],
-    ["average", avg, Math.ceil(avg)],
+    ["average", avg, avg],
     ["max", hi, hi],
   ];
   return (
     <div className="flc-cut">
       <label className="flc-cut-label" htmlFor="flc-cut-input">
-        Colored where at least <b>{pct(cut / d.N, 1)}</b> of flags have {view}
+        Colored where at least <b>{need} of {d.N} flags</b> have {view}{" "}
+        ({onAvg ? `more than the ${pct(avg / d.N, 1)} average` : pct(need / d.N, 1)})
         <span className="flc-cut-area"> · {pct(shown / (W * H))} of the flag</span>
       </label>
       <div className="flc-cut-body">
@@ -136,10 +152,11 @@ function CutSlider({ d, view, cut, avg, onChange }: { d: FlagData; view: Family;
           type="range"
           min={0}
           max={hi}
-          step={1}
+          step="any"
           value={cut}
-          onChange={(e) => onChange(+e.target.value)}
-          aria-valuetext={`at least ${pct(cut / d.N, 1)} of flags`}
+          onChange={(e) => stepTo(Math.round(+e.target.value))}
+          onKeyDown={onKey}
+          aria-valuetext={`at least ${need} of ${d.N} flags`}
         />
         <div className="flc-cut-ticks">
           {ticks.map(([name, v, snap]) => (
@@ -166,7 +183,7 @@ export default function HeatSection({ d, notes }: { d: FlagData; notes?: Partial
   const [view, setView] = useState<View>("red");
   const avg = useMemo(() => averages(d), [d]);
   // One cutoff per color, each starting at that color's average.
-  const [cuts, setCuts] = useState<number[]>(() => avg.map((a) => Math.ceil(a)));
+  const [cuts, setCuts] = useState<number[]>(() => [...avg]);
   const pins = usePin({ x: 0.92, y: 0.12 });
   const top = useMemo(() => topColor(d), [d]);
   const vi = view === "top" ? -1 : FAMILIES.indexOf(view);
