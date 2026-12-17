@@ -22,9 +22,8 @@ import WeekendFinder from "./WeekendFinder";
 // compared with, gold = what the sentence points at.
 // Gameplan: .claude/i70-weekend-warrior-spec.md (main worktree).
 
-// Denver International Airport passengers a year (enplaned + deplaned): 1996, its first full year
-// (opened Feb 28, 1995), and 2025, the record. Airport passenger traffic reports, via flydenver.com.
-const DEN_PAX = { from: 1996, then: 32.3, to: 2025, now: 82.4 };
+/** The counter's first winter, the base year for the intro's population growth. */
+const FROM = 1996;
 
 const PHONE_QUERY = "(max-width: 720px)";
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -173,10 +172,9 @@ export default function WeekendStory() {
       </Link>
       <h1>How the ski weekend outgrew the weekend</h1>
       <p className="i70w-intro">
-        Since {DEN_PAX.from}, the first full winter after Denver International Airport opened, CDOT has counted every
-        vehicle through the Eisenhower Tunnel, hour by hour. In that time the City of Denver has grown{" "}
-        {Math.round(popGrowth(DEN_PAX.from).pct * 100)}% and the airport has gone from {Math.round(DEN_PAX.then)} million
-        passengers a year to {Math.round(DEN_PAX.now)} million. Here's how the drive to the ski areas changed with them.
+        Since {FROM}, CDOT has counted every vehicle through the Eisenhower Tunnel, hour by hour. In that time the City
+        of Denver has grown {Math.round(popGrowth(FROM).pct * 100)}%. Here's what thirty winters did to the drive up to
+        the ski areas.
       </p>
       {error && <p className="i70w-note">Couldn't load data: {error.message}</p>}
 
@@ -259,8 +257,7 @@ export default function WeekendStory() {
         the {storm?.station ?? "Dillon"} co-op station's (NOAA GHCN-Daily), Friday 8am to Tuesday 8am. In the weekend
         finder, each day's typical line averages the same weekday's ordinary days that month and year (complete, no
         flagged closure, not a holiday); snow is what fell from 8am that day to 8am the next. Population: City and County of Denver,
-        Census Bureau estimates via FRED, {DEN_PAX.from}–{popGrowth(DEN_PAX.from).latest}. Airport passengers: Denver International
-        Airport's passenger traffic reports, {DEN_PAX.from} and {DEN_PAX.to}. *Westbound {DRIFT_WB.from}–{DRIFT_WB.to} is
+        Census Bureau estimates via FRED, {FROM}–{popGrowth(FROM).latest}. *Westbound {DRIFT_WB.from}–{DRIFT_WB.to} is
         shown as recorded, but the counter's clock appears to have run up to 1¼ hours early until it was serviced in
         May 2010.
       </p>
