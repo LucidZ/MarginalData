@@ -26,6 +26,7 @@ export const MIN_GAIN = 0.005;
 export interface PlanInfo {
   on: boolean;
   setOn: (on: boolean) => void;
+  todayShown: boolean; // today's route drawn dashed and visibly off the planned one
   data: NetworkData | null;
   view: NetworkView;
   set: (patch: Partial<NetworkView>) => void;
@@ -205,6 +206,13 @@ export default function RoutePanel(props: Props) {
                     <span className="bbn-pct">{pct(m, R.m)}</span>
                   </div>
                 ))}
+              {/* Only when it shows: on the same streets the dashes hide under the route */}
+              {plan.on && plan.todayShown && (
+                <div>
+                  <i className="bbn-sw bbn-sw-dash" />
+                  Your route today
+                </div>
+              )}
             </div>
             {plan.on && T && <PlanDetails plan={plan} R={R} T={T} />}
             {R.by["shared path/sidewalk"] >= 50 && (

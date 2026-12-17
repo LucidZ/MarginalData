@@ -304,4 +304,12 @@ export class BikeGraph {
   edgeId(r: number): number {
     return r >= 0 ? r : -r - 1;
   }
+
+  /** Metres of route `a` on edges route `b` doesn't use. */
+  metresOff(a: RouteResult, b: RouteResult): number {
+    const onB = new Set(b.steps.map((r) => this.edgeId(r)));
+    let m = 0;
+    for (const r of a.steps) if (!onB.has(this.edgeId(r))) m += this.ELEN[this.edgeId(r)];
+    return m;
+  }
 }

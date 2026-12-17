@@ -453,6 +453,12 @@ html.bbn-shell .site-footer {
   height: 5px;
 }
 
+/* Matches today's route on the map: dark, short dashes */
+.bbn-legend .bbn-sw-dash {
+  height: 3px;
+  background: repeating-linear-gradient(90deg, #111 0 3px, transparent 3px 6px);
+}
+
 .bbn-pct {
   margin-left: auto;
   padding-left: 6px;

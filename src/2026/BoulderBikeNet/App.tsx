@@ -50,6 +50,8 @@ const GearIcon = () => (
 );
 
 const PHONE = "(max-width: 760px)";
+// Today's route has to leave the planned one for about a block before the legend names its dashed line
+const TODAY_OFF_MIN_M = 200;
 function useMedia(q: string) {
   const [on, setOn] = useState(() => window.matchMedia(q).matches);
   useEffect(() => {
@@ -162,7 +164,9 @@ export default function App() {
   const [labels, setLabels] = useState<[string, string]>(["", ""]);
   const [locateMsg, setLocateMsg] = useState("");
   const [profile, setProfile] = useState<ProfileId>("balanced");
-  const [ghosts, setGhosts] = useState(true);
+  // Dashed lines on the map: with the plan, today's route (on by default); without it, the other route styles (off)
+  const [showToday, setShowToday] = useState(true);
+  const [showStyles, setShowStyles] = useState(false);
   const [sidewalkPref, setSidewalkPref] = useState<SidewalkPref>("road");
   const [planOn, setPlanOn] = useState(false);
   const [explaining, setExplaining] = useState<ExplainStep | null>(null); // a method's "how it works" card
@@ -223,6 +227,12 @@ export default function App() {
       .filter((u) => u.hit);
   }, [graph, mask, planned, profile, allRecs, inPlan, recEdges]);
 
+  // How far today's route strays from the planned one: the dashed line only shows where it does
+  const todayOff = useMemo(() => {
+    const R = planned?.byProfile[profile], T = today?.byProfile[profile];
+    return graph && R && T ? graph.metresOff(T, R) : 0;
+  }, [graph, planned, today, profile]);
+
   // Pin edits. `label` defaults to the nearest address.
   const placesRef = useRef(places);
   placesRef.current = places;
@@ -276,7 +286,7 @@ export default function App() {
   useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
   usePins(map, pins, movePin, routeShown);
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, view).map((p) => data.geoms[p.g]) : null), [mask, data, view]);
-  useRouteLayers(map, graph, routes, profile, ghosts, pins, routeShown, inspect, mask, mask ? today : null, planGeoms);
+  useRouteLayers(map, graph, routes, profile, planOn ? showToday : showStyles, pins, routeShown, inspect, mask, mask ? today : null, planGeoms);
 
   // Empty-map clicks: drop pins (until there are two), otherwise offer Street View there
   const clickState = useRef({ routeShown, pins, graphStatus });
@@ -561,8 +571,8 @@ export default function App() {
                 routes={routes}
                 profile={profile}
                 setProfile={setProfile}
-                ghosts={ghosts}
-                setGhosts={setGhosts}
+                ghosts={planOn ? showToday : showStyles}
+                setGhosts={planOn ? setShowToday : setShowStyles}
                 sidewalkPref={sidewalkPref}
                 setSidewalkPref={setSidewalkPref}
                 planOn={planOn}
@@ -605,6 +615,7 @@ export default function App() {
                 plan={{
                   on: planOn,
                   setOn: setPlanOn,
+                  todayShown: showToday && todayOff >= TODAY_OFF_MIN_M,
                   data: data ?? null,
                   view,
                   set: (patch) => setView({ ...view, ...patch }),
