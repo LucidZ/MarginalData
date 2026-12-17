@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useFlagData, type FlagData } from "./data";
 import HeatSection, { type View } from "./HeatSection";
 import DistinctSection from "./DistinctSection";
+import RedSteps from "./RedSteps";
 import FlagNav from "./Nav";
 import Method from "./Method";
 import "./App.css";
@@ -13,9 +14,8 @@ const NOTES: Partial<Record<View, string>> = {
   yellow: "Yellow runs down the center column.",
   green: "Green sinks to the bottom.",
   blue: "Blue frames the edges, not the top.",
-  white: "White makes a plus: a band across the middle, a column down the center.",
+  white: "White makes a plus: a band across the middle, a column down the center. (On this map, lighter means more.)",
   black: "Black hugs the hoist.",
-  top: "Red is the most common color nearly everywhere.",
 };
 
 function Story({ d }: { d: FlagData }) {
@@ -23,7 +23,13 @@ function Story({ d }: { d: FlagData }) {
     <>
       <section className="flc-section">
         <h2>Where each color is over-represented</h2>
-        <HeatSection d={d} notes={NOTES} intro />
+        <p className="flc-text">Start with red.</p>
+        <RedSteps d={d} />
+        <p className="flc-text">
+          Every color below opens the way the third map does: shaded only where it beats its own average. Pick a color, or drag
+          the slider down to see every spot.
+        </p>
+        <HeatSection d={d} notes={NOTES} noTop />
       </section>
 
       <section className="flc-section">

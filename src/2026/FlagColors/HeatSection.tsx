@@ -23,7 +23,7 @@ const belowOf = (f: Family) => BELOW[f] ?? "#ffffff";
 
 // Shading is always stretched over the color's own min..max, whatever the
 // cutoff, so moving the slider changes only which spots count, not their shade.
-function shadeAt(view: Family, a: number): [number, number, number] {
+export function shadeAt(view: Family, a: number): [number, number, number] {
   const col = hex(SWATCH[view]);
   const b = hex(baseOf(view));
   return [0, 1, 2].map((k) => Math.round(b[k] + (col[k] - b[k]) * a)) as [number, number, number];
@@ -153,9 +153,17 @@ function CutSlider({ d, view, cut, avg, onChange }: { d: FlagData; view: Family;
   return (
     <div className="flc-cut">
       <label className="flc-cut-label" htmlFor="flc-cut-input">
-        Colored where at least <b>{need} of {d.N} flags</b> have {view}{" "}
-        ({onAvg ? `more than the ${pct(avg / d.N, 1)} average` : pct(need / d.N, 1)})
-        <span className="flc-cut-area"> · {pct(shown / (W * H))} of the flag</span>
+        {need <= lo ? (
+          <>
+            Every spot shaded: {view} is on at least <b>{lo} of {d.N} flags</b> everywhere ({pct(lo / d.N, 1)})
+          </>
+        ) : (
+          <>
+            Colored where at least <b>{need} of {d.N} flags</b> have {view}{" "}
+            ({onAvg ? `more than the ${pct(avg / d.N, 1)} average` : pct(need / d.N, 1)})
+            <span className="flc-cut-area"> · {pct(shown / (W * H))} of the flag</span>
+          </>
+        )}
       </label>
       <div className="flc-cut-body">
         <div className="flc-cut-track" style={{ background: track }} />
@@ -190,26 +198,9 @@ function CutSlider({ d, view, cut, avg, onChange }: { d: FlagData; view: Family;
   );
 }
 
-// How to read the map for the view picked, worked through with that color's own
-// usual share. White's map runs the other way (lighter = more, charcoal = fewer).
-function HowToRead({ view, share }: { view: View; share: number }) {
-  if (view === "top") return <>Each spot shows the color the most flags have there. Red wins nearly everywhere because it is the most common color overall.</>;
-  const s = pct(share, share < 0.05 ? 1 : 0);
-  const name = view[0].toUpperCase() + view.slice(1);
-  const read =
-    view === "white"
-      ? "Lit spots beat that expectation, and the lighter the spot, the more flags. Charcoal spots fall short."
-      : "Shaded spots beat that expectation, and the darker the spot, the more flags. White spots fall short.";
-  return (
-    <>
-      {name} covers {s} of all flag area, so you'd expect {view} on {s} of flags at any spot. {read}
-    </>
-  );
-}
-
-// intro: show the how-to-read caption above the figure, following the view.
 // notes: an optional caption per view, shown under the map for the view picked.
-export default function HeatSection({ d, notes, intro }: { d: FlagData; notes?: Partial<Record<View, ReactNode>>; intro?: boolean }) {
+// noTop: hide the "Top color" tab (raw counts, no comparison with the average).
+export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: Partial<Record<View, ReactNode>>; noTop?: boolean }) {
   const [view, setView] = useState<View>("red");
   const avg = useMemo(() => averages(d), [d]);
   const scale = useMemo(() => barScale(d), [d]);
@@ -231,11 +222,6 @@ export default function HeatSection({ d, notes, intro }: { d: FlagData; notes?: 
 
   return (
     <>
-      {intro && (
-        <p className="flc-text" aria-live="polite">
-          <HowToRead view={view} share={vi < 0 ? 0 : avg[vi] / d.N} />
-        </p>
-      )}
       <div className="flc-figure">
         <div className="flc-main">
           <Stage paint={paint} pins={pins} label="Heatmap of where this color appears across all flags." />
@@ -249,7 +235,7 @@ export default function HeatSection({ d, notes, intro }: { d: FlagData; notes?: 
             )}
           </div>
           <div className="flc-tabs">
-            {[...FAMILIES, "top" as const].map((v, t) => (
+            {[...FAMILIES, "top" as const].map((v, t) => noTop && v === "top" ? null : (
               <button key={v} className="flc-tab" aria-pressed={v === view} onClick={() => setView(v)}>
                 <PaintedCanvas paint={tabPaints[t]} />
                 <span>{v === "top" ? "Top color" : v}</span>

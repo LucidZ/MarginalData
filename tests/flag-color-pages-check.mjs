@@ -1,5 +1,5 @@
 // Smoke test for the three flag-color pages (/2026/FlagColorPropensity,
-// /2026/FlagColorPalettes, /2026/FlagScratchPad): top-color tab, a full game
+// /2026/FlagColorPalettes, /2026/FlagScratchPad): red three-step panels, top-color tab (scratch pad), a full game
 // round, grid hover + "Every shade", no sideways scroll on a phone, the old
 // /2026/FlagColors link redirecting, no console errors.
 //   node tests/flag-color-pages-check.mjs <base_url> <shot_dir>
@@ -13,9 +13,13 @@ const b = await chromium.launch();
 const errs = [];
 const page = async (vp) => { const p = await b.newPage({ viewport: vp }); p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type()==="error" && errs.push(m.text())); return p; };
 let p = await page({ width: 1300, height: 1000 });
-await p.goto(base + "/2026/FlagColorPropensity"); await p.waitForSelector(".flc-tab");
+await p.goto(base + "/2026/FlagColorPropensity"); await p.waitForSelector(".flc-steps canvas");
+await (await p.$(".flc-steps")).screenshot({ path: `${out}/prop-red-steps.png` });
+console.log("propensity tabs:", await p.$$eval(".flc-tab", b => b.length)); // 7: Top color hidden here
+// Top color tab lives on the scratch pad's heatmap
+await p.goto(base + "/2026/FlagScratchPad"); await p.waitForSelector(".flc-tab");
 await p.$$eval(".flc-tab", b => b[7].click()); await p.waitForTimeout(200);
-await (await p.$(".flc-figure")).screenshot({ path: `${out}/prop-top.png` });
+await (await p.$(".flc-figure")).screenshot({ path: `${out}/scratch-top.png` });
 await p.goto(base + "/2026/FlagColorPalettes"); await p.waitForSelector(".flc-game-choice");
 const g = await p.$(".flc-game"); await g.scrollIntoViewIfNeeded();
 await p.click(".flc-game-choice >> nth=0"); await p.waitForTimeout(400);
