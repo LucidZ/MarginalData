@@ -26,28 +26,32 @@ export default function RedSteps({ d }: { d: FlagData }) {
   );
   const paintAbove = useCallback((ctx: CanvasRenderingContext2D) => paintHeat(ctx, d, "red", avg, NO_TOP), [d, avg]);
 
-  const a = pct(avg / d.N, 1);
+  // Captions count flags, not percentages: "red on 59 flags" can only mean one
+  // thing, "a spot is 30.1%" can't. The even-spread count is fractional (58.7),
+  // so "about" rounds it; the blank-spot cutoff is the next whole flag up.
+  const about = Math.round(avg);
+  const need = Math.ceil(avg);
   return (
     <div className="flc-steps">
       <figure>
         <PaintedCanvas paint={paintAll} className="flc-inset" />
         <figcaption>
-          <b>Where flags are red.</b> The darker the spot, the more flags: {pct(hi / d.N, 1)} at the darkest, {pct(lo / d.N, 1)} at the
+          <b>Where flags are red.</b> Each spot shows how many of the {d.N} flags are red there: {hi} at the darkest, {lo} at the
           palest. The faint cross in the corner is the Union Jack, from just four flags: Australia, Fiji, New Zealand and Tuvalu.
         </figcaption>
       </figure>
       <figure>
         <PaintedCanvas paint={paintEven} className="flc-inset" />
         <figcaption>
-          <b>If red were spread evenly.</b> Red is the most common flag color, covering {a} of all flag area. Spread evenly,
-          every spot would be {a}.
+          <b>If red were spread evenly.</b> All the red on all {d.N} flags adds up to {pct(avg / d.N, 1)} of their area. Spread
+          that evenly over the flag, and every spot would be red on about {about} flags.
         </figcaption>
       </figure>
       <figure>
         <PaintedCanvas paint={paintAbove} className="flc-inset" />
         <figcaption>
-          <b>Where red beats that.</b> Spots below {a} go blank. What's left is where red gathers: the fly end, and the Union
-          Jack.
+          <b>Where red beats that.</b> Spots red on fewer than {need} flags go blank. What's left is where red is
+          over-represented: the fly end, and the Union Jack.
         </figcaption>
       </figure>
     </div>
