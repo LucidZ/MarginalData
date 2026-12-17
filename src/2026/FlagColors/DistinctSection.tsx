@@ -92,7 +92,7 @@ export default function DistinctSection({ d, simple }: { d: FlagData; simple?: b
               </span>
               <span>
                 {mode === "points"
-                  ? "Color furthest above its usual share"
+                  ? "Color furthest above its even spread"
                   : "Color with the highest multiple of its usual share"}
               </span>
             </div>

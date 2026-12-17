@@ -33,8 +33,8 @@ function Story({ d }: { d: FlagData }) {
       </section>
 
       <section className="flc-section">
-        <h2>The most distinctive color at each spot</h2>
-        <p className="flc-text">Each spot takes the color most over-represented there, and together they make a flag of their own.</p>
+        <h2>The most over-represented color at each spot</h2>
+        <p className="flc-text">Do the same for all seven colors, and give each spot to the one furthest above its even spread.</p>
         <DistinctSection d={d} simple />
       </section>
 
