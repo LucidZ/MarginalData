@@ -453,6 +453,20 @@
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
 
+/* Average tick: a thin dark line a little taller than the track. */
+.flc-track {
+  position: relative;
+}
+
+.flc-track-avg {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+
 .flc-row-val {
   text-align: right;
   font-variant-numeric: tabular-nums;

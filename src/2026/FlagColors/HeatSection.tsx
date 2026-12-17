@@ -16,10 +16,10 @@ export function rangeOf(c: Uint16Array): [number, number] {
   return [lo, hi];
 }
 
-// Spots below the cutoff go flat; the white map's ramp runs from a dark base, so
-// its "below" is darker still.
+// Spots below the cutoff go flat: plain white, like empty space. The white map's
+// ramp runs from a dark base up to white, so its "below" is charcoal instead.
 const BELOW: Partial<Record<Family, string>> = { white: "#34373c" };
-const belowOf = (f: Family) => BELOW[f] ?? "#f3f3f1";
+const belowOf = (f: Family) => BELOW[f] ?? "#ffffff";
 
 // Shading is always stretched over the color's own min..max, whatever the
 // cutoff, so moving the slider changes only which spots count, not their shade.
@@ -90,14 +90,26 @@ export function atPixel(d: FlagData, p: number) {
   return { k, by };
 }
 
-export function ColorRows({ values, labels, sel, scale = 1, wide }: { values: number[]; labels: string[]; sel: number; scale?: number; wide?: boolean }) {
+// Where the per-spot bars top out: the highest share any color reaches at any
+// spot, rounded up to the next 10% (red's 41.5% -> 50%), so the bars move
+// visibly as the pin moves instead of all sitting in the left half.
+export function barScale(d: FlagData): number {
+  let hi = 0;
+  for (const c of d.counts) hi = Math.max(hi, rangeOf(c)[1]);
+  return Math.ceil((10 * hi) / d.N) / 10;
+}
+
+// avg: optional tick per color (its share of all flag area), on the same scale.
+export function ColorRows({ values, labels, sel, scale = 1, avg, wide }: { values: number[]; labels: string[]; sel: number; scale?: number; avg?: number[]; wide?: boolean }) {
+  const at = (v: number) => `${Math.min(100, (100 * v) / scale)}%`;
   return (
     <div className={wide ? "flc-rows is-wide" : "flc-rows"}>
       {FAMILIES.map((f, j) => (
         <div key={f} className={j === sel ? "flc-row is-sel" : "flc-row"}>
           <span className="flc-row-name">{f}</span>
           <span className="flc-track">
-            <b style={{ width: `${Math.min(100, (100 * values[j]) / scale)}%`, background: SWATCH[f] }} />
+            <b style={{ width: at(values[j]), background: SWATCH[f] }} />
+            {avg && <i className="flc-track-avg" style={{ left: at(avg[j]) }} />}
           </span>
           <span className="flc-row-val">{labels[j]}</span>
         </div>
@@ -178,10 +190,29 @@ function CutSlider({ d, view, cut, avg, onChange }: { d: FlagData; view: Family;
   );
 }
 
+// How to read the map for the view picked, worked through with that color's own
+// usual share. White's map runs the other way (lighter = more, charcoal = fewer).
+function HowToRead({ view, share }: { view: View; share: number }) {
+  if (view === "top") return <>Each spot shows the color the most flags have there. Red wins nearly everywhere because it is the most common color overall.</>;
+  const s = pct(share, share < 0.05 ? 1 : 0);
+  const name = view[0].toUpperCase() + view.slice(1);
+  const read =
+    view === "white"
+      ? "Lit spots beat that expectation, and the lighter the spot, the more flags. Charcoal spots fall short."
+      : "Shaded spots beat that expectation, and the darker the spot, the more flags. White spots fall short.";
+  return (
+    <>
+      {name} covers {s} of all flag area, so you'd expect {view} on {s} of flags at any spot. {read}
+    </>
+  );
+}
+
+// intro: show the how-to-read caption above the figure, following the view.
 // notes: an optional caption per view, shown under the map for the view picked.
-export default function HeatSection({ d, notes }: { d: FlagData; notes?: Partial<Record<View, ReactNode>> }) {
+export default function HeatSection({ d, notes, intro }: { d: FlagData; notes?: Partial<Record<View, ReactNode>>; intro?: boolean }) {
   const [view, setView] = useState<View>("red");
   const avg = useMemo(() => averages(d), [d]);
+  const scale = useMemo(() => barScale(d), [d]);
   // One cutoff per color, each starting at that color's average.
   const [cuts, setCuts] = useState<number[]>(() => [...avg]);
   const pins = usePin({ x: 0.92, y: 0.12 });
@@ -199,44 +230,52 @@ export default function HeatSection({ d, notes }: { d: FlagData; notes?: Partial
   const sel = view === "top" ? k.indexOf(Math.max(...k)) : vi;
 
   return (
-    <div className="flc-figure">
-      <div className="flc-main">
-        <Stage paint={paint} pins={pins} label="Heatmap of where this color appears across all flags." />
-        <div className="flc-under">
-          {view !== "top" ? (
-            <CutSlider d={d} view={view} cut={cut} avg={avg[vi]} onChange={setCut} />
-          ) : (
-            <div className="flc-legend">
-              <span>Most common color at each spot</span>
-            </div>
+    <>
+      {intro && (
+        <p className="flc-text" aria-live="polite">
+          <HowToRead view={view} share={vi < 0 ? 0 : avg[vi] / d.N} />
+        </p>
+      )}
+      <div className="flc-figure">
+        <div className="flc-main">
+          <Stage paint={paint} pins={pins} label="Heatmap of where this color appears across all flags." />
+          <div className="flc-under">
+            {view !== "top" ? (
+              <CutSlider d={d} view={view} cut={cut} avg={avg[vi]} onChange={setCut} />
+            ) : (
+              <div className="flc-legend">
+                <span>Most common color at each spot</span>
+              </div>
+            )}
+          </div>
+          <div className="flc-tabs">
+            {[...FAMILIES, "top" as const].map((v, t) => (
+              <button key={v} className="flc-tab" aria-pressed={v === view} onClick={() => setView(v)}>
+                <PaintedCanvas paint={tabPaints[t]} />
+                <span>{v === "top" ? "Top color" : v}</span>
+              </button>
+            ))}
+          </div>
+          {notes?.[view] && (
+            <p className="flc-note" aria-live="polite">
+              {notes[view]}
+            </p>
           )}
         </div>
-        <div className="flc-tabs">
-          {[...FAMILIES, "top" as const].map((v, t) => (
-            <button key={v} className="flc-tab" aria-pressed={v === view} onClick={() => setView(v)}>
-              <PaintedCanvas paint={tabPaints[t]} />
-              <span>{v === "top" ? "Top color" : v}</span>
-            </button>
-          ))}
-        </div>
-        {notes?.[view] && (
-          <p className="flc-note" aria-live="polite">
-            {notes[view]}
-          </p>
-        )}
+        <aside className="flc-panel" aria-live="polite">
+          <div className="flc-where">{where(pins.pt.x, pins.pt.y)}</div>
+          <p className="flc-hint">{pins.pinned ? "Pinned. Click or tap the flag to move it." : "Click to pin this spot."}</p>
+          <div className="flc-stack" aria-hidden="true">
+            {FAMILIES.map((f, j) => (k[j] ? <i key={f} style={{ width: `${(100 * k[j]) / d.N}%`, background: SWATCH[f] }} /> : null))}
+          </div>
+          <ColorRows values={k.map((v) => v / d.N)} labels={k.map((v) => pct(v / d.N))} sel={sel} scale={scale} avg={avg.map((v) => v / d.N)} />
+          <p className="flc-small">Bars run 0 to {pct(scale)}. Tick: that color's share of all flag area.</p>
+          <h3 className="flc-who">
+            {k[sel]} of {d.N} flags have {FAMILIES[sel]} here
+          </h3>
+          <FlagList d={d} items={by[sel].map((i) => ({ i }))} />
+        </aside>
       </div>
-      <aside className="flc-panel" aria-live="polite">
-        <div className="flc-where">{where(pins.pt.x, pins.pt.y)}</div>
-        <p className="flc-hint">{pins.pinned ? "Pinned. Click or tap the flag to move it." : "Click to pin this spot."}</p>
-        <div className="flc-stack" aria-hidden="true">
-          {FAMILIES.map((f, j) => (k[j] ? <i key={f} style={{ width: `${(100 * k[j]) / d.N}%`, background: SWATCH[f] }} /> : null))}
-        </div>
-        <ColorRows values={k.map((v) => v / d.N)} labels={k.map((v) => pct(v / d.N))} sel={sel} />
-        <h3 className="flc-who">
-          {k[sel]} of {d.N} flags have {FAMILIES[sel]} here
-        </h3>
-        <FlagList d={d} items={by[sel].map((i) => ({ i }))} />
-      </aside>
-    </div>
+    </>
   );
 }

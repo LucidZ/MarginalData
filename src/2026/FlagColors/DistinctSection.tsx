@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { FAMILIES, H, SWATCH, W, hex, pct, pixelAt, where, type FlagData } from "./data";
-import { ColorRows, atPixel } from "./HeatSection";
+import { ColorRows, atPixel, barScale } from "./HeatSection";
 import { FlagList, PaintedCanvas, Seg, Stage, usePin } from "./Stage";
 
 // Two ways to ask "which color is unusually common here?", both against each
@@ -41,6 +41,7 @@ function distinctMaps(d: FlagData) {
 // simple: points only, no measure toggle and no rarest-color inset.
 export default function DistinctSection({ d, simple }: { d: FlagData; simple?: boolean }) {
   const L = useMemo(() => distinctMaps(d), [d]);
+  const scale = useMemo(() => barScale(d), [d]);
   const [mode, setMode] = useState<Measure>("points");
   const pins = usePin({ x: 0.1, y: 0.12 });
   const rgb = useMemo(() => FAMILIES.map((f) => hex(SWATCH[f])), []);
@@ -120,11 +121,13 @@ export default function DistinctSection({ d, simple }: { d: FlagData; simple?: b
             values={local}
             labels={local.map((v, j) => `${pct(v)} · ${mode === "points" ? signed(points[j]) : `${lifts[j].toFixed(1)}×`}`)}
             sel={sel}
+            scale={scale}
+            avg={L.global}
             wide
           />
           <p className="flc-small">
-            Bars: share of flags with that color here. {mode === "points" ? "Points: above or below" : "×: compared with"} its
-            share of all flag area.
+            Bars: share of flags with that color here, 0 to {pct(scale)}. Tick: its share of all flag area.{" "}
+            {mode === "points" ? "Points: how far the bar ends past the tick." : "×: the bar divided by the tick."}
           </p>
           <h3 className="flc-who">
             {k[sel]} flags have {FAMILIES[sel]} here

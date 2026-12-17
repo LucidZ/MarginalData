@@ -22,14 +22,13 @@ function Story({ d }: { d: FlagData }) {
   return (
     <>
       <section className="flc-section">
-        <h2>Where each color piles up</h2>
-        <p className="flc-text">Darker means more flags have that color there; gray means less than that color's average.</p>
-        <HeatSection d={d} notes={NOTES} />
+        <h2>Where each color is over-represented</h2>
+        <HeatSection d={d} notes={NOTES} intro />
       </section>
 
       <section className="flc-section">
         <h2>The most distinctive color at each spot</h2>
-        <p className="flc-text">Each spot takes the color most above its usual share, and the stack becomes a flag of its own.</p>
+        <p className="flc-text">Each spot takes the color most over-represented there, and together they make a flag of their own.</p>
         <DistinctSection d={d} simple />
       </section>
 
@@ -50,8 +49,8 @@ export default function FlagColorPropensity() {
     <div className="flc-root">
       <FlagNav here="/2026/FlagColorPropensity" />
       <header className="flc-header">
-        <h1>Where the Colors Sit on 195 National Flags</h1>
-        <p>Stack every national flag on top of each other. Does blue float to the top like sky, and green sink like land?</p>
+        <h1>Do colors gravitate to certain parts of a flag?</h1>
+        <p>Line up all 195 national flags and count, spot by spot, which colors land where. Does blue float to the top like sky, and green sink like land?</p>
       </header>
       {error ? (
         <p className="flc-loading">Could not load the flag data. Reload to try again.</p>
