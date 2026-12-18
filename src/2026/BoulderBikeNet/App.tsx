@@ -42,6 +42,13 @@ const InfoIcon = () => (
     <path d="M10 9v5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
   </svg>
 );
+const RouteIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="6" cy="19" r="2.2" />
+    <circle cx="18" cy="5" r="2.2" />
+    <path d="M8.2 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.8" />
+  </svg>
+);
 const GearIcon = () => (
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
     <circle cx="12" cy="12" r="3.2" />
@@ -579,6 +586,14 @@ export default function App() {
     </div>
   );
 
+  // The card's home view (route search + ride card); the route icon returns here from ⓘ, ⚙, Notes or an explainer
+  const atRide = pane === "main" && !notes && explaining === null;
+  const goRide = () => {
+    setPane("main");
+    setNotes(null);
+    if (explaining !== null) closeExplain();
+  };
+
   return (
     <div ref={rootRef} className="bbn-root" style={{ "--bbn-sheet-h": `${sheetH}px` } as React.CSSProperties}>
       <aside className={`bbn-panel${dragH !== null ? " dragging" : ""}`} style={phone ? { height: sheetH } : undefined}>
@@ -595,6 +610,10 @@ export default function App() {
         <div className="bbn-panel-body">
           <div className="bbn-title">
             <h1>Boulder's bike network</h1>
+            <button className={`bbn-icon${atRide ? " on" : ""}`} aria-label="Back to your route" aria-pressed={atRide}
+              title="Back to your route" onClick={goRide}>
+              <RouteIcon />
+            </button>
             <button className={`bbn-icon${pane === "about" ? " on" : ""}`} aria-label="About this map" aria-pressed={pane === "about"}
               title="About this map" onClick={() => togglePane("about")}>
               <InfoIcon />
