@@ -568,7 +568,7 @@ export default function App() {
       <label className="bbn-check">
         <input type="checkbox" checked={showSuggested} onChange={(e) => setShowSuggested(e.target.checked)} />
         <i className="bbn-sw bbn-sw-thick" style={{ background: REC_COLOR }} />
-        <span>{!grow ? `Suggested: ${TOOLS[view.tool].label.toLowerCase()}` : view.mi ? <>Suggested: the next <b className="bbn-maplegend-mi">{view.mi}</b>&nbsp;mi</> : "Suggested: none yet"}</span>
+        <span>{!grow ? `Suggested paths: ${TOOLS[view.tool].label.toLowerCase()}` : view.mi ? <>Suggested paths: next <b className="bbn-maplegend-mi">{view.mi}</b>&nbsp;mi</> : "Suggested paths: none yet"}</span>
       </label>
       {grow && showSuggested && (
         <input type="range" className="bbn-range bbn-maplegend-range" aria-label="Miles of suggested paths"
@@ -605,7 +605,10 @@ export default function App() {
           </div>
           {pane === "main" && !notes && explaining === null && !(pins[0] && pins[1]) && (
             <p className="bbn-lede">
-              <b style={{ color: REC_COLOR }}>Green</b> is where a planning tool would build Boulder's next protected bike paths. Plot a ride to see how it would change.
+              Boulder is consistently ranked among the most bike-friendly cities in the US. How does your ride look today, and how
+              would it change if the city built where{" "}
+              <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning tools
+              from Copenhagen, suggest?
             </p>
           )}
           {notes && data ? (
