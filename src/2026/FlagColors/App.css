@@ -968,26 +968,7 @@
   }
 }
 
-/* ---- Pages: nav strip, scratch-pad idea lines, per-color notes ---- */
-
-.flc-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  align-items: baseline;
-  font-size: 14px;
-  color: var(--mute);
-  margin-bottom: 1.25rem;
-}
-
-.flc-nav a {
-  color: var(--ink);
-}
-
-.flc-nav b {
-  color: var(--ink);
-  border-bottom: 2px solid var(--ink);
-}
+/* ---- Pages: scratch-pad idea lines, per-color notes ---- */
 
 .flc-idea {
   font-style: italic;

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { SWATCH, familyStats, pct, useFlagData, type FlagData } from "./data";
 import HeatSection from "./HeatSection";
 import DistinctSection from "./DistinctSection";
@@ -8,7 +9,6 @@ import PaletteSection from "./PaletteSection";
 import HistorySection from "./HistorySection";
 import CommitteeSection from "./CommitteeSection";
 import GraySection from "./GraySection";
-import FlagNav from "./Nav";
 import "./App.css";
 
 // Every flag-color experiment on one page, with one line on the idea behind
@@ -117,9 +117,13 @@ export default function FlagScratchPad() {
   const { data, error } = useFlagData();
   return (
     <div className="flc-root">
-      <FlagNav here="/2026/FlagScratchPad" />
       <header className="flc-header">
         <h1>Flag Colors: Scratch Pad</h1>
+        <p>
+          In exploring the colors of national flags, I iterated through many different ways of visualizing them. This page is
+          that raw and unedited exploration; the finished piece is{" "}
+          <Link to="/2026/FlagColorPropensity">Do colors gravitate to certain parts of a flag?</Link>
+        </p>
         <p>
           Every experiment from stacking the colors of all 195 national flags, unpolished. Each flag is stretched to 3:2 and
           every pixel is sorted into one of seven colors.

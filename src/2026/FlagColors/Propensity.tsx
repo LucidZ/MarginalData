@@ -3,7 +3,6 @@ import { NOT_RECTANGLE, useFlagData, type FlagData } from "./data";
 import HeatSection, { type View } from "./HeatSection";
 import DistinctSection from "./DistinctSection";
 import RedSteps from "./RedSteps";
-import FlagNav from "./Nav";
 import Method from "./Method";
 import "./App.css";
 
@@ -40,11 +39,18 @@ function Story({ d }: { d: FlagData }) {
 
       <section className="flc-section">
         <p className="flc-text">
-          Green does sink, but blue doesn't rise. Next: <Link to="/2026/FlagColorPalettes">every flag's exact palette</Link>.
+          Green does sink, but blue doesn't rise.
         </p>
       </section>
 
       <Method families />
+
+      <section className="flc-section flc-method">
+        <p>
+          In exploring the colors of national flags, I iterated through many different ways of visualizing them. You can see a
+          lot of that raw and unedited exploration in this <Link to="/2026/FlagScratchPad">scratch pad</Link>.
+        </p>
+      </section>
     </>
   );
 }
@@ -53,7 +59,6 @@ export default function FlagColorPropensity() {
   const { data, error } = useFlagData(NOT_RECTANGLE);
   return (
     <div className="flc-root">
-      <FlagNav here="/2026/FlagColorPropensity" />
       <header className="flc-header">
         <h1>Do colors gravitate to certain parts of a flag?</h1>
         <p>Line up all 194 rectangular national flags and count, spot by spot, which colors land where. Does blue float to the top like sky, and green sink like land?</p>

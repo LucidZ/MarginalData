@@ -4,7 +4,6 @@ import { useFlagData, type FlagData } from "./data";
 import PaletteGrid, { familySet } from "./PaletteGrid";
 import PaletteSection from "./PaletteSection";
 import PaletteGame from "./PaletteGame";
-import FlagNav from "./Nav";
 import Method from "./Method";
 import "./App.css";
 
@@ -82,7 +81,6 @@ export default function FlagColorPalettes() {
   const { data, error } = useFlagData();
   return (
     <div className="flc-root">
-      <FlagNav here="/2026/FlagColorPalettes" />
       <header className="flc-header">
         <h1>Every National Flag, by Its Palette</h1>
         <p>
