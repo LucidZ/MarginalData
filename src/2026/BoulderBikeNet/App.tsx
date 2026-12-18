@@ -5,7 +5,7 @@ import { useJsonData } from "../../hooks/useJsonData";
 import { DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type SidewalkPref, type ToolId } from "./types";
 import { BikeGraph, type LatLng } from "./routing";
 import { bearingAt, midpoint } from "./streetview";
-import { useStreetViewPeg } from "./streetViewPeg";
+import { type PegSnap, useStreetViewPeg } from "./streetViewPeg";
 import {
   isGrow,
   planFeatures,
@@ -295,16 +295,34 @@ export default function App() {
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, view).map((p) => data.geoms[p.g]) : null), [mask, data, view]);
   useRouteLayers(map, graph, routes, profile, planOn ? showToday : showStyles, pins, routeShown, inspect, mask, mask ? today : null, planGeoms);
 
-  // The little person: dropped on the map, it snaps to the nearest street within ~40 m (facing along it,
-  // titled with its name and class) and opens the Street View card there
-  const graphRef = useRef(graph);
-  graphRef.current = graph;
-  useStreetViewPeg(map, (lat, lng) => {
-    const hit = graphRef.current?.nearestEdge([lat, lng], 40);
-    if (!hit) return setPhoto({ lat, lng, bearing: null, title: "Dropped here" });
-    const cls = CLASS_LABEL[graphRef.current!.classOf(hit.k)];
-    setPhoto({ lat: hit.at[0], lng: hit.at[1], bearing: hit.bearing, title: hit.name ? `${hit.name}: ${cls.toLowerCase()}` : cls });
-  });
+  // The Street View person. Dropped (or dragged while standing) it snaps to the nearest street in reach,
+  // favouring the plotted route. It faces the route's direction of travel when it lands on the route,
+  // otherwise the way it was being dragged along the street.
+  const routeDir = useMemo(() => {
+    const m = new Map<number, 1 | -1>();
+    const R = routeShown ? routes?.byProfile[profile] : null;
+    for (const r of R?.steps ?? []) m.set(r >= 0 ? r : -r - 1, r >= 0 ? 1 : -1);
+    return m;
+  }, [routeShown, routes, profile]);
+  const pegSnap: PegSnap = (lat, lng, radius, heading) => {
+    if (!graph) return null;
+    const hit = graph.nearestEdge([lat, lng], radius, routeDir);
+    if (!hit) return null;
+    const dir = routeDir.get(hit.k), turn = (b: number) => (b + 180) % 360;
+    const bearing = dir !== undefined
+      ? (dir > 0 ? hit.bearing : turn(hit.bearing))
+      : heading !== null && Math.cos(((heading - hit.bearing) * Math.PI) / 180) < 0 ? turn(hit.bearing) : hit.bearing;
+    const onRoute = dir !== undefined, plan = onRoute ? mask : undefined;
+    const cls = graph.isNew(hit.k, plan) ? "New protected link (the plan)" : CLASS_LABEL[graph.classOf(hit.k, plan)];
+    const what = hit.name ? `${hit.name}: ${cls.toLowerCase()}` : cls;
+    return {
+      lat: hit.at[0], lng: hit.at[1], bearing,
+      title: onRoute ? `Your route: ${hit.name ? `${hit.name}, ` : ""}${cls.toLowerCase()}` : what,
+      label: hit.name || cls,
+      line: graph.streetAround(hit.k, hit.at, 200),
+    };
+  };
+  useStreetViewPeg(map, photo, pegSnap, setPhoto);
 
   // Empty-map clicks: drop pins (until there are two), otherwise offer Street View there
   const clickState = useRef({ routeShown, pins, graphStatus });
@@ -720,7 +738,7 @@ export default function App() {
       <div className="bbn-mapwrap">
         <div ref={mapDiv} className="bbn-map" />
         {legend}
-        {photo && <StreetViewPanel map={map} target={photo} onClose={() => setPhoto(null)} />}
+        {photo && <StreetViewPanel target={photo} onClose={() => setPhoto(null)} />}
       </div>
     </div>
   );

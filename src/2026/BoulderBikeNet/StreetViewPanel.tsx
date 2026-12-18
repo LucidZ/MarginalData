@@ -1,24 +1,12 @@
-import { useEffect } from "react";
-import L from "leaflet";
 import type { PhotoTarget } from "./types";
 import { streetViewUrl } from "./streetview";
 
 interface Props {
-  map: L.Map | null;
   target: PhotoTarget;
   onClose: () => void;
 }
 
-export default function StreetViewPanel({ map, target, onClose }: Props) {
-  // Mark the clicked spot
-  useEffect(() => {
-    if (!map) return;
-    const c = L.circleMarker([target.lat, target.lng], { radius: 6, color: "#111", weight: 2, fill: false, interactive: false }).addTo(map);
-    return () => {
-      c.remove();
-    };
-  }, [map, target]);
-
+export default function StreetViewPanel({ target, onClose }: Props) {
   const { lat, lng, bearing } = target;
   return (
     <div className="bbn-photo">

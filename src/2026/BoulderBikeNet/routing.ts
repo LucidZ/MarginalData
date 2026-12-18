@@ -272,13 +272,23 @@ export class BikeGraph {
     return lo;
   }
 
-  /** Nearest point on any edge within `maxM` metres, with the street's bearing there and its name
-   * (blank when unnamed), or null. Scans every edge: only run on a single drop, not per frame. */
-  nearestEdge([lat, lng]: LatLng, maxM: number): { k: number; at: LatLng; bearing: number; name: string } | null {
+  /** Nearest point on any edge within `maxM` metres: the edge, the point, the bearing of the segment
+   * there (in the edge's a -> b direction) and the street's name (blank when unnamed), or null.
+   * An edge in `favour` (e.g. the plotted route) within 60% of the reach wins outright, so a drop on
+   * the route lands on it rather than on a path drawn under or beside it. Scans every edge, pruned
+   * by edge length: cheap enough for one call per animation frame. */
+  nearestEdge([lat, lng]: LatLng, maxM: number, favour?: ReadonlyMap<number, unknown>): { k: number; at: LatLng; bearing: number; name: string } | null {
     const px = lng * MX, py = lat * MY, { so, sp } = this.D;
-    let bk = -1, bd = maxM, bx = 0, by = 0, bb = 0;
+    // [0] nearest of all, [1] nearest favoured: edge, distance, point, bearing
+    const best = [
+      { k: -1, d: maxM, x: 0, y: 0, b: 0 },
+      { k: -1, d: maxM * 0.6, x: 0, y: 0, b: 0 },
+    ];
     for (let k = 0; k < this.E; k++) {
+      const fav = favour?.has(k) ?? false;
       let ax = this.X[this.EA[k]], ay = this.Y[this.EA[k]];
+      // Every point of the edge lies within its length of its first node
+      if (Math.hypot(ax - px, ay - py) - this.ELEN[k] > (fav ? Math.max(best[0].d, best[1].d) : best[0].d)) continue;
       for (let j = so[k]; j <= so[k + 1]; j++) {
         const last = j === so[k + 1];
         const cx = last ? this.X[this.EB[k]] : (sp[2 * j] / 1e6) * MX;
@@ -286,15 +296,35 @@ export class BikeGraph {
         const dx = cx - ax, dy = cy - ay;
         const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
         const qx = ax + t * dx, qy = ay + t * dy, d = Math.hypot(qx - px, qy - py);
-        if (d < bd) {
-          bd = d; bk = k; bx = qx; by = qy;
-          bb = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
-        }
+        for (const B of fav ? best : [best[0]])
+          if (d < B.d) Object.assign(B, { k, d, x: qx, y: qy, b: ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360 });
         ax = cx; ay = cy;
       }
     }
-    if (bk < 0) return null;
-    return { k: bk, at: [by / MY, bx / MX], bearing: bb, name: this.D.names[this.ENAME[bk]] ?? "" };
+    const B = best[1].k >= 0 ? best[1] : best[0];
+    if (B.k < 0) return null;
+    return { k: B.k, at: [B.y / MY, B.x / MX], bearing: B.b, name: this.D.names[this.ENAME[B.k]] ?? "" };
+  }
+
+  private byName: Map<number, number[]> | null = null;
+  /** The street around edge `k` to light up: every edge with its name with a node within `m` metres
+   * of (lat, lng), or just the edge when it has no name. */
+  streetAround(k: number, [lat, lng]: LatLng, m: number): LatLng[][] {
+    const n = this.ENAME[k];
+    if (!n) return [this.edgeCoords(k)];
+    if (!this.byName) {
+      this.byName = new Map();
+      for (let j = 0; j < this.E; j++) {
+        const nj = this.ENAME[j];
+        if (!nj) continue;
+        const list = this.byName.get(nj);
+        if (list) list.push(j);
+        else this.byName.set(nj, [j]);
+      }
+    }
+    const px = lng * MX, py = lat * MY;
+    const near = (i: number) => Math.hypot(this.X[i] - px, this.Y[i] - py) <= m;
+    return (this.byName.get(n) ?? []).filter((j) => j === k || near(this.EA[j]) || near(this.EB[j])).map((j) => this.edgeCoords(j));
   }
 
   nodeLatLng(i: number): LatLng {

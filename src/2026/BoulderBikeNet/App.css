@@ -818,7 +818,8 @@ html.bbn-shell .site-footer {
   color: var(--bbn-link);
 }
 
-/* Street View person: a map button above the zoom buttons, dragged onto the map */
+/* Street View person: a map button above the zoom buttons, dragged onto a street. Dark figure with a
+   white halo (amber would read as a painted lane); the arrow at its feet shows the facing. */
 .bbn-peg-btn {
   display: flex;
   align-items: center;
@@ -829,7 +830,6 @@ html.bbn-shell .site-footer {
   border: 0;
   border-radius: 4px;
   background: #fff;
-  color: #c98a1b;
   cursor: grab;
   touch-action: none;
 }
@@ -838,18 +838,93 @@ html.bbn-shell .site-footer {
   background: #f4f4f4;
 }
 
+.bbn-peg-btn .bbn-peg-man {
+  width: 22px;
+  height: 22px;
+  fill: #1f2937;
+}
+
+.bbn-peg-ghost,
+.bbn-peg-stand {
+  width: 56px;
+  height: 56px;
+}
+
 .bbn-peg-ghost {
   position: fixed;
   z-index: 3000;
-  transform: translate(-50%, -100%);
-  color: #c98a1b;
+  margin: -28px 0 0 -28px; /* feet (box centre) on the pointer */
   pointer-events: none;
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
 }
 
-.bbn-peg-ghost svg {
-  width: 30px;
-  height: 30px;
+.bbn-peg-stand .bbn-peg-man {
+  cursor: grab;
+  touch-action: none;
+}
+
+.bbn-peg-ghost .bbn-peg-man,
+.bbn-peg-stand .bbn-peg-man {
+  position: absolute;
+  left: 18px;
+  top: 10px; /* feet (y 22 of 24) land on the box centre */
+  width: 20px;
+  height: 20px;
+  fill: #1f2937;
+  stroke: #fff;
+  stroke-width: 2.4px;
+  paint-order: stroke;
+}
+
+/* Only the figure itself grabs the pointer (the marker box is non-interactive): lines next to it stay clickable */
+.bbn-peg-stand .bbn-peg-man {
+  pointer-events: auto;
+}
+
+.bbn-peg-shadow {
+  position: absolute;
+  left: 22px;
+  top: 25px;
+  width: 12px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.bbn-peg-dir {
+  position: absolute;
+  inset: 0;
+  width: 56px;
+  height: 56px;
+  overflow: visible;
+  fill: #1f2937;
+  stroke: #fff;
+  stroke-width: 1.6px;
+  paint-order: stroke;
+}
+
+.bbn-peg-dir path:first-child {
+  fill: none;
+  stroke: #1f2937;
+  stroke-width: 2.4px;
+  stroke-linecap: round;
+}
+
+/* No street in reach: faded, and letting go does nothing */
+.bbn-peg-miss .bbn-peg-man {
+  opacity: 0.45;
+}
+
+.bbn-peg-label {
+  position: absolute;
+  left: 44px;
+  top: 2px;
+  white-space: nowrap;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  color: #1f2937;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 4px;
+  padding: 2px 6px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
 }
 
 .bbn-peg-target,
