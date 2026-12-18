@@ -42,7 +42,7 @@ export default function RedSteps({ d }: { d: FlagData }) {
       <figure>
         <PaintedCanvas paint={paintEven} className="flc-inset" />
         <figcaption>
-          <b>Red's average.</b> Averaged over every spot, red is on {about} flags.
+          <b>Red's average.</b> If red were placed at random, it would be on about {about} flags at every spot.
         </figcaption>
       </figure>
       <figure>
