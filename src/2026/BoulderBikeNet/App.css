@@ -376,7 +376,8 @@ html.bbn-shell .site-footer {
   left: 12px;
   bottom: 24px;
   z-index: 1000;
-  width: 220px;
+  width: max-content;
+  min-width: 220px;
   background: rgba(255, 255, 255, 0.96);
   border-radius: 8px;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.14);
@@ -387,6 +388,15 @@ html.bbn-shell .site-footer {
 .bbn-maplegend .bbn-check {
   gap: 7px;
   margin: 2px 0;
+  white-space: nowrap;
+}
+
+/* Fixed-width slot for the miles so the row (and box) don't shift as the slider moves */
+.bbn-maplegend-mi {
+  display: inline-block;
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .bbn-maplegend .bbn-check input {

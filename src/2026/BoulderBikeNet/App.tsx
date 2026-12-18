@@ -568,7 +568,7 @@ export default function App() {
       <label className="bbn-check">
         <input type="checkbox" checked={showSuggested} onChange={(e) => setShowSuggested(e.target.checked)} />
         <i className="bbn-sw bbn-sw-thick" style={{ background: REC_COLOR }} />
-        <span>{!grow ? `Suggested: ${TOOLS[view.tool].label.toLowerCase()}` : view.mi ? <>Suggested: the next <b>{view.mi}</b>&nbsp;mi</> : "Suggested: none yet"}</span>
+        <span>{!grow ? `Suggested: ${TOOLS[view.tool].label.toLowerCase()}` : view.mi ? <>Suggested: the next <b className="bbn-maplegend-mi">{view.mi}</b>&nbsp;mi</> : "Suggested: none yet"}</span>
       </label>
       {grow && showSuggested && (
         <input type="range" className="bbn-range bbn-maplegend-range" aria-label="Miles of suggested paths"
