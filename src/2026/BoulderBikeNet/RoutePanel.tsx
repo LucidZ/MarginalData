@@ -75,7 +75,7 @@ export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] 
 
 /** Small print behind a row's ⓘ: only the classes that need explaining. */
 const NOTE: Partial<Record<BikeClass, string>> = {
-  "shared path/sidewalk": "Sidewalks and walkways you're allowed to ride on: off the road, but shared with people on foot, so expect to slow down.",
+  "shared path/sidewalk": "Usually short bits: crosswalks, driveway crossings and sidewalk links between paths. Shared with people on foot, so expect to slow down.",
   "path/sidewalk (untagged)":
     "OpenStreetMap doesn't say whether bikes are allowed here. Know the answer? Click the purple stretch and leave a note for OpenStreetMap's mappers.",
   dismount: "Dismount zones and no-bikes paths: walk your bike there.",
