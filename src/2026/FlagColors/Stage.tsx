@@ -91,6 +91,7 @@ export function Stage({
 // One flag cut out of the atlas, `tw` pixels wide (3:2).
 export function Thumb({ d, i, tw = 36, className = "flc-thumb" }: { d: FlagData; i: number; tw?: number; className?: string }) {
   const th = (tw * 2) / 3;
+  const at = d.slot[i]; // atlas position: i counts only the flags kept, the atlas has all of them
   return (
     <span
       className={className}
@@ -101,7 +102,7 @@ export function Thumb({ d, i, tw = 36, className = "flc-thumb" }: { d: FlagData;
         height: th,
         backgroundImage: `url(${ATLAS_URL})`,
         backgroundSize: `${COLS * tw}px auto`,
-        backgroundPosition: `-${(i % COLS) * tw}px -${Math.floor(i / COLS) * th}px`,
+        backgroundPosition: `-${(at % COLS) * tw}px -${Math.floor(at / COLS) * th}px`,
       }}
     />
   );

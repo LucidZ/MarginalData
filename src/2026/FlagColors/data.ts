@@ -45,6 +45,7 @@ export interface FlagRec {
 export interface FlagData {
   flags: FlagRec[];
   N: number;
+  slot: number[]; // per flag, its position in the atlas image (which always holds all flags)
   cls: Uint8Array[]; // per flag, W*H class indices
   rgba: Uint8ClampedArray[]; // per flag, W*H*4 pixels
   counts: Uint16Array[]; // per family, W*H: how many flags have that family at each pixel
@@ -64,7 +65,8 @@ async function imageData(url: string): Promise<ImageData> {
 }
 
 // skip: flag codes to leave out. They are dropped from flags, cls, rgba and counts
-// alike, so N and every index stay consistent. The committee maps are
+// alike, so N and every index stay consistent. The atlas image still holds every
+// flag, so anything cropping it must go through slot[i], not i. The committee maps are
 // precomputed over all flags and don't follow skip.
 async function load(skip: readonly string[]): Promise<FlagData> {
   const [all, atlas, classes, comm] = await Promise.all([
@@ -79,6 +81,7 @@ async function load(skip: readonly string[]): Promise<FlagData> {
   const keep = all.map((f, i) => [f, i] as const).filter(([f]) => !skip.includes(f.code));
   const flags = keep.map(([f]) => f);
   const N = flags.length;
+  const slot = keep.map(([, i]) => i);
   const counts = FAMILIES.map(() => new Uint16Array(W * H));
   const cls: Uint8Array[] = [];
   const rgba: Uint8ClampedArray[] = [];
@@ -104,7 +107,7 @@ async function load(skip: readonly string[]): Promise<FlagData> {
     for (let p = 0; p < W * H; p++) m[p] = Math.round(comm.data[(r * W * H + p) * 4] / 32);
     return m;
   });
-  return { flags, N, cls, rgba, counts, committee };
+  return { flags, N, slot, cls, rgba, counts, committee };
 }
 
 export function useFlagData(skip: readonly string[] = []) {
