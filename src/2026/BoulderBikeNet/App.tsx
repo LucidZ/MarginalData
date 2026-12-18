@@ -282,10 +282,11 @@ export default function App() {
   // The whole plan on the map: from Advanced, and while a method's "how it works" card is open (the route
   // and its pins step aside for the card)
   const routeShown = explaining === null;
-  // Before a ride is plotted the map shows the plan at a glance: lines only, taps still drop pins
-  const glance = routeShown && !showNetwork && !(pins[0] && pins[1]);
+  // Outside Advanced the map shows the plan at a glance, with or without a ride plotted over it:
+  // lines only, taps fall through to the map (pins, then Street View)
+  const glance = routeShown && !showNetwork;
   // The key's "Suggested" checkbox only hides the lines: the plan (and its miles) stays as set
-  useNetworkLayers(map, data, view, selected, showNetwork || !routeShown || glance, inspect, select, glance && !showSuggested ? 0 : tourN, glance);
+  useNetworkLayers(map, data, view, selected, true, inspect, select, glance && !showSuggested ? 0 : tourN, glance, glance && !!(pins[0] && pins[1]));
   useSeedLayer(map, data, seedStage, view.mi);
   useFixLayer(map, data, fixStage);
   useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);

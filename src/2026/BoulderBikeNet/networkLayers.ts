@@ -235,6 +235,7 @@ export function useNetworkLayers(
   onSelect: (pick: Pick) => void,
   limit: number | null = null, // only the first N recommendations (the Fix and Link cards' animations)
   quiet = false, // the empty page's glance: lines only, no rank badges, clicks fall through to the map (pins)
+  under = false, // a ride is plotted over the glance: same colors, thinner lines, so the route's width sets it apart
 ) {
   const cb = useRef({ onInspect, onSelect });
   cb.current = { onInspect, onSelect };
@@ -306,7 +307,7 @@ export function useNetworkLayers(
           interactive: !quiet,
           style: {
             color: isNew ? ACCENT : all3 ? REC_DARK : TOOLS[t].color,
-            weight: isSel ? 6 : t === "agree" ? (all3 ? 7 : 4.5) : (isNew ? 6 : 5) - (3 * i) / n,
+            weight: under ? 2.2 : isSel ? 6 : t === "agree" ? (all3 ? 7 : 4.5) : (isNew ? 6 : 5) - (3 * i) / n,
             opacity: isSel ? 1 : dim ? 0.3 : changed && !isNew ? 0.45 : 0.95,
           },
         });
@@ -349,17 +350,18 @@ export function useNetworkLayers(
       }
     }
     const show = (l: L.Layer, on: boolean) => (on ? l.addTo(map) : l.remove());
+    ins.painted.setStyle({ weight: under ? 1 : 1.5 });
     show(ins.painted, view.layers.painted);
     show(ins.crashes, view.layers.crashes);
     // The protected network stays on in route mode, as faint context under the route
     show(ins.protected, view.layers.protected);
     show(ins.protected_shared, view.layers.protected && active && view.version.startsWith("shared"));
     for (const p of [ins.protected, ins.protected_shared]) {
-      p.setStyle({ opacity: active ? 0.7 : 0.35, weight: active ? 2.2 : 1.6 });
+      p.setStyle({ opacity: active ? 0.7 : 0.35, weight: under ? 1.2 : active ? 2.2 : 1.6 });
       if (map.hasLayer(p)) p.bringToBack();
     }
     return () => {
       group.remove();
     };
-  }, [map, data, view, selected, active, limit, quiet]);
+  }, [map, data, view, selected, active, limit, quiet, under]);
 }
