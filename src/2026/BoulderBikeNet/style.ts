@@ -12,7 +12,7 @@ export const CLASS_COLOR: Record<BikeClass, string> = {
 
 export const CLASS_LABEL: Record<BikeClass, string> = {
   protected: "Protected path / track",
-  "shared path/sidewalk": "Sidewalk or walking path, bikes allowed",
+  "shared path/sidewalk": "Sidewalk, bikes allowed",
   painted: "Painted bike lane",
   "quiet street": "Quiet street, no lane",
   "busy street": "Busy street, no lane",
