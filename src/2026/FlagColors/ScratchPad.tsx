@@ -9,6 +9,8 @@ import PaletteSection from "./PaletteSection";
 import HistorySection from "./HistorySection";
 import CommitteeSection from "./CommitteeSection";
 import GraySection from "./GraySection";
+import TwoWordSection from "./TwoWordSection";
+import GrayScatter from "./GrayScatter";
 import "./App.css";
 
 // Every flag-color experiment on one page, with one line on the idea behind
@@ -69,6 +71,21 @@ function Pad({ d }: { d: FlagData }) {
         <h2>Every flag in grayscale, averaged</h2>
         <Idea>Desaturate all {d.N} flags (in their real colors, not the seven families) and average them into one gray flag.</Idea>
         <GraySection d={d} />
+      </section>
+
+      <section className="flc-section">
+        <h2>Grayscale: how dark vs. how much contrast</h2>
+        <Idea>Turn each flag gray and plot it: across, how much of it is darker than middle gray; up, how much contrast it has.</Idea>
+        <GrayScatter d={d} />
+      </section>
+
+      <section className="flc-section">
+        <h2>Only two color words</h2>
+        <Idea>
+          In Berlin and Kay's Stage I, a language has just two color words: one for dark and cool (black, blue, green), one
+          for light and warm (white, red, yellow, orange). Redraw every flag in those two and see which ones vanish or merge.
+        </Idea>
+        <TwoWordSection d={d} />
       </section>
 
       <section className="flc-section">

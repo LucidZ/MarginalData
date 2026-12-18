@@ -35,21 +35,21 @@ export default function RedSteps({ d }: { d: FlagData }) {
       <figure>
         <PaintedCanvas paint={paintAll} className="flc-inset" />
         <figcaption>
-          <b>Where flags are red.</b> Each spot shows how many of the {d.N} flags are red there: {hi} at the darkest, {lo} at the
-          palest. The faint cross in the corner is the Union Jack, from just four flags: Australia, Fiji, New Zealand and Tuvalu.
+          <b>Where flags are red.</b> Each pixel shows how many of the {d.N} flags are red there: {hi} at the darkest, {lo} at the
+          palest.
         </figcaption>
       </figure>
       <figure>
         <PaintedCanvas paint={paintEven} className="flc-inset" />
         <figcaption>
-          <b>Red's average.</b> If red were placed at random, it would be on about {about} flags at every spot.
+          <b>Red's average.</b> If red were placed at random, it would be on about {about} flags at every pixel.
         </figcaption>
       </figure>
       <figure>
         <PaintedCanvas paint={paintAbove} className="flc-inset" />
         <figcaption>
-          <b>Where red beats its average.</b> Spots below it go blank. What's left is where red is
-          over-represented: the fly end, and the Union Jack.
+          <b>Where red appears above its average.</b> If you filter out the below average pixels, what's left is where red is
+          over-represented: the fly end of the flag.
         </figcaption>
       </figure>
     </div>

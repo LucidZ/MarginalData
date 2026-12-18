@@ -210,9 +210,11 @@ export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: 
   const vi = view === "top" ? -1 : FAMILIES.indexOf(view);
   const cut = vi < 0 ? 0 : cuts[vi];
   const paint = useCallback((ctx: CanvasRenderingContext2D) => paintHeat(ctx, d, view, cut, top), [d, view, cut, top]);
+  // Thumbnails stay at each color's own average whatever the slider says, so
+  // the seven always compare like for like.
   const tabPaints = useMemo(
-    () => [...FAMILIES, "top" as const].map((v, t) => (ctx: CanvasRenderingContext2D) => paintHeat(ctx, d, v, t < 7 ? cuts[t] : 0, top)),
-    [d, cuts, top]
+    () => [...FAMILIES, "top" as const].map((v, t) => (ctx: CanvasRenderingContext2D) => paintHeat(ctx, d, v, t < 7 ? avg[t] : 0, top)),
+    [d, avg, top]
   );
   const setCut = (v: number) => setCuts((cs) => cs.map((c, j) => (j === vi ? v : c)));
 
@@ -222,8 +224,15 @@ export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: 
   return (
     <>
       <div className="flc-figure">
-        <div className="flc-main">
-          <Stage paint={paint} pins={pins} label="Heatmap of where this color appears across all flags." />
+        <div className="flc-main is-controls-first">
+          <div className="flc-tabs">
+            {[...FAMILIES, "top" as const].map((v, t) => noTop && v === "top" ? null : (
+              <button key={v} className="flc-tab" aria-pressed={v === view} onClick={() => setView(v)}>
+                <PaintedCanvas paint={tabPaints[t]} />
+                <span>{v === "top" ? "Top color" : v}</span>
+              </button>
+            ))}
+          </div>
           <div className="flc-under">
             {view !== "top" ? (
               <CutSlider d={d} view={view} cut={cut} avg={avg[vi]} onChange={setCut} />
@@ -233,14 +242,7 @@ export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: 
               </div>
             )}
           </div>
-          <div className="flc-tabs">
-            {[...FAMILIES, "top" as const].map((v, t) => noTop && v === "top" ? null : (
-              <button key={v} className="flc-tab" aria-pressed={v === view} onClick={() => setView(v)}>
-                <PaintedCanvas paint={tabPaints[t]} />
-                <span>{v === "top" ? "Top color" : v}</span>
-              </button>
-            ))}
-          </div>
+          <Stage paint={paint} pins={pins} label="Heatmap of where this color appears across all flags." />
           {notes?.[view] && (
             <p className="flc-note" aria-live="polite">
               {notes[view]}
