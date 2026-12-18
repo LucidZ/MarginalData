@@ -1,11 +1,11 @@
 import { useCallback, useMemo } from "react";
-import { H, W, pct, type FlagData } from "./data";
+import { H, W, type FlagData } from "./data";
 import { averages, paintHeat, rangeOf, shadeAt } from "./HeatSection";
 import { PaintedCanvas } from "./Stage";
 
 // Three static red maps that teach the explorer below before the reader touches it:
 //   1. every spot, shaded by how many flags have red there (no cutoff)
-//   2. red spread evenly: one flat fill at its average, on the same shade ramp
+//   2. red's average spot: one flat fill at its average, on the same shade ramp
 //   3. only the spots where 1 beats 2 (cutoff at the average, as the explorer opens)
 // All three use the explorer's own paintHeat / shade ramp, so they match it exactly.
 const NO_TOP = new Uint8Array(0); // paintHeat only reads this for the "top" view
@@ -26,11 +26,10 @@ export default function RedSteps({ d }: { d: FlagData }) {
   );
   const paintAbove = useCallback((ctx: CanvasRenderingContext2D) => paintHeat(ctx, d, "red", avg, NO_TOP), [d, avg]);
 
-  // Captions count flags, not percentages: "red on 59 flags" can only mean one
-  // thing, "a spot is 30.1%" can't. The even-spread count is fractional (58.7),
-  // so "about" rounds it; the blank-spot cutoff is the next whole flag up.
+  // Captions count flags, not percentages: "red on 58 flags" can only mean one
+  // thing, "a spot is 30%" can't. The average is fractional (58.3), so panel 3
+  // names no second number: "fewer than 59" next to "58" reads as a contradiction.
   const about = Math.round(avg);
-  const need = Math.ceil(avg);
   return (
     <div className="flc-steps">
       <figure>
@@ -43,14 +42,13 @@ export default function RedSteps({ d }: { d: FlagData }) {
       <figure>
         <PaintedCanvas paint={paintEven} className="flc-inset" />
         <figcaption>
-          <b>If red were spread evenly.</b> All the red on all {d.N} flags adds up to {pct(avg / d.N, 1)} of their area. Spread
-          that evenly over the flag, and every spot would be red on about {about} flags.
+          <b>Red's average.</b> Averaged over every spot, red is on {about} flags.
         </figcaption>
       </figure>
       <figure>
         <PaintedCanvas paint={paintAbove} className="flc-inset" />
         <figcaption>
-          <b>Where red beats that.</b> Spots red on fewer than {need} flags go blank. What's left is where red is
+          <b>Where red beats its average.</b> Spots below it go blank. What's left is where red is
           over-represented: the fly end, and the Union Jack.
         </figcaption>
       </figure>

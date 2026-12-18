@@ -24,6 +24,11 @@ export const W = 240;
 export const H = 160;
 export const COLS = 15;
 export const NONE = 7; // class index for transparent pixels (Nepal's corners)
+
+// Flags left out of the position maps: Nepal is the one flag that isn't a
+// rectangle, and stretching its two pennants to 3:2 says little about where its
+// colors sit. Palettes keep it (they have no positions).
+export const NOT_RECTANGLE: readonly string[] = ["np"];
 export const MIN_SHARE = 0.005; // a color under 0.5% of a flag is edge noise, not a color it uses
 
 export interface FlagRec {
@@ -58,8 +63,11 @@ async function imageData(url: string): Promise<ImageData> {
   return ctx.getImageData(0, 0, c.width, c.height);
 }
 
-async function load(): Promise<FlagData> {
-  const [flags, atlas, classes, comm] = await Promise.all([
+// skip: flag codes to leave out. They are dropped from flags, cls, rgba and counts
+// alike, so N and every index stay consistent. The committee maps are
+// precomputed over all flags and don't follow skip.
+async function load(skip: readonly string[]): Promise<FlagData> {
+  const [all, atlas, classes, comm] = await Promise.all([
     fetch(FLAGS_URL).then((r) => {
       if (!r.ok) throw new Error(`flags.json: HTTP ${r.status}`);
       return r.json() as Promise<FlagRec[]>;
@@ -68,11 +76,13 @@ async function load(): Promise<FlagData> {
     imageData(CLASSES_URL),
     imageData(COMMITTEE_URL),
   ]);
+  const keep = all.map((f, i) => [f, i] as const).filter(([f]) => !skip.includes(f.code));
+  const flags = keep.map(([f]) => f);
   const N = flags.length;
   const counts = FAMILIES.map(() => new Uint16Array(W * H));
   const cls: Uint8Array[] = [];
   const rgba: Uint8ClampedArray[] = [];
-  for (let i = 0; i < N; i++) {
+  for (const [, i] of keep) {
     const ox = (i % COLS) * W;
     const oy = Math.floor(i / COLS) * H;
     const k = new Uint8Array(W * H);
@@ -97,18 +107,19 @@ async function load(): Promise<FlagData> {
   return { flags, N, cls, rgba, counts, committee };
 }
 
-export function useFlagData() {
+export function useFlagData(skip: readonly string[] = []) {
+  const key = skip.join(",");
   const [state, setState] = useState<{ data: FlagData | null; error: string | null }>({ data: null, error: null });
   useEffect(() => {
     let live = true;
-    load().then(
+    load(key ? key.split(",") : []).then(
       (data) => live && setState({ data, error: null }),
       (e: unknown) => live && setState({ data: null, error: String(e) })
     );
     return () => {
       live = false;
     };
-  }, []);
+  }, [key]);
   return state;
 }
 

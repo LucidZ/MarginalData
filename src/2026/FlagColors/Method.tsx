@@ -13,7 +13,7 @@ export default function Method({ families, palettes }: { families?: boolean; pal
         </a>
         , rendered in a browser: the 193 UN members plus Vatican City and Palestine.
         {families &&
-          " Every flag is stretched to 3:2 at 240 × 160 pixels, so square flags (Switzerland, Vatican City) get distorted, and Nepal's empty corners count as no color."}
+          " Every flag is stretched to 3:2 at 240 × 160 pixels, so square flags (Switzerland, Vatican City) get distorted. Nepal, the one flag that isn't a rectangle, is left out of the maps."}
       </p>
       {families && (
         <p>

@@ -1,19 +1,17 @@
 import { useCallback, useMemo, useState } from "react";
 import { FAMILIES, H, SWATCH, W, hex, pct, pixelAt, where, type FlagData } from "./data";
-import { ColorRows, atPixel, barScale } from "./HeatSection";
+import { ColorRows, atPixel, averages, barScale } from "./HeatSection";
 import { FlagList, PaintedCanvas, Seg, Stage, usePin } from "./Stage";
 
 // Two ways to ask "which color is unusually common here?", both against each
-// color's share of all flag area (red 30%, orange 1.3%):
-//   points: share here minus usual share. Red at 42% where it usually has 30%
+// color's average share over all spots (red 30%, orange 1.3%):
+//   points: share here minus its average. Red at 42% where it averages 30%
 //           is +12 points. Needs many flags to win, so it draws clean fields.
-//   times:  share here divided by usual share. Orange at 5% is ~4x, so rare
+//   times:  share here divided by its average. Orange at 5% is ~4x, so rare
 //           colors win wherever a handful of flags use them.
 type Measure = "points" | "times";
 function distinctMaps(d: FlagData) {
-  const tot = d.counts.map((c) => c.reduce((a, b) => a + b, 0));
-  const all = tot.reduce((a, b) => a + b, 0);
-  const global = tot.map((t) => t / all);
+  const global = averages(d).map((v) => v / d.N);
   const win: Record<Measure, Uint8Array> = { points: new Uint8Array(W * H), times: new Uint8Array(W * H) };
   const rarest = new Uint8Array(W * H);
   for (let p = 0; p < W * H; p++) {
@@ -92,7 +90,7 @@ export default function DistinctSection({ d, simple }: { d: FlagData; simple?: b
               </span>
               <span>
                 {mode === "points"
-                  ? "Color furthest above its even spread"
+                  ? "Color furthest above its average"
                   : "Color with the highest multiple of its usual share"}
               </span>
             </div>
@@ -114,8 +112,8 @@ export default function DistinctSection({ d, simple }: { d: FlagData; simple?: b
           <p className="flc-hint">
             <b style={{ textTransform: "capitalize" }}>{FAMILIES[sel]}</b>:{" "}
             {mode === "points"
-              ? `${pct(local[sel])} of flags here vs ${pct(L.global[sel])} of all flag area, ${signed(points[sel])} points.`
-              : `${lifts[sel].toFixed(1)}× its share of all flag area.`}
+              ? `${pct(local[sel])} of flags here vs its ${pct(L.global[sel])} average, ${signed(points[sel])} points.`
+              : `${lifts[sel].toFixed(1)}× its average.`}
           </p>
           <ColorRows
             values={local}
@@ -126,7 +124,7 @@ export default function DistinctSection({ d, simple }: { d: FlagData; simple?: b
             wide
           />
           <p className="flc-small">
-            Bars: share of flags with that color here, 0 to {pct(scale)}. Tick: its share of all flag area.{" "}
+            Bars: share of flags with that color here, 0 to {pct(scale)}. Tick: its average over all spots.{" "}
             {mode === "points" ? "Points: how far the bar ends past the tick." : "×: the bar divided by the tick."}
           </p>
           <h3 className="flc-who">

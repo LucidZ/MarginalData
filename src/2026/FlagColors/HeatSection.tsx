@@ -30,12 +30,11 @@ export function shadeAt(view: Family, a: number): [number, number, number] {
 }
 const css = ([r, g, b]: number[]) => `rgb(${r}, ${g}, ${b})`;
 
-// The usual count: the color's share of all flag area, in flags (same baseline
-// as the distinctive-color section).
+// Each color's average over all spots: how many flags have it at a spot, averaged
+// across the map (same baseline as the over-represented-color section). This is
+// also its share of all flag area, give or take empty pixels (Nepal's corners).
 export function averages(d: FlagData): number[] {
-  const tot = d.counts.map((c) => c.reduce((a, b) => a + b, 0));
-  const all = tot.reduce((a, b) => a + b, 0);
-  return tot.map((t) => (d.N * t) / all);
+  return d.counts.map((c) => c.reduce((a, b) => a + b, 0) / (W * H));
 }
 
 export function paintHeat(ctx: CanvasRenderingContext2D, d: FlagData, view: View, cut: number, top: Uint8Array) {
@@ -255,7 +254,7 @@ export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: 
             {FAMILIES.map((f, j) => (k[j] ? <i key={f} style={{ width: `${(100 * k[j]) / d.N}%`, background: SWATCH[f] }} /> : null))}
           </div>
           <ColorRows values={k.map((v) => v / d.N)} labels={k.map((v) => pct(v / d.N))} sel={sel} scale={scale} avg={avg.map((v) => v / d.N)} />
-          <p className="flc-small">Bars run 0 to {pct(scale)}. Tick: that color's share of all flag area.</p>
+          <p className="flc-small">Bars run 0 to {pct(scale)}. Tick: that color's average over all spots.</p>
           <h3 className="flc-who">
             {k[sel]} of {d.N} flags have {FAMILIES[sel]} here
           </h3>

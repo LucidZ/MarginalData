@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useFlagData, type FlagData } from "./data";
+import { NOT_RECTANGLE, useFlagData, type FlagData } from "./data";
 import HeatSection, { type View } from "./HeatSection";
 import DistinctSection from "./DistinctSection";
 import RedSteps from "./RedSteps";
@@ -34,7 +34,7 @@ function Story({ d }: { d: FlagData }) {
 
       <section className="flc-section">
         <h2>The most over-represented color at each spot</h2>
-        <p className="flc-text">Do the same for all seven colors, and give each spot to the one furthest above its even spread.</p>
+        <p className="flc-text">Do the same for all seven colors, and give each spot to the one furthest above its average.</p>
         <DistinctSection d={d} simple />
       </section>
 
@@ -50,20 +50,20 @@ function Story({ d }: { d: FlagData }) {
 }
 
 export default function FlagColorPropensity() {
-  const { data, error } = useFlagData();
+  const { data, error } = useFlagData(NOT_RECTANGLE);
   return (
     <div className="flc-root">
       <FlagNav here="/2026/FlagColorPropensity" />
       <header className="flc-header">
         <h1>Do colors gravitate to certain parts of a flag?</h1>
-        <p>Line up all 195 national flags and count, spot by spot, which colors land where. Does blue float to the top like sky, and green sink like land?</p>
+        <p>Line up all 194 rectangular national flags and count, spot by spot, which colors land where. Does blue float to the top like sky, and green sink like land?</p>
       </header>
       {error ? (
         <p className="flc-loading">Could not load the flag data. Reload to try again.</p>
       ) : data ? (
         <Story d={data} />
       ) : (
-        <p className="flc-loading">Loading 195 flags…</p>
+        <p className="flc-loading">Loading 194 flags…</p>
       )}
     </div>
   );
