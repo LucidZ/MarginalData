@@ -160,7 +160,7 @@ function PickRows({ plan, T, P, changed, classes }: { plan: PlanInfo; T: RouteRe
         <span className="bbn-pick-label">{label}</span>
         {R && (up || !on) ? (
           <span className="bbn-pick-num">
-            <b className={up ? "bbn-up" : undefined}>{pct(offRoad(R), R.m)}{up && " ↑"}</b> off the road
+            <b className={up ? "bbn-up" : undefined}>{pct(offRoad(R), R.m)}{up && " ↑"}</b> protected
           </span>
         ) : (
           <span className="bbn-muted">{R ? "same ride" : "…"}</span>
@@ -292,7 +292,7 @@ export function RouteOptions({ routes, profile, setProfile, ghosts, setGhosts, s
         <>
           <table className="bbn-table">
             <thead>
-              <tr><th>Style</th><th>mi</th><th>extra</th><th>off road</th><th>busy st.</th></tr>
+              <tr><th>Style</th><th>mi</th><th>extra</th><th>protected</th><th>busy st.</th></tr>
             </thead>
             <tbody>
               {(Object.keys(PROFILES) as ProfileId[]).map((p) => {
