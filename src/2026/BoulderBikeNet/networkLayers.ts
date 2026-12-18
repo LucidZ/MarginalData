@@ -256,7 +256,7 @@ export function useNetworkLayers(
         interactive: false,
       }),
       painted: L.geoJSON(data.painted, {
-        style: { color: CLASS_COLOR.painted, weight: 2, opacity: 0.8 },
+        style: { color: CLASS_COLOR.painted, weight: 1.5, opacity: 0.85 }, // thinner than protected: less protection, and not color alone
         onEachFeature: (f, l) => {
           const t = `Painted lane${f.properties.name ? ": " + f.properties.name : ""}`;
           l.bindTooltip(t, { sticky: true });

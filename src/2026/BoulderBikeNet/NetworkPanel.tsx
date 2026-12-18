@@ -105,7 +105,7 @@ export default function NetworkPanel({ data, view, setView, selected, onPick, ex
       ] as const).map(([k, color, label]) => (
         <label className="bbn-check" key={k}>
           <input type="checkbox" checked={view.layers[k]} onChange={(e) => set({ layers: { ...view.layers, [k]: e.target.checked } })} />
-          <span className={k === "crashes" ? "bbn-sw bbn-sw-dot" : "bbn-sw"} style={{ background: color }} />
+          <span className={k === "crashes" ? "bbn-sw bbn-sw-dot" : k === "painted" ? "bbn-sw bbn-sw-thin" : "bbn-sw"} style={{ background: color }} />
           {label}
         </label>
       ))}

@@ -1,7 +1,7 @@
 import type { BikeClass, ProfileId, SidewalkPref, ToolId, ToolProps } from "./types";
 
 export const CLASS_COLOR: Record<BikeClass, string> = {
-  protected: "#2f6fb3",
+  protected: "#1f4e9c", // darker than the green so the two separate by lightness, not hue alone
   "shared path/sidewalk": "#7fb2e0",
   painted: "#e9a23b",
   "quiet street": "#8a8f98",
@@ -21,7 +21,7 @@ export const CLASS_LABEL: Record<BikeClass, string> = {
 };
 
 // One color for every recommendation method: distinct from protected blue, painted amber,
-// and crash magenta
+// and crash magenta. Lightness ladder: protected blue (dark) < green (mid) < painted amber (light).
 export const REC_COLOR = "#16a34a";
 export const REC_DARK = "#0f6b30"; // agree: stretches every method picked
 

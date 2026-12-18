@@ -413,6 +413,10 @@ html.bbn-shell .site-footer {
   height: 5px;
 }
 
+.bbn-sw-thin {
+  height: 2px;
+}
+
 /* ⓘ and ⚙ views */
 .bbn-about ul {
   margin: 0 0 8px;

@@ -562,7 +562,7 @@ export default function App() {
       </label>
       <label className="bbn-check">
         <input type="checkbox" checked={view.layers.painted} onChange={(e) => setLayer("painted", e.target.checked)} />
-        <i className="bbn-sw" style={{ background: CLASS_COLOR.painted }} />
+        <i className="bbn-sw bbn-sw-thin" style={{ background: CLASS_COLOR.painted }} />
         Painted bike lanes
       </label>
       <label className="bbn-check">
