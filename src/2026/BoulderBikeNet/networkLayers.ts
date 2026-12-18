@@ -357,7 +357,7 @@ export function useNetworkLayers(
     show(ins.protected, view.layers.protected);
     show(ins.protected_shared, view.layers.protected && active && view.version.startsWith("shared"));
     for (const p of [ins.protected, ins.protected_shared]) {
-      p.setStyle({ opacity: active ? 0.7 : 0.35, weight: under ? 1.2 : active ? 2.2 : 1.6 });
+      p.setStyle({ opacity: active ? 0.7 : 0.35, weight: under ? 1.2 : quiet ? 1.5 : active ? 2.2 : 1.6 });
       if (map.hasLayer(p)) p.bringToBack();
     }
     return () => {
