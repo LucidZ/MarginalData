@@ -356,18 +356,77 @@ html.bbn-shell .site-footer {
   margin-top: 2px;
 }
 
-.bbn-details {
+/* The ride's split by class: always shown under the headline */
+.bbn-via {
   margin-top: 8px;
 }
 
-.bbn-details summary {
-  cursor: pointer;
-  color: var(--bbn-link);
-  margin-bottom: 4px;
+.bbn-split {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
 }
 
-.bbn-details .bbn-legend {
-  margin: 4px 0 6px;
+.bbn-split th {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--bbn-muted);
+  text-align: right;
+  padding: 0 0 2px 8px;
+}
+
+.bbn-split td {
+  padding: 2px 0;
+  vertical-align: middle;
+}
+
+.bbn-split td + td {
+  text-align: right;
+  white-space: nowrap;
+  padding-left: 8px;
+}
+
+/* Swatch beside the label; a wrapped label hangs past the swatch */
+.bbn-split-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.bbn-split-label .bbn-sw {
+  width: 14px;
+  height: 5px;
+  position: relative;
+  top: -2px;
+}
+
+.bbn-split .bbn-plan-col {
+  font-weight: 600;
+}
+
+.bbn-split-total td {
+  border-top: 1px solid var(--bbn-line);
+  padding-top: 4px;
+}
+
+.bbn-split-note td {
+  font-size: 12px;
+  color: var(--bbn-muted);
+  padding: 0 0 6px 20px;
+}
+
+.bbn-info {
+  border: none;
+  background: none;
+  /* Padding widens the tap target on phones; the negative margin keeps the layout unchanged */
+  padding: 8px;
+  margin: -8px -8px -8px -4px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--bbn-link);
+  cursor: pointer;
+  line-height: 1;
 }
 
 /* At-a-glance key, over the map until a ride is plotted; its rows switch layers on and off */
@@ -489,13 +548,6 @@ html.bbn-shell .site-footer {
 .bbn-legend .bbn-sw-dash {
   height: 3px;
   background: repeating-linear-gradient(90deg, #111 0 3px, transparent 3px 6px);
-}
-
-.bbn-pct {
-  margin-left: auto;
-  padding-left: 6px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
 .bbn-table {
@@ -633,25 +685,6 @@ html.bbn-shell .site-footer {
   background: #111;
   border-color: #111;
   color: #fff;
-}
-
-/* Today / with the plan */
-.bbn-plan {
-  margin: 8px 0;
-}
-
-.bbn-plan h2 {
-  margin-top: 0;
-}
-
-.bbn-plan select {
-  font: inherit;
-  width: 100%;
-  margin: 2px 0 6px;
-  padding: 4px 6px;
-  border: 1px solid var(--bbn-line);
-  border-radius: 6px;
-  background: #fff;
 }
 
 .bbn-delta {

@@ -1,4 +1,4 @@
-// Smoke test for /2026/BoulderBikeNet (minimal card: From/To, ride card with Details; ⓘ About and ⚙ Settings
+// Smoke test for /2026/BoulderBikeNet (minimal card: From/To, ride card with its split table; ⓘ About and ⚙ Settings
 // hold the rest): the empty glance map, an example route, Settings' route options, search, dropped pins,
 // About, Settings' methods and a list item's Street View card, phone layout. Records transferred bytes per data file.
 //   node tests/bikenet-page-check.mjs <base_url> <shot_dir>
@@ -55,13 +55,11 @@ await page.getByRole("button", { name: "With the plan built" }).click();
 await page.waitForTimeout(800);
 console.log("with the plan:", (await page.locator(".bbn-ride").innerText()).replace(/\s+/g, " "));
 await page.screenshot({ path: `${out}/4c-route-plan.png` });
-await page.locator(".bbn-details summary").click();
-await page.waitForTimeout(300);
-console.log("details:", (await page.locator(".bbn-details").innerText()).replace(/\s+/g, " ").slice(0, 400));
+console.log("split:", (await page.locator(".bbn-split").innerText()).replace(/\s+/g, " ").slice(0, 400));
 await page.screenshot({ path: `${out}/4d-route-plan-details.png` });
 await page.getByRole("button", { name: "Today", exact: true }).click();
-const legend = async () => (await page.locator(".bbn-legend").innerText()).replace(/\s+/g, " ");
-console.log("  legend (prefer road):", await legend());
+const split = async () => (await page.locator(".bbn-split").innerText()).replace(/\s+/g, " ");
+console.log("  split (prefer road):", await split());
 
 await page.getByRole("button", { name: "Settings" }).click(); // route style, compare table and sidewalks
 console.log("compare:", (await page.locator(".bbn-table tbody").innerText()).replace(/\s+/g, " "));
@@ -69,9 +67,10 @@ await page.screenshot({ path: `${out}/4e-settings.png` });
 await page.getByRole("button", { name: "The sidewalk" }).click();
 await page.waitForTimeout(600);
 await page.getByRole("button", { name: "Done" }).click();
-await page.locator(".bbn-details summary").click();
-console.log("  prefer sidewalk:", (await page.locator(".bbn-big").textContent()).trim(), "|", await legend());
-console.log("  sidewalk note:", await page.locator(".bbn-details p").first().textContent().catch(() => "(none)"));
+console.log("  prefer sidewalk:", (await page.locator(".bbn-big").textContent()).trim(), "|", await split());
+const sidewalkInfo = page.locator(".bbn-split tr", { hasText: "Sidewalk or walking path" }).locator(".bbn-info");
+if (await sidewalkInfo.count()) await sidewalkInfo.click();
+console.log("  sidewalk note:", await page.locator(".bbn-split-note").first().textContent().catch(() => "(none)"));
 await page.screenshot({ path: `${out}/4a-route-prefer-sidewalk.png` });
 await page.getByRole("button", { name: "Settings" }).click();
 await page.getByRole("button", { name: "The road" }).click();

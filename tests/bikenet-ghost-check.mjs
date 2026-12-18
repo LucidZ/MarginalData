@@ -1,5 +1,5 @@
 // /2026/BoulderBikeNet dashed lines: Today shows no other-style lines unless Settings turns them on; with the plan
-// built, today's route is dashed and the Details legend names it (only when it leaves the planned route).
+// built, today's route is dashed and the ride card's key names it (only when it leaves the planned route).
 //   node tests/bikenet-ghost-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
@@ -36,8 +36,6 @@ for (let i = 0; i < 8; i++) {
   }
   await page.getByRole("button", { name: "With the plan built" }).click();
   await page.waitForTimeout(1200);
-  const det = page.locator(".bbn-details");
-  if (!(await det.evaluate((d) => d.open))) await det.locator("summary").click();
   console.log(`example ${i} plan: legend row = ${await legendRow()}`);
   await page.screenshot({ path: `${out}/ghost-plan-${i}.png` });
   await page.getByRole("button", { name: "Today", exact: true }).click();

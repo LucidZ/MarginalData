@@ -20,7 +20,7 @@ import {
 } from "./networkLayers";
 import { usePins, useRouteLayers, type Slots } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
-import { CLASS_COLOR, DEFAULT_TOOL, REC_COLOR, TOOLS, toolName, toolTitle } from "./style";
+import { CLASS_COLOR, DEFAULT_TOOL, REC_COLOR, TOOLS, toolTitle } from "./style";
 import NetworkPanel, { growMax } from "./NetworkPanel";
 import RoutePanel, { EXAMPLES, RouteOptions, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
@@ -228,16 +228,6 @@ export default function App() {
     () => (planOnRoute && graph && today ? graph.improvesAt(today, profile, sidewalkPref, recEdges) : null),
     [planOnRoute, graph, today, profile, sidewalkPref, recEdges],
   );
-  const used = useMemo(() => {
-    const R = planned?.byProfile[profile];
-    if (!graph || !mask || !R) return [];
-    const onRoute = new Set(R.steps.filter((r) => graph.isNew(r, mask)).map((r) => graph.edgeId(r)));
-    return allRecs
-      .slice(0, inPlan)
-      .map((p, i) => ({ rank: i + 1, name: toolName(p), hit: recEdges[i].some((k) => onRoute.has(k)) }))
-      .filter((u) => u.hit);
-  }, [graph, mask, planned, profile, allRecs, inPlan, recEdges]);
-
   // How far today's route strays from the planned one: the dashed line only shows where it does
   const todayOff = useMemo(() => {
     const R = planned?.byProfile[profile], T = today?.byProfile[profile];
@@ -704,9 +694,7 @@ export default function App() {
                   set: (patch) => setView({ ...view, ...patch }),
                   today,
                   feats: allRecs,
-                  inPlan,
                   firstK,
-                  used,
                 } satisfies PlanInfo}
               />
             </>

@@ -4,9 +4,8 @@ import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { isGrow, type NetworkView } from "./networkLayers";
-import { BudgetSlider } from "./NetworkPanel";
 import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, SIDEWALK_PREFS, TOOL_PKG, fmtLen, fmtMi, rideMin } from "./style";
-import type { Ref } from "react";
+import { useState, type Ref } from "react";
 import SearchBox from "./SearchBox";
 
 // Rough neighborhood points (same as scripts/boulder_bikenet/route_test.py)
@@ -32,9 +31,7 @@ export interface PlanInfo {
   set: (patch: Partial<NetworkView>) => void;
   today: Routes | null; // same pins, today's network
   feats: ToolProps[]; // the method's full list, in build order
-  inPlan: number; // how many of them the view counts as built
   firstK: number | null; // fewest recommendations that change this ride (selected profile)
-  used: { rank: number; name: string }[]; // recommendations the planned route rides on
 }
 
 interface Props {
@@ -75,40 +72,80 @@ export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] 
   );
 }
 
-/** Plan details under the ride card: the build-order slider, what changes, which recommendations it rides on. */
-function PlanDetails({ plan, R, T }: { plan: PlanInfo; R: RouteResult; T: RouteResult }) {
-  const { data, view, set, feats, inPlan, firstK, used } = plan;
-  if (!data) return null;
-  const grow = isGrow(view.tool);
-  const changed = R.cost < T.cost * (1 - MIN_GAIN);
-  const kind = view.tool === "fix" ? "gap" : view.tool === "link" ? "connection" : "link";
-  const miAt = (k: number) => Math.ceil((2 * (feats[k - 1] as { length_cumulative: number }).length_cumulative) / M_PER_MI) / 2;
-  const dm = R.m - T.m;
+/** Small print behind a row's ⓘ: only the classes that need explaining. */
+const NOTE: Partial<Record<BikeClass, string>> = {
+  "shared path/sidewalk": "Off the road, but shared with people on foot, so expect to slow down.",
+  "path/sidewalk (untagged)":
+    "OpenStreetMap doesn't say whether bikes are allowed here. Know the answer? Click the purple stretch and leave a note for OpenStreetMap's mappers.",
+  dismount: "Dismount zones and no-bikes paths: walk your bike there.",
+};
+
+/** The route's split by class, in the bar's order (new protected links right after protected);
+ *  with the plan changing the ride, today and the plan side by side. */
+function SplitTable({ R, T, classes }: { R: RouteResult; T?: RouteResult; classes: BikeClass[] }) {
+  const [open, setOpen] = useState<BikeClass | null>(null);
+  const share = (x: RouteResult, key: BikeClass | "new") =>
+    key === "new" ? x.planned : key === "protected" ? x.by.protected - x.planned : x.by[key];
+  const keys = classes.flatMap((c) => (c === "protected" ? ["protected", "new"] : [c]) as (BikeClass | "new")[]);
+  // Rows that would round to 0% only add noise
+  const rows = keys.filter((k) => [R, T].some((x) => x && share(x, k) >= 0.005 * x.m));
+  const cols = T ? [T, R] : [R];
   return (
-    <div className="bbn-plan">
-      {grow && <BudgetSlider data={data} view={view} set={set} />}
-      {changed && (
-        <>
-          {/* Off the road is the card's headline; the rest of the change goes here */}
-          {(T.by["busy street"] > 0 || Math.abs(dm) >= 30) && (
-            <div className="bbn-delta">
-              {T.by["busy street"] > 0 && <>Busy streets: {pct(T.by["busy street"], T.m)} → <b>{pct(R.by["busy street"], R.m)}</b></>}
-              {T.by["busy street"] > 0 && Math.abs(dm) >= 30 && " · "}
-              {Math.abs(dm) >= 30 && <>{fmtLen(Math.abs(dm))} {dm > 0 ? "longer" : "shorter"}</>}
-            </div>
-          )}
-          {used.length > 0 && (
-            <div className="bbn-muted">
-              Rides on {kind} {used.slice(0, 4).map((u) => `#${u.rank} ${u.name}`).join(", ")}
-              {used.length > 4 ? ` and ${used.length - 4} more` : ""}.
-            </div>
-          )}
-          {grow && firstK !== null && firstK < inPlan && (
-            <div className="bbn-muted bbn-small">Your ride first gets better at {miAt(firstK)} mi of build order.</div>
-          )}
-        </>
+    <table className="bbn-split">
+      {T && (
+        <thead>
+          <tr><th /><th>Today</th><th>Plan</th></tr>
+        </thead>
       )}
-    </div>
+      <tbody>
+        {rows.map((k) => {
+          const note = k !== "new" ? NOTE[k] : undefined;
+          const label = k === "new" ? "New protected link" : CLASS_LABEL[k];
+          const cut = label.lastIndexOf(" ") + 1;
+          return [
+            <tr key={k}>
+              <td>
+                <div className="bbn-split-label">
+                  <i className="bbn-sw" style={{ background: k === "new" ? REC_COLOR : CLASS_COLOR[k] }} />
+                  <span>
+                    {note ? (
+                      <>
+                        {/* The last word and the ⓘ wrap together, so the ⓘ never sits on a line alone */}
+                        {label.slice(0, cut)}
+                        <span className="bbn-nowrap">
+                          {label.slice(cut)}
+                          <button className="bbn-info" aria-expanded={open === k} aria-label="What this means"
+                            onClick={() => setOpen(open === k ? null : (k as BikeClass))}>ⓘ</button>
+                        </span>
+                      </>
+                    ) : label}
+                  </span>
+                </div>
+              </td>
+              {cols.map((x, i) => {
+                const m = share(x, k);
+                return <td key={i} className={T && i === 1 ? "bbn-plan-col" : undefined}>{m >= 0.005 * x.m ? pct(m, x.m) : "–"}</td>;
+              })}
+            </tr>,
+            open === k && note && (
+              <tr key={`${k}-note`} className="bbn-split-note">
+                <td colSpan={cols.length + 1}>
+                  {share(R, k) >= 50 && <>{fmtLen(share(R, k))} on this ride. </>}
+                  {note}
+                </td>
+              </tr>
+            ),
+          ];
+        })}
+        {T && (
+          <tr className="bbn-split-total">
+            <td>Length</td>
+            <td>{fmtMi(T.m)} mi</td>
+            <td className="bbn-plan-col">{fmtMi(R.m)} mi</td>
+          </tr>
+        )}
+      </tbody>
+    </table>
   );
 }
 
@@ -185,54 +222,17 @@ export default function RoutePanel(props: Props) {
             </div>
           )}
 
-          <details className="bbn-details">
-            <summary>Details</summary>
-            {R.via.length > 0 && <div className="bbn-muted">Mostly via {R.via.join(", ")}</div>}
+          {R.via.length > 0 && <div className="bbn-muted bbn-via">Mostly via {R.via.join(", ")}</div>}
+          <SplitTable R={R} T={changed ? T : undefined} classes={classes} />
+          {/* Only when it shows: on the same streets the dashes hide under the route */}
+          {plan.on && plan.todayShown && (
             <div className="bbn-legend">
-              {R.planned >= 0.005 * R.m && (
-                <div>
-                  <i className="bbn-sw" style={{ background: REC_COLOR }} />
-                  New protected link (the plan)
-                  <span className="bbn-pct">{pct(R.planned, R.m)}</span>
-                </div>
-              )}
-              {classes.map((c) => [c, c === "protected" ? R.by[c] - R.planned : R.by[c]] as const)
-                .filter(([, m]) => m >= 0.005 * R.m) // rows that would round to 0% only add noise
-                .sort((a, b) => b[1] - a[1])
-                .map(([c, m]) => (
-                  <div key={c}>
-                    <i className="bbn-sw" style={{ background: CLASS_COLOR[c] }} />
-                    {CLASS_LABEL[c]}
-                    <span className="bbn-pct">{pct(m, R.m)}</span>
-                  </div>
-                ))}
-              {/* Only when it shows: on the same streets the dashes hide under the route */}
-              {plan.on && plan.todayShown && (
-                <div>
-                  <i className="bbn-sw bbn-sw-dash" />
-                  Your route today
-                </div>
-              )}
+              <div>
+                <i className="bbn-sw bbn-sw-dash" />
+                Your route today
+              </div>
             </div>
-            {plan.on && T && <PlanDetails plan={plan} R={R} T={T} />}
-            {R.by["shared path/sidewalk"] >= 50 && (
-              <p className="bbn-muted bbn-small">
-                {fmtLen(R.by["shared path/sidewalk"])} is on sidewalks or walking paths where bikes are allowed: off the road, but
-                shared with people on foot, so expect to slow down.
-              </p>
-            )}
-            {R.by["path/sidewalk (untagged)"] >= 50 && (
-              <p className="bbn-muted bbn-small">
-                {fmtLen(R.by["path/sidewalk (untagged)"])} is on paths where OpenStreetMap doesn't say whether bikes are allowed.
-                Know the answer? Click the purple stretch and leave a note for OpenStreetMap's mappers.
-              </p>
-            )}
-            {R.by.dismount > 0 && (
-              <p className="bbn-muted bbn-small">
-                {fmtLen(R.by.dismount)} where riding isn't allowed (dismount zones, no-bikes paths): walk your bike there.
-              </p>
-            )}
-          </details>
+          )}
         </div>
       )}
     </>

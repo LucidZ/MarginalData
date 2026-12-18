@@ -1,5 +1,5 @@
 // /2026/BoulderBikeNet "with the plan built": each example ride today vs with each method's plan (methods
-// are radios under ⚙ Settings, the ride card shows the headline, Details the slider and the change), the
+// are radios under ⚙ Settings, the ride card shows the headline and the today/plan split table), the
 // "show that" jump, and the plan on a phone.
 //   node tests/bikenet-plan-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
@@ -65,9 +65,8 @@ for (let i = 0; i < N_EXAMPLES; i++) {
   for (const tool of ["grow_existing", "fix", "link"]) {
     await method(tool);
     await page.waitForTimeout(250);
-    await page.locator(".bbn-details").evaluate((d) => (d.open = true));
     const head = flat(await page.locator(".bbn-head-line").innerText());
-    const plan = flat(await page.locator(".bbn-plan").innerText().catch(() => ""));
+    const plan = flat(await page.locator(".bbn-split").innerText().catch(() => ""));
     console.log(`  ${tool}: ${head} || ${plan.slice(0, 200)}`);
   }
   await method("grow_existing");
@@ -85,8 +84,7 @@ for (let i = 0; i < 2; i++) {
 }
 await page.waitForSelector(".bbn-big");
 await page.getByRole("button", { name: "With the plan built" }).click();
-await page.locator(".bbn-details").evaluate((d) => (d.open = true));
-await page.locator(".bbn-plan .bbn-range").fill("1");
+await page.locator(".bbn-maplegend-range").fill("1");
 await page.waitForTimeout(400);
 const showThat = page.locator(".bbn-head-line").getByRole("button", { name: "show that" });
 if (await showThat.count()) {
