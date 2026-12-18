@@ -34,11 +34,11 @@ for (let i = 0; i < 8; i++) {
     await page.getByRole("button", { name: "Clear", exact: true }).click();
     await page.getByRole("button", { name: "Try an example" }).click();
   }
-  await page.getByRole("button", { name: "With the plan built" }).click();
+  await page.getByRole("radio", { name: /^With the plan built/ }).click();
   await page.waitForTimeout(1200);
   console.log(`example ${i} plan: legend row = ${await legendRow()}`);
   await page.screenshot({ path: `${out}/ghost-plan-${i}.png` });
-  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("radio", { name: /^Today/ }).click();
   await page.waitForTimeout(600);
   console.log(`example ${i} today: legend row = ${await legendRow()} (want 0)`);
 }

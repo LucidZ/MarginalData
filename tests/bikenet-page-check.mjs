@@ -51,13 +51,13 @@ await page.waitForTimeout(1200);
 console.log("example route:", (await page.locator(".bbn-ride").innerText()).replace(/\s+/g, " "));
 console.log("map key after route:", await page.locator(".bbn-maplegend").count());
 await page.screenshot({ path: `${out}/4-route-example.png` });
-await page.getByRole("button", { name: "With the plan built" }).click();
+await page.getByRole("radio", { name: /^With the plan built/ }).click();
 await page.waitForTimeout(800);
 console.log("with the plan:", (await page.locator(".bbn-ride").innerText()).replace(/\s+/g, " "));
 await page.screenshot({ path: `${out}/4c-route-plan.png` });
 console.log("split:", (await page.locator(".bbn-split").innerText()).replace(/\s+/g, " ").slice(0, 400));
 await page.screenshot({ path: `${out}/4d-route-plan-details.png` });
-await page.getByRole("button", { name: "Today", exact: true }).click();
+await page.getByRole("radio", { name: /^Today/ }).click();
 const split = async () => (await page.locator(".bbn-split").innerText()).replace(/\s+/g, " ");
 console.log("  split (prefer road):", await split());
 

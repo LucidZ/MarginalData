@@ -1,5 +1,5 @@
 // /2026/BoulderBikeNet "with the plan built": each example ride today vs with each method's plan (methods
-// are radios under ⚙ Settings, the ride card shows the headline and the today/plan split table), the
+// are radios under ⚙ Settings, the ride card shows the Today / plan rows and the today/plan split table), the
 // "show that" jump, and the plan on a phone.
 //   node tests/bikenet-plan-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
@@ -52,7 +52,7 @@ for (let i = 0; i < N_EXAMPLES; i++) {
   await page.getByRole("button", { name: "Try an example" }).click();
   await page.waitForSelector(".bbn-big");
   const name = (await page.locator(".bbn-search input").evaluateAll((els) => els.map((e) => e.value))).join(" → ");
-  await page.getByRole("button", { name: "With the plan built" }).click();
+  await page.getByRole("radio", { name: /^With the plan built/ }).click();
   await page.waitForSelector(".bbn-whose");
   console.log(`\n${name}`);
   if (i === 0) {
@@ -65,14 +65,14 @@ for (let i = 0; i < N_EXAMPLES; i++) {
   for (const tool of ["grow_existing", "fix", "link"]) {
     await method(tool);
     await page.waitForTimeout(250);
-    const head = flat(await page.locator(".bbn-head-line").innerText());
+    const head = flat(await page.locator(".bbn-pick, .bbn-head-line").allInnerTexts().then((t) => t.join(" / ")));
     const plan = flat(await page.locator(".bbn-split").innerText().catch(() => ""));
     console.log(`  ${tool}: ${head} || ${plan.slice(0, 200)}`);
   }
   await method("grow_existing");
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${out}/p3-plan-example-${i}.png` });
-  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("radio", { name: /^Today/ }).click();
 }
 
 // "show that": jump the slider to where a ride first improves
@@ -83,7 +83,7 @@ for (let i = 0; i < 2; i++) {
   await page.getByRole("button", { name: "Try an example" }).click();
 }
 await page.waitForSelector(".bbn-big");
-await page.getByRole("button", { name: "With the plan built" }).click();
+await page.getByRole("radio", { name: /^With the plan built/ }).click();
 await page.locator(".bbn-maplegend-range").fill("1");
 await page.waitForTimeout(400);
 const showThat = page.locator(".bbn-head-line").getByRole("button", { name: "show that" });
@@ -98,7 +98,7 @@ await page.screenshot({ path: `${out}/p4-show-that.png` });
 // ---- Phone ----
 const phone = await open({ width: 390, height: 844 });
 await phone.getByRole("button", { name: "Try an example" }).click();
-await phone.getByRole("button", { name: "With the plan built" }).click();
+await phone.getByRole("radio", { name: /^With the plan built/ }).click();
 await phone.waitForSelector(".bbn-whose");
 await phone.waitForTimeout(1200);
 await phone.screenshot({ path: `${out}/p5-phone-plan.png` });

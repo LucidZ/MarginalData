@@ -107,10 +107,11 @@ export default function App() {
       ro.disconnect();
     };
   }, []);
-  // Phone peek: down to the ride's headline once there is a ride, else the title and From/To boxes
+  // Phone peek: down to the ride's Today/Plan rows (and the plan's note under them) once there is a ride, else the title and From/To boxes
   const measurePeek = useRef(() => {});
   measurePeek.current = () => {
-    const end = rootRef.current?.querySelector<HTMLElement>(".bbn-head-line") ?? fromRef.current;
+    const q = (sel: string) => rootRef.current?.querySelector<HTMLElement>(sel);
+    const end = q(".bbn-head-line") ?? q(".bbn-pick") ?? fromRef.current;
     if (end) setPeekH(end.offsetTop + end.offsetHeight + 12);
   };
   const [snap, setSnap] = useState<Snap>("peek");
@@ -221,8 +222,10 @@ export default function App() {
   const allRecs = useMemo(() => (data ? toolFeatures(data, view.version, view.tool) : []), [data, view.version, view.tool]);
   const inPlan = useMemo(() => (data ? planFeatures(data, view).length : 0), [data, view]);
   const recEdges = useMemo(() => (graph ? allRecs.map((p) => graph.D.plan?.[p.g] ?? []) : []), [graph, allRecs]);
-  const mask = useMemo(() => (planOnRoute && graph ? graph.planMask(recEdges.slice(0, inPlan)) : undefined), [planOnRoute, graph, recEdges, inPlan]);
-  const planned = useMemo(() => (graph && mask && pins[0] && pins[1] ? graph.route(pins[0], pins[1], sidewalkPref, mask) : null), [graph, mask, pins, sidewalkPref]);
+  // The planned ride is routed even while the map shows today's, so the ride card can show both
+  const planMask = useMemo(() => (graph && data ? graph.planMask(recEdges.slice(0, inPlan)) : undefined), [graph, data, recEdges, inPlan]);
+  const planned = useMemo(() => (graph && planMask && pins[0] && pins[1] ? graph.route(pins[0], pins[1], sidewalkPref, planMask) : null), [graph, planMask, pins, sidewalkPref]);
+  const mask = planOnRoute ? planMask : undefined;
   const routes = mask ? planned : today;
   const firstK = useMemo(
     () => (planOnRoute && graph && today ? graph.improvesAt(today, profile, sidewalkPref, recEdges) : null),
@@ -693,6 +696,7 @@ export default function App() {
                   view,
                   set: (patch) => setView({ ...view, ...patch }),
                   today,
+                  planned,
                   feats: allRecs,
                   firstK,
                 } satisfies PlanInfo}

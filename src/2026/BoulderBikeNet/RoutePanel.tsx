@@ -30,6 +30,7 @@ export interface PlanInfo {
   view: NetworkView;
   set: (patch: Partial<NetworkView>) => void;
   today: Routes | null; // same pins, today's network
+  planned: Routes | null; // same pins, with the plan built (routed whether or not it's shown)
   feats: ToolProps[]; // the method's full list, in build order
   firstK: number | null; // fewest recommendations that change this ride (selected profile)
 }
@@ -57,7 +58,7 @@ export const offRoad = (x: RouteResult) => x.by.protected + x.by["shared path/si
 /** Route split by class; in plan mode, the protected share is split into today's and the plan's new links. */
 export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] }) {
   return (
-    <div className="bbn-bar">
+    <span className="bbn-bar">
       {classes.map((c) =>
         c === "protected" ? (
           [
@@ -68,7 +69,7 @@ export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] 
           <i key={c} style={{ width: pct(R.by[c], R.m), background: CLASS_COLOR[c] }} title={CLASS_LABEL[c]} />
         ),
       )}
-    </div>
+    </span>
   );
 }
 
@@ -149,14 +150,39 @@ function SplitTable({ R, T, classes }: { R: RouteResult; T?: RouteResult; classe
   );
 }
 
-/** The one line under the bar: off-road share today, or today → with the plan. */
+/** Today and with the plan built, as two rows to pick from: each its bar and off-road share.
+ *  The plan row shows its gain before it's picked, so it reads as the thing to try. */
+function PickRows({ plan, T, P, changed, classes }: { plan: PlanInfo; T: RouteResult; P?: RouteResult; changed: boolean; classes: BikeClass[] }) {
+  const row = (on: boolean, label: string, R: RouteResult | undefined, up: boolean) => (
+    <button role="radio" aria-checked={plan.on === on} className={`bbn-pick-row${plan.on === on ? " on" : ""}`}
+      onClick={() => plan.setOn(on)}>
+      <span className="bbn-pick-head">
+        <span className="bbn-pick-label">{label}</span>
+        {R && (up || !on) ? (
+          <span className="bbn-pick-num">
+            <b className={up ? "bbn-up" : undefined}>{pct(offRoad(R), R.m)}{up && " ↑"}</b> off the road
+          </span>
+        ) : (
+          <span className="bbn-muted">{R ? "same ride" : "…"}</span>
+        )}
+      </span>
+      {R && (up || !on) && <ClassBar R={R} classes={classes} />}
+    </button>
+  );
+  return (
+    <div className="bbn-pick" role="radiogroup" aria-label="Which network">
+      {row(false, "Today", T, false)}
+      {plan.data && row(true, "With the plan built", P, changed)}
+    </div>
+  );
+}
+
+/** Under the rows, with the plan picked but not changing this ride: when it would. */
 function Headline({ plan, R, T }: { plan: PlanInfo; R: RouteResult; T?: RouteResult }) {
   const { data, view, set, feats, firstK } = plan;
-  if (!plan.on || !T || !data) return <div className="bbn-head-line"><b className="bbn-num">{pct(offRoad(R), R.m)}</b> off the road</div>;
+  if (!plan.on || !T || !data || R.cost < T.cost * (1 - MIN_GAIN)) return null;
   const grow = isGrow(view.tool);
   const miAt = (k: number) => Math.ceil((2 * (feats[k - 1] as { length_cumulative: number }).length_cumulative) / M_PER_MI) / 2;
-  if (R.cost < T.cost * (1 - MIN_GAIN))
-    return <div className="bbn-head-line">{pct(offRoad(T), T.m)} → <b className="bbn-num bbn-up">{pct(offRoad(R), R.m)}</b> off the road</div>;
   if (firstK === null) return <div className="bbn-head-line bbn-muted">The plan doesn't change this ride.</div>;
   if (!grow) return <div className="bbn-head-line bbn-muted">This ride doesn't change.</div>;
   return (
@@ -171,9 +197,11 @@ export default function RoutePanel(props: Props) {
   const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, example, profile, plan, fromRef } = props;
   const R = routes?.byProfile[profile];
   const T = plan.today?.byProfile[profile];
+  const P = plan.planned?.byProfile[profile];
   const any = !!(pins[0] || pins[1]);
   const both = !!(pins[0] && pins[1]);
-  const changed = !!(plan.on && R && T && R.cost < T.cost * (1 - MIN_GAIN));
+  const gains = !!(P && T && P.cost < T.cost * (1 - MIN_GAIN)); // the plan changes this ride
+  const changed = plan.on && gains;
 
   return (
     <>
@@ -201,20 +229,7 @@ export default function RoutePanel(props: Props) {
           <div className="bbn-big">
             {fmtMi(R.m)} mi <small>· about {rideMin(R.m)} min</small>
           </div>
-          <div className="bbn-seg">
-            <button className={!plan.on ? "on" : ""} onClick={() => plan.setOn(false)}>Today</button>
-            <button className={plan.on ? "on" : ""} onClick={() => plan.setOn(true)}>With the plan built</button>
-          </div>
-          {changed && T ? (
-            <div className="bbn-bars">
-              <span>Today</span>
-              <ClassBar R={T} classes={classes} />
-              <span>Plan</span>
-              <ClassBar R={R} classes={classes} />
-            </div>
-          ) : (
-            <ClassBar R={R} classes={classes} />
-          )}
+          {T && <PickRows plan={plan} T={T} P={P} changed={gains} classes={classes} />}
           <Headline plan={plan} R={R} T={T} />
           {plan.on && (
             <div className="bbn-muted bbn-small bbn-whose">

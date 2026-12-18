@@ -29,7 +29,7 @@ for (let i = 0; i < 4; i++) {
 await page.locator(".leaflet-control-zoom-out").click();
 await page.waitForTimeout(500);
 const z0 = await page.evaluate(() => document.querySelector(".leaflet-proxy")?.style.transform);
-await page.getByRole("button", { name: "With the plan built" }).click();
+await page.getByRole("radio", { name: /^With the plan built/ }).click();
 await page.waitForTimeout(800);
 const z1 = await page.evaluate(() => document.querySelector(".leaflet-proxy")?.style.transform);
 console.log("after user zoom + plan toggle, map unchanged:", z0 === z1);
