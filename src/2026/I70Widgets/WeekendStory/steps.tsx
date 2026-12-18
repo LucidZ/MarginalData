@@ -211,7 +211,7 @@ export const STEPS: Step[] = [
           <Gold>
             {dayLong(n.day)} at {clock(n.i)}
           </Gold>
-          , as weekenders head down before the rush.
+          , as weekenders head down before the rush, or perhaps out-of-staters heading back to catch flights home.
         </>
       );
     },
@@ -387,8 +387,9 @@ export const STEPS: Step[] = [
       const n = storm.shut ? storm.shut[1] - storm.shut[0] : 0;
       return (
         <>
-          Over Sunday and Monday, <Gold>{fewer(storm.sunMon.usual, storm.sunMon.storm)}</Gold> cars headed home.
-          {n > 0 && <> Not because the drive was easy: on Monday the tunnel closed for {WORDS[n] ?? n} hours.</>}
+          Over Sunday and Monday, <Gold>{fewer(storm.sunMon.usual, storm.sunMon.storm)}</Gold> cars made it through the
+          tunnel toward Denver
+          {n > 0 ? <>, a mix of severe weather and the tunnel closing for {WORDS[n] ?? n} hours on Monday.</> : "."}
         </>
       );
     },
