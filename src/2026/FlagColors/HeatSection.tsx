@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FAMILIES, H, NONE, SWATCH, W, hex, pct, pixelAt, where, type Family, type FlagData } from "./data";
-import { FlagList, PaintedCanvas, Stage, usePin } from "./Stage";
+import { FlagList, PaintedCanvas, Stage, usePin, type Pt } from "./Stage";
 
 export type View = Family | "top";
 const BASE: Partial<Record<Family, string>> = { white: "#6d7177" };
@@ -35,6 +35,36 @@ const css = ([r, g, b]: number[]) => `rgb(${r}, ${g}, ${b})`;
 // also its share of all flag area, give or take empty pixels (Nepal's corners).
 export function averages(d: FlagData): number[] {
   return d.counts.map((c) => c.reduce((a, b) => a + b, 0) / (W * H));
+}
+
+// Where each color is strongest: the spot with the most flags having it,
+// averaged over a small square so a lone edge pixel can't win, and kept a few
+// pixels in from the border so the pin sits fully on the flag.
+const PEAK_R = 4;
+const PEAK_EDGE = 8;
+export function peakSpots(d: FlagData): Pt[] {
+  return d.counts.map((c) => {
+    // Summed-area table, (W+1) x (H+1).
+    const S = new Float64Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++)
+        S[(y + 1) * (W + 1) + x + 1] = c[y * W + x] + S[y * (W + 1) + x + 1] + S[(y + 1) * (W + 1) + x] - S[y * (W + 1) + x];
+    const box = (x0: number, y0: number, x1: number, y1: number) =>
+      S[y1 * (W + 1) + x1] - S[y0 * (W + 1) + x1] - S[y1 * (W + 1) + x0] + S[y0 * (W + 1) + x0];
+    let best = -1;
+    let bx = W / 2;
+    let by = H / 2;
+    for (let y = PEAK_EDGE; y < H - PEAK_EDGE; y++)
+      for (let x = PEAK_EDGE; x < W - PEAK_EDGE; x++) {
+        const v = box(x - PEAK_R, y - PEAK_R, x + PEAK_R + 1, y + PEAK_R + 1);
+        if (v > best) {
+          best = v;
+          bx = x;
+          by = y;
+        }
+      }
+    return { x: (bx + 0.5) / W, y: (by + 0.5) / H };
+  });
 }
 
 export function paintHeat(ctx: CanvasRenderingContext2D, d: FlagData, view: View, cut: number, top: Uint8Array) {
@@ -205,7 +235,17 @@ export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: 
   const scale = useMemo(() => barScale(d), [d]);
   // One cutoff per color, each starting at that color's average.
   const [cuts, setCuts] = useState<number[]>(() => [...avg]);
-  const pins = usePin({ x: 0.92, y: 0.12 });
+  const peaks = useMemo(() => peakSpots(d), [d]);
+  // The pin starts on red's hot spot and jumps to each color's own hot spot
+  // whenever the tab changes (Top color keeps wherever it was).
+  const pins = usePin(peaks[0]);
+  const pick = (v: View) => {
+    setView(v);
+    if (v !== "top") {
+      pins.setPin(peaks[FAMILIES.indexOf(v)]);
+      pins.setHover(null);
+    }
+  };
   const top = useMemo(() => topColor(d), [d]);
   const vi = view === "top" ? -1 : FAMILIES.indexOf(view);
   const cut = vi < 0 ? 0 : cuts[vi];
@@ -227,7 +267,7 @@ export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: 
         <div className="flc-main is-controls-first">
           <div className="flc-tabs">
             {[...FAMILIES, "top" as const].map((v, t) => noTop && v === "top" ? null : (
-              <button key={v} className="flc-tab" aria-pressed={v === view} onClick={() => setView(v)}>
+              <button key={v} className="flc-tab" aria-pressed={v === view} onClick={() => pick(v)}>
                 <PaintedCanvas paint={tabPaints[t]} />
                 <span>{v === "top" ? "Top color" : v}</span>
               </button>
