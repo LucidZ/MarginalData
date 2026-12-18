@@ -260,7 +260,7 @@ export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: 
           <h3 className="flc-who">
             {k[sel]} of {d.N} flags have {FAMILIES[sel]} here
           </h3>
-          <FlagList d={d} items={by[sel].map((i) => ({ i }))} />
+          <FlagList d={d} items={by[sel].map((i) => ({ i }))} fit />
         </aside>
       </div>
     </>

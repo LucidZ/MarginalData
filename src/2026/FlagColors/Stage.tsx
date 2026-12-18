@@ -108,23 +108,62 @@ export function Thumb({ d, i, tw = 36, className = "flc-thumb" }: { d: FlagData;
   );
 }
 
+// Largest thumbnail width (px, 3:2) that fits n flags in a w x h box, so the
+// box never scrolls and never changes height.
+const FIT_MAX = 36;
+const FIT_MIN = 10;
+function fitWidth(n: number, w: number, h: number): number {
+  for (let tw = FIT_MAX; tw > FIT_MIN; tw--) {
+    const gap = tw >= 24 ? 4 : 2;
+    const cols = Math.max(1, Math.floor((w + gap) / (tw + gap)));
+    const rows = Math.ceil(n / cols);
+    if (rows * ((tw * 2) / 3 + gap) - gap <= h) return tw;
+  }
+  return FIT_MIN;
+}
+
 // Grid of flag thumbnails; hovering or tapping one names it in the caption.
-export function FlagList({ d, items, empty = "None." }: { d: FlagData; items: { i: number; note?: string }[]; empty?: string }) {
+// fit: the list lives in a box of fixed height; thumbnails shrink until every
+// flag fits, so a list of 0 or 194 flags takes the same room and never scrolls.
+export function FlagList({
+  d,
+  items,
+  empty = "None.",
+  fit,
+}: {
+  d: FlagData;
+  items: { i: number; note?: string }[];
+  empty?: string;
+  fit?: boolean;
+}) {
   const [cap, setCap] = useState<string | null>(null);
-  if (!items.length) return <p className="flc-empty">{empty}</p>;
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!fit || !el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fit]);
+  const tw = fit && size ? fitWidth(items.length, size.w, size.h) : FIT_MAX;
+  const gap = tw >= 24 ? 4 : 2;
+  if (!items.length && !fit) return <p className="flc-empty">{empty}</p>;
   return (
     <div onMouseLeave={() => setCap(null)}>
-      <div className="flc-flags">
-        {items.map(({ i, note }) => {
-          const text = note ? `${d.flags[i].name}: ${note}` : d.flags[i].name;
-          return (
-            <button key={`${i}-${note ?? ""}`} className="flc-flagbtn" title={text} onMouseEnter={() => setCap(text)} onFocus={() => setCap(text)} onClick={() => setCap(text)}>
-              <Thumb d={d} i={i} />
-            </button>
-          );
-        })}
+      <div ref={box} className={fit ? "flc-flags is-fit" : "flc-flags"} style={{ gap }}>
+        {!items.length && <p className="flc-empty">{empty}</p>}
+        {(!fit || size) &&
+          items.map(({ i, note }) => {
+            const text = note ? `${d.flags[i].name}: ${note}` : d.flags[i].name;
+            return (
+              <button key={`${i}-${note ?? ""}`} className="flc-flagbtn" title={text} onMouseEnter={() => setCap(text)} onFocus={() => setCap(text)} onClick={() => setCap(text)}>
+                <Thumb d={d} i={i} tw={tw} />
+              </button>
+            );
+          })}
       </div>
-      <p className="flc-cap">{cap ?? "Hover or tap a flag for its name."}</p>
+      <p className={fit ? "flc-cap is-fit" : "flc-cap"}>{cap ?? "Hover or tap a flag for its name."}</p>
     </div>
   );
 }

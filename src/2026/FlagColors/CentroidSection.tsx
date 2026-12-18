@@ -98,6 +98,7 @@ export default function CentroidSection({ d }: { d: FlagData }) {
         <FlagList
           d={d}
           empty="Move onto a dot."
+          fit
           items={hits.map((t) => ({ i: t.i, note: `${FAMILIES[t.j]} covers ${pct(t.share)} of the flag` }))}
         />
       </aside>

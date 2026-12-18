@@ -94,7 +94,7 @@ export default function CommitteeSection({ d }: { d: FlagData }) {
           <h3 className="flc-who">
             {k[sel]} flags got their way here
           </h3>
-          <FlagList d={d} items={by[sel].map((i) => ({ i }))} />
+          <FlagList d={d} items={by[sel].map((i) => ({ i }))} fit />
         </aside>
       </div>
       <div className="flc-verdict">

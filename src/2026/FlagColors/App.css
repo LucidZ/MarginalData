@@ -497,8 +497,23 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  max-height: 240px;
-  overflow-y: auto;
+}
+
+/* Fixed-height list: thumbnails shrink to fit (FlagList fit), so the panel
+   keeps one height whatever the count and never scrolls inside the page. */
+.flc-flags.is-fit {
+  height: 240px;
+  align-content: flex-start;
+  overflow: hidden;
+}
+
+.flc-flags.is-fit .flc-empty {
+  margin: 0;
+}
+
+/* Two lines reserved so a long flag name doesn't nudge the page. */
+.flc-cap.is-fit {
+  min-height: 2.7em;
 }
 
 .flc-flagbtn {

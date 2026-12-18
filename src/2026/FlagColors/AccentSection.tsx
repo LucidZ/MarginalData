@@ -92,7 +92,7 @@ export default function AccentSection({ d }: { d: FlagData }) {
           {here.length ? `${here.length} ${here.length === 1 ? "accent" : "accents"} overlap here` : "No accent here"}
         </h3>
         <p className="flc-small">Top layer first.</p>
-        <FlagList d={d} items={here.map((t) => ({ i: t.i, note: `${FAMILIES[t.j]}, ${pct(t.share, 1)} of its flag` }))} />
+        <FlagList d={d} fit items={here.map((t) => ({ i: t.i, note: `${FAMILIES[t.j]}, ${pct(t.share, 1)} of its flag` }))} />
       </aside>
     </div>
   );
