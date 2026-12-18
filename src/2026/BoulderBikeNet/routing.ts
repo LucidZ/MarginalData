@@ -16,7 +16,6 @@ export interface RouteResult {
   cost: number; // under the profile it was found with
   by: Record<BikeClass, number>; // planned edges count as protected
   planned: number; // metres on edges the plan would make protected
-  via: string[];
 }
 
 /** Edges a plan would make protected (1 = planned). */
@@ -216,7 +215,6 @@ export class BikeGraph {
 
   private summarize(steps: number[], cost: number, plan?: PlanMask): RouteResult {
     const by = Object.fromEntries(this.D.classes.map((c) => [c, 0])) as Record<BikeClass, number>;
-    const names: Record<string, number> = {};
     let m = 0, planned = 0;
     for (const r of steps) {
       const k = r >= 0 ? r : -r - 1, len = this.ELEN[k];
@@ -224,11 +222,8 @@ export class BikeGraph {
       const cls = this.classOf(r, plan);
       by[cls] += len;
       if (plan?.[k] && this.D.classes[this.ECLS[k]] !== "protected") planned += len;
-      const nm = this.D.names[this.ENAME[k]];
-      if (nm) names[nm] = (names[nm] ?? 0) + len;
     }
-    const via = Object.entries(names).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n);
-    return { steps, m, cost, by, planned, via };
+    return { steps, m, cost, by, planned };
   }
 
   /** Edge costs for a profile, with the plan's edges priced as protected (never dearer than today,

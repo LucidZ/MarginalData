@@ -357,10 +357,6 @@ html.bbn-shell .site-footer {
 }
 
 /* The ride's split by class: always shown under the headline */
-.bbn-via {
-  margin-top: 8px;
-}
-
 .bbn-split {
   border-collapse: collapse;
   width: 100%;

@@ -237,7 +237,6 @@ export default function RoutePanel(props: Props) {
             </div>
           )}
 
-          {R.via.length > 0 && <div className="bbn-muted bbn-via">Mostly via {R.via.join(", ")}</div>}
           <SplitTable R={R} T={changed ? T : undefined} classes={classes} />
           {/* Only when it shows: on the same streets the dashes hide under the route */}
           {plan.on && plan.todayShown && (
