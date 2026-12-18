@@ -253,8 +253,8 @@ export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: 
           <div className="flc-stack" aria-hidden="true">
             {FAMILIES.map((f, j) => (k[j] ? <i key={f} style={{ width: `${(100 * k[j]) / d.N}%`, background: SWATCH[f] }} /> : null))}
           </div>
-          <ColorRows values={k.map((v) => v / d.N)} labels={k.map((v) => pct(v / d.N))} sel={sel} scale={scale} avg={avg.map((v) => v / d.N)} />
-          <p className="flc-small">Bars run 0 to {pct(scale)}. Tick: that color's average over all spots.</p>
+          <ColorRows values={k.map((v) => v / d.N)} labels={k.map(String)} sel={sel} scale={scale} avg={avg.map((v) => v / d.N)} />
+          <p className="flc-small">Bars: flags with that color here, 0 to {Math.round(scale * d.N)}. Tick: that color's average over all spots.</p>
           <h3 className="flc-who">
             {k[sel]} of {d.N} flags have {FAMILIES[sel]} here
           </h3>

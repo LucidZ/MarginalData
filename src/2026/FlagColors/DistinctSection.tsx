@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { FAMILIES, H, SWATCH, W, hex, pct, pixelAt, where, type FlagData } from "./data";
+import { FAMILIES, H, SWATCH, W, hex, pixelAt, where, type FlagData } from "./data";
 import { ColorRows, atPixel, averages, barScale } from "./HeatSection";
 import { FlagList, PaintedCanvas, Seg, Stage, usePin } from "./Stage";
 
@@ -72,9 +72,13 @@ export default function DistinctSection({ d, simple }: { d: FlagData; simple?: b
   const { k, by } = atPixel(d, px);
   const local = k.map((v) => v / d.N);
   const lifts = local.map((v, j) => v / L.global[j]);
-  const points = local.map((v, j) => 100 * (v - L.global[j]));
+  // Shown in flags, not percentage points: the average rounded to a whole flag,
+  // and the extra counted from that rounded number, so "50, +10 over 40" adds up.
+  // (The winner is still picked on exact values; the ranking is the same.)
+  const avgFlags = L.global.map((g) => Math.round(g * d.N));
+  const extra = k.map((v, j) => v - avgFlags[j]);
   const sel = L.win[mode][px];
-  const signed = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(0)}`;
+  const signed = (v: number) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : "±0");
 
   return (
     <>
@@ -112,23 +116,23 @@ export default function DistinctSection({ d, simple }: { d: FlagData; simple?: b
           <p className="flc-hint">
             <b style={{ textTransform: "capitalize" }}>{FAMILIES[sel]}</b>:{" "}
             {mode === "points"
-              ? `${pct(local[sel])} of flags here vs its ${pct(L.global[sel])} average, ${signed(points[sel])} points.`
+              ? `on ${k[sel]} flags here, ${Math.abs(extra[sel])} ${extra[sel] >= 0 ? "above" : "below"} its average of ${avgFlags[sel]}.`
               : `${lifts[sel].toFixed(1)}× its average.`}
           </p>
           <ColorRows
             values={local}
-            labels={local.map((v, j) => `${pct(v)} · ${mode === "points" ? signed(points[j]) : `${lifts[j].toFixed(1)}×`}`)}
+            labels={k.map((v, j) => `${v} · ${mode === "points" ? signed(extra[j]) : `${lifts[j].toFixed(1)}×`}`)}
             sel={sel}
             scale={scale}
             avg={L.global}
             wide
           />
           <p className="flc-small">
-            Bars: share of flags with that color here, 0 to {pct(scale)}. Tick: its average over all spots.{" "}
-            {mode === "points" ? "Points: how far the bar ends past the tick." : "×: the bar divided by the tick."}
+            Bars: flags with that color here, 0 to {Math.round(scale * d.N)}. Tick: its average over all spots.{" "}
+            {mode === "points" ? "+/−: flags above or below that average." : "×: the bar divided by the tick."}
           </p>
           <h3 className="flc-who">
-            {k[sel]} flags have {FAMILIES[sel]} here
+            {k[sel]} of {d.N} flags have {FAMILIES[sel]} here
           </h3>
           <FlagList d={d} items={by[sel].map((i) => ({ i }))} />
         </aside>
