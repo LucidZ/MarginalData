@@ -5,6 +5,7 @@ import { useJsonData } from "../../hooks/useJsonData";
 import { DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type SidewalkPref, type ToolId } from "./types";
 import { BikeGraph, type LatLng } from "./routing";
 import { bearingAt, midpoint } from "./streetview";
+import { useStreetViewPeg } from "./streetViewPeg";
 import {
   isGrow,
   planFeatures,
@@ -20,7 +21,7 @@ import {
 } from "./networkLayers";
 import { usePins, useRouteLayers, type Slots } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
-import { CLASS_COLOR, DEFAULT_TOOL, REC_COLOR, TOOLS, toolTitle } from "./style";
+import { CLASS_COLOR, CLASS_LABEL, DEFAULT_TOOL, REC_COLOR, TOOLS, toolTitle } from "./style";
 import NetworkPanel, { growMax } from "./NetworkPanel";
 import RoutePanel, { EXAMPLES, RouteOptions, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
@@ -293,6 +294,17 @@ export default function App() {
   usePins(map, pins, movePin, routeShown);
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, view).map((p) => data.geoms[p.g]) : null), [mask, data, view]);
   useRouteLayers(map, graph, routes, profile, planOn ? showToday : showStyles, pins, routeShown, inspect, mask, mask ? today : null, planGeoms);
+
+  // The little person: dropped on the map, it snaps to the nearest street within ~40 m (facing along it,
+  // titled with its name and class) and opens the Street View card there
+  const graphRef = useRef(graph);
+  graphRef.current = graph;
+  useStreetViewPeg(map, (lat, lng) => {
+    const hit = graphRef.current?.nearestEdge([lat, lng], 40);
+    if (!hit) return setPhoto({ lat, lng, bearing: null, title: "Dropped here" });
+    const cls = CLASS_LABEL[graphRef.current!.classOf(hit.k)];
+    setPhoto({ lat: hit.at[0], lng: hit.at[1], bearing: hit.bearing, title: hit.name ? `${hit.name}: ${cls.toLowerCase()}` : cls });
+  });
 
   // Empty-map clicks: drop pins (until there are two), otherwise offer Street View there
   const clickState = useRef({ routeShown, pins, graphStatus });

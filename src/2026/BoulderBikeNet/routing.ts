@@ -272,6 +272,31 @@ export class BikeGraph {
     return lo;
   }
 
+  /** Nearest point on any edge within `maxM` metres, with the street's bearing there and its name
+   * (blank when unnamed), or null. Scans every edge: only run on a single drop, not per frame. */
+  nearestEdge([lat, lng]: LatLng, maxM: number): { k: number; at: LatLng; bearing: number; name: string } | null {
+    const px = lng * MX, py = lat * MY, { so, sp } = this.D;
+    let bk = -1, bd = maxM, bx = 0, by = 0, bb = 0;
+    for (let k = 0; k < this.E; k++) {
+      let ax = this.X[this.EA[k]], ay = this.Y[this.EA[k]];
+      for (let j = so[k]; j <= so[k + 1]; j++) {
+        const last = j === so[k + 1];
+        const cx = last ? this.X[this.EB[k]] : (sp[2 * j] / 1e6) * MX;
+        const cy = last ? this.Y[this.EB[k]] : (sp[2 * j + 1] / 1e6) * MY;
+        const dx = cx - ax, dy = cy - ay;
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+        const qx = ax + t * dx, qy = ay + t * dy, d = Math.hypot(qx - px, qy - py);
+        if (d < bd) {
+          bd = d; bk = k; bx = qx; by = qy;
+          bb = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+        }
+        ax = cx; ay = cy;
+      }
+    }
+    if (bk < 0) return null;
+    return { k: bk, at: [by / MY, bx / MX], bearing: bb, name: this.D.names[this.ENAME[bk]] ?? "" };
+  }
+
   nodeLatLng(i: number): LatLng {
     return [this.D.xy[2 * i + 1] / 1e6, this.D.xy[2 * i] / 1e6];
   }
