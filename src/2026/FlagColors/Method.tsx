@@ -1,5 +1,3 @@
-const SRC = "https://github.com/LucidZ/MarginalData/blob/main/scripts";
-
 // "How this was made", shared by the two finished pages. `families` covers the
 // seven-color sort the maps use, `palettes` the exact-color read.
 export default function Method({ families, palettes }: { families?: boolean; palettes?: boolean }) {
@@ -30,17 +28,6 @@ export default function Method({ families, palettes }: { families?: boolean; pal
           color family if it covers more than 1% of the flag.
         </p>
       )}
-      <p>
-        Code:{" "}
-        <a href={`${SRC}/render-flag-colors.mjs`} target="_blank" rel="noreferrer">
-          render
-        </a>
-        ,{" "}
-        <a href={`${SRC}/generate_flag_colors_data.py`} target="_blank" rel="noreferrer">
-          analysis
-        </a>
-        .
-      </p>
     </section>
   );
 }
