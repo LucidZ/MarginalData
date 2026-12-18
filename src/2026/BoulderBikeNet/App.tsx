@@ -21,7 +21,7 @@ import {
 import { usePins, useRouteLayers, type Slots } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
 import { CLASS_COLOR, DEFAULT_TOOL, REC_COLOR, TOOLS, toolName, toolTitle } from "./style";
-import NetworkPanel from "./NetworkPanel";
+import NetworkPanel, { growMax } from "./NetworkPanel";
 import RoutePanel, { EXAMPLES, RouteOptions, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
 import Notes, { type NoteId } from "./Notes";
@@ -50,6 +50,7 @@ const GearIcon = () => (
 );
 
 const PHONE = "(max-width: 760px)";
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Today's route has to leave the planned one for about a block before the legend names its dashed line
 const TODAY_OFF_MIN_M = 200;
 function useMedia(q: string) {
@@ -67,7 +68,7 @@ const INITIAL_VIEW: NetworkView = {
   version: DEFAULT_VERSION,
   tool: DEFAULT_TOOL,
   diff: true,
-  mi: 19,
+  mi: EXPLAIN_MI,
   layers: { protected: true, painted: false, crashes: false },
 };
 
@@ -148,12 +149,15 @@ export default function App() {
   const [showNetwork, setShowNetwork] = useState(false); // Advanced: every recommendation on the map
   const [pane, setPane] = useState<Pane>("main");
   const togglePane = (p: Pane) => setPane((cur) => (cur === p ? "main" : p));
-  const [view, setViewRaw] = useState<NetworkView>(INITIAL_VIEW);
+  // With motion, the suggestions grow in from 0 mi on load (see the intro below)
+  const [view, setViewRaw] = useState<NetworkView>(() => (reducedMotion() ? INITIAL_VIEW : { ...INITIAL_VIEW, mi: 0 }));
   const [selected, setSelected] = useState<number | null>(null); // geometry index of the highlighted rec
   const setView = (v: NetworkView) => {
+    stopIntro(false);
     if (v.tool !== view.tool || v.version !== view.version) setSelected(null);
     setViewRaw(v);
   };
+  const [showSuggested, setShowSuggested] = useState(true); // the map key's "Suggested" checkbox
   const [photo, setPhoto] = useState<PhotoTarget | null>(null);
 
   // The street graph and the address list
@@ -280,7 +284,8 @@ export default function App() {
   const routeShown = explaining === null;
   // Before a ride is plotted the map shows the plan at a glance: lines only, taps still drop pins
   const glance = routeShown && !showNetwork && !(pins[0] && pins[1]);
-  useNetworkLayers(map, data, view, selected, showNetwork || !routeShown || glance, inspect, select, tourN, glance);
+  // The key's "Suggested" checkbox only hides the lines: the plan (and its miles) stays as set
+  useNetworkLayers(map, data, view, selected, showNetwork || !routeShown || glance, inspect, select, glance && !showSuggested ? 0 : tourN, glance);
   useSeedLayer(map, data, seedStage, view.mi);
   useFixLayer(map, data, fixStage);
   useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
@@ -373,7 +378,8 @@ export default function App() {
     if (!data) return;
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
-    const motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motion = !reducedMotion();
+    stopIntro(false);
     setExplaining(step);
     setSeedStage(step !== "extend" ? 0 : motion ? 1 : 2);
     setFixStage(step !== "fix" ? 0 : motion ? 1 : 2);
@@ -479,6 +485,38 @@ export default function App() {
     else fitCity();
   };
   useEffect(() => () => cancelAnimationFrame(anim.current), []);
+
+  // Intro: once the map and data are up, the suggestions grow from 0 to the default miles, so the
+  // first thing the page shows is paths being added to today's network. Any change to the plan, a
+  // pin or a "how it works" card stops it (a pin lands it on the default, so the ride gets the full plan).
+  const introRaf = useRef(0);
+  const introOn = useRef(false);
+  const introStarted = useRef(false);
+  const stopIntro = (finish: boolean) => {
+    if (!introOn.current) return;
+    introOn.current = false;
+    cancelAnimationFrame(introRaf.current);
+    if (finish) setViewRaw((v) => ({ ...v, mi: EXPLAIN_MI }));
+  };
+  useEffect(() => {
+    if (!map || !data || introStarted.current || reducedMotion()) return;
+    introStarted.current = true;
+    introOn.current = true;
+    const t0 = performance.now() + 700, ms = 2400;
+    const tick = (t: number) => {
+      if (!introOn.current) return;
+      const x = Math.min(1, Math.max(0, (t - t0) / ms));
+      const mi = Math.round(2 * EXPLAIN_MI * x) / 2;
+      setViewRaw((v) => (v.mi === mi ? v : { ...v, mi }));
+      if (x < 1) introRaf.current = requestAnimationFrame(tick);
+      else introOn.current = false;
+    };
+    introRaf.current = requestAnimationFrame(tick);
+  }, [map, data]);
+  useEffect(() => {
+    if (pins[0] || pins[1]) stopIntro(true);
+  }, [pins]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => cancelAnimationFrame(introRaf.current), []);
   useLayoutEffect(() => measurePeek.current(), [routes, planOn, profile, pane, notes, explaining, graphStatus]);
   useEffect(() => {
     if (!map) return;
@@ -511,14 +549,31 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [pane, notes, explaining]);
+  // The map key doubles as the layer switcher (Google Maps-style): each row turns its lines on and off,
+  // and Grow's suggestions get the build-order slider. Crashes and the other methods stay under ⚙.
+  const grow = isGrow(view.tool);
+  const setLayer = (k: keyof NetworkView["layers"], on: boolean) => setView({ ...view, layers: { ...view.layers, [k]: on } });
   const legend = glance && data && (
-    <div className="bbn-maplegend">
-      <div><i className="bbn-sw" style={{ background: CLASS_COLOR.protected }} />Protected paths today</div>
-      {(!isGrow(view.tool) || view.mi > 0) && (
-        <div>
-          <i className="bbn-sw bbn-sw-thick" style={{ background: REC_COLOR }} />
-          {isGrow(view.tool) ? `Suggested: the next ${view.mi} mi` : `Suggested: ${TOOLS[view.tool].label.toLowerCase()}`}
-        </div>
+    <div className="bbn-maplegend" role="group" aria-label="Map layers">
+      <label className="bbn-check">
+        <input type="checkbox" checked={view.layers.protected} onChange={(e) => setLayer("protected", e.target.checked)} />
+        <i className="bbn-sw" style={{ background: CLASS_COLOR.protected }} />
+        Protected paths today
+      </label>
+      <label className="bbn-check">
+        <input type="checkbox" checked={view.layers.painted} onChange={(e) => setLayer("painted", e.target.checked)} />
+        <i className="bbn-sw" style={{ background: CLASS_COLOR.painted }} />
+        Painted bike lanes
+      </label>
+      <label className="bbn-check">
+        <input type="checkbox" checked={showSuggested} onChange={(e) => setShowSuggested(e.target.checked)} />
+        <i className="bbn-sw bbn-sw-thick" style={{ background: REC_COLOR }} />
+        <span>{!grow ? `Suggested: ${TOOLS[view.tool].label.toLowerCase()}` : view.mi ? <>Suggested: the next <b>{view.mi}</b>&nbsp;mi</> : "Suggested: none yet"}</span>
+      </label>
+      {grow && showSuggested && (
+        <input type="range" className="bbn-range bbn-maplegend-range" aria-label="Miles of suggested paths"
+          min={0} max={growMax(data, view)} step={0.5} value={Math.min(view.mi, growMax(data, view))}
+          onChange={(e) => setView({ ...view, mi: +e.target.value })} />
       )}
     </div>
   );
@@ -548,6 +603,11 @@ export default function App() {
               <GearIcon />
             </button>
           </div>
+          {pane === "main" && !notes && explaining === null && !(pins[0] && pins[1]) && (
+            <p className="bbn-lede">
+              <b style={{ color: REC_COLOR }}>Green</b> is where a planning tool would build Boulder's next protected bike paths. Plot a ride to see how it would change.
+            </p>
+          )}
           {notes && data ? (
             <Notes data={data} focus={notes.focus} close={() => setNotes(null)} />
           ) : explaining !== null && data ? (

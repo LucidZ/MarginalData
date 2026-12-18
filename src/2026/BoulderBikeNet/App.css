@@ -370,25 +370,43 @@ html.bbn-shell .site-footer {
   margin: 4px 0 6px;
 }
 
-/* At-a-glance key, over the map until a ride is plotted */
+/* At-a-glance key, over the map until a ride is plotted; its rows switch layers on and off */
 .bbn-maplegend {
   position: absolute;
   left: 12px;
   bottom: 24px;
   z-index: 1000;
-  background: rgba(255, 255, 255, 0.94);
+  width: 220px;
+  background: rgba(255, 255, 255, 0.96);
   border-radius: 8px;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.14);
-  padding: 7px 10px;
+  padding: 6px 10px 7px;
   font-size: 12px;
-  pointer-events: none;
 }
 
-.bbn-maplegend div {
-  display: flex;
-  align-items: center;
+.bbn-maplegend .bbn-check {
   gap: 7px;
-  margin: 1px 0;
+  margin: 2px 0;
+}
+
+.bbn-maplegend .bbn-check input {
+  margin: 0;
+}
+
+/* The build-order slider sits under its row, lined up with the swatches */
+.bbn-maplegend-range {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 2px 0 0 20px;
+  accent-color: #16a34a;
+}
+
+/* One line under the title: what the green lines are, and what to do */
+.bbn-lede {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--bbn-muted);
 }
 
 .bbn-sw-thick {

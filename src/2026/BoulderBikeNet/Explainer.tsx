@@ -9,7 +9,7 @@ import type { NoteId } from "./Notes";
 
 export type ExplainStep = "extend" | "fix" | "link";
 export const EXPLAIN: Partial<Record<ToolId, ExplainStep>> = { grow_existing: "extend", fix: "fix", link: "link" };
-export const EXPLAIN_MI = 19; // Grow's build order the card grows to (the page default)
+export const EXPLAIN_MI = 20; // Grow's build order the card grows to (the page default)
 // Example recommendation each tool card zooms to: [tool, 1-based rank]. Fix #1 Harvard Lane is a 1-mile
 // loop whose east end is a 22 m dead-end cycleway stub, which reads as a data quirk; #3 (Valmont at Foothills)
 // is a typical short gap; the card calls #1 out as a quirk instead. Link #1 is the connection between the two

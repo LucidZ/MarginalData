@@ -20,10 +20,15 @@ interface Props {
 // shared-sidewalk / crash-fed versions.
 export const TOOL_ORDER: ToolId[] = ["grow_existing", "fix", "link"];
 
+/** A Grow run's whole build order, in miles (rounded up to the slider's half-mile step). */
+export function growMax(data: NetworkData, view: NetworkView) {
+  const all = toolFeatures(data, view.version, view.tool);
+  return all.length ? Math.ceil((2 * (all[all.length - 1] as { length_cumulative: number }).length_cumulative) / M_PER_MI) / 2 : 70;
+}
+
 /** Build-order slider: first N miles of a Grow run. */
 export function BudgetSlider({ data, view, set }: { data: NetworkData; view: NetworkView; set: (patch: Partial<NetworkView>) => void }) {
-  const all = toolFeatures(data, view.version, view.tool);
-  const max = all.length ? Math.ceil((2 * (all[all.length - 1] as { length_cumulative: number }).length_cumulative) / M_PER_MI) / 2 : 70;
+  const max = growMax(data, view);
   const today = data.protected_m[view.version.startsWith("shared") ? "shared" : "bike"];
   const built = planFeatures(data, view).reduce((m, p) => m + ("length" in p ? p.length : 0), 0);
   const pct = (100 * built) / today;
