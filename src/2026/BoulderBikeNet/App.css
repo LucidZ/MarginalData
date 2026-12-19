@@ -458,6 +458,14 @@ html.bbn-shell .site-footer {
   margin: 0;
 }
 
+/* The plan row has no checkbox (the Today/Plan switch decides): indent it to line up with the swatches */
+.bbn-maplegend-plan {
+  display: flex;
+  align-items: center;
+  padding-left: 20px;
+  cursor: default;
+}
+
 /* The build-order slider sits under its row, lined up with the swatches */
 .bbn-maplegend-range {
   display: block;
@@ -692,7 +700,7 @@ html.bbn-shell .site-footer {
   color: #0f6b30;
 }
 
-/* Today / with the plan built: the rows are the switch. The picked one is outlined; the other is
+/* Today / with BikeNetKit's plan: the rows are the switch. The picked one is outlined; the other is
    dimmed but keeps its number at full strength, so the plan's gain still invites a tap. */
 .bbn-pick {
   display: flex;

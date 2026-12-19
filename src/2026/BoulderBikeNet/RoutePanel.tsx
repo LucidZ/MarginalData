@@ -4,7 +4,7 @@ import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { isGrow, type NetworkView } from "./networkLayers";
-import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, SIDEWALK_PREFS, TOOL_PKG, fmtLen, fmtMi, rideMin } from "./style";
+import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, SIDEWALK_PREFS, NEW_LINK_LABEL, TOOL_PKG, fmtLen, planName, fmtMi, rideMin } from "./style";
 import { useState, type Ref } from "react";
 import SearchBox from "./SearchBox";
 
@@ -21,7 +21,7 @@ export type GraphStatus = "loading" | "error" | "ready";
 /** Smallest change in route cost that counts as the plan changing a ride. */
 export const MIN_GAIN = 0.005;
 
-/** "With the plan built": the network view's recommendations, applied to the street graph. */
+/** "With BikeNetKit's plan": the network view's recommendations, applied to the street graph. */
 export interface PlanInfo {
   on: boolean;
   setOn: (on: boolean) => void;
@@ -30,7 +30,7 @@ export interface PlanInfo {
   view: NetworkView;
   set: (patch: Partial<NetworkView>) => void;
   today: Routes | null; // same pins, today's network
-  planned: Routes | null; // same pins, with the plan built (routed whether or not it's shown)
+  planned: Routes | null; // same pins, with the plan (routed whether or not it's shown)
   feats: ToolProps[]; // the method's full list, in build order
   firstK: number | null; // fewest recommendations that change this ride (selected profile)
 }
@@ -63,7 +63,7 @@ export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] 
         c === "protected" ? (
           [
             <i key="p" style={{ width: pct(R.by.protected - R.planned, R.m), background: CLASS_COLOR.protected }} title={CLASS_LABEL.protected} />,
-            <i key="n" style={{ width: pct(R.planned, R.m), background: REC_COLOR }} title="New protected link (the plan)" />,
+            <i key="n" style={{ width: pct(R.planned, R.m), background: REC_COLOR }} title={NEW_LINK_LABEL} />,
           ]
         ) : (
           <i key={c} style={{ width: pct(R.by[c], R.m), background: CLASS_COLOR[c] }} title={CLASS_LABEL[c]} />
@@ -150,7 +150,7 @@ function SplitTable({ R, T, classes }: { R: RouteResult; T?: RouteResult; classe
   );
 }
 
-/** Today and with the plan built, as two rows to pick from: each its bar and off-road share.
+/** Today and with the plan, as two rows to pick from: each its bar and off-road share.
  *  The plan row shows its gain before it's picked, so it reads as the thing to try. */
 function PickRows({ plan, T, P, changed, classes }: { plan: PlanInfo; T: RouteResult; P?: RouteResult; changed: boolean; classes: BikeClass[] }) {
   const row = (on: boolean, label: string, R: RouteResult | undefined, up: boolean) => (
@@ -172,7 +172,7 @@ function PickRows({ plan, T, P, changed, classes }: { plan: PlanInfo; T: RouteRe
   return (
     <div className="bbn-pick" role="radiogroup" aria-label="Which network">
       {row(false, "Today", T, false)}
-      {plan.data && row(true, "With the plan built", P, changed)}
+      {plan.data && row(true, `With ${planName(plan.view.tool)}`, P, changed)}
     </div>
   );
 }

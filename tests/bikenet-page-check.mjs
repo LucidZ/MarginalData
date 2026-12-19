@@ -1,6 +1,6 @@
 // Smoke test for /2026/BoulderBikeNet (minimal card: From/To, ride card with its split table; ⓘ About and ⚙ Settings
 // hold the rest): the empty glance map, an example route, Settings' route options, search, dropped pins,
-// About, Settings' methods and a list item's Street View card, phone layout. Records transferred bytes per data file.
+// About, Settings' methods and a list click (selects, no Street View card), phone layout. Records transferred bytes per data file.
 //   node tests/bikenet-page-check.mjs <base_url> <shot_dir>
 // e.g. node tests/bikenet-page-check.mjs http://localhost:5191 tests/screenshots/bikenet
 import { chromium } from "playwright";
@@ -13,6 +13,11 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
 const errors = [];
 const sizes = {};
+let failed = 0;
+const check = (ok, what) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failed++;
+};
 
 async function open(viewport) {
   const page = await browser.newPage({ viewport });
@@ -37,9 +42,20 @@ const page = await open({ width: 1400, height: 900 });
 const header = await page.evaluate(() => document.querySelector("header")?.getBoundingClientRect().height);
 const rootTop = await page.evaluate(() => document.querySelector(".bbn-root").getBoundingClientRect());
 console.log(`header height ${header}px; app ${Math.round(rootTop.top)}..${Math.round(rootTop.bottom)} of 900`);
-await page.waitForTimeout(1500); // tiles
+await page.waitForTimeout(3500); // tiles + the plan's grow-in
 console.log("panel (empty):", (await page.locator(".bbn-panel-body").innerText()).replace(/\s+/g, " "));
-console.log("map key:", (await page.locator(".bbn-maplegend").innerText().catch(() => "(none)")).replace(/\s+/g, " "));
+const key = (await page.locator(".bbn-maplegend").innerText().catch(() => "(none)")).replace(/\s+/g, " ");
+console.log("map key:", key);
+check(/BikeNetKit's plan: next 20 mi/.test(key), "key names the plan, with its miles");
+check(!/Suggested/.test(key), "no \"Suggested\" left in the key");
+check(await page.locator(".bbn-maplegend input[type=checkbox]").count() === 2, "plan row has no checkbox (Protected + Painted only)");
+await page.locator(".bbn-maplegend-plan .bbn-info").click();
+await page.waitForTimeout(500);
+check(await page.locator(".bbn-tour[aria-label='How it works']").count() === 1, `key ⓘ opens the how-it-works card ("${await page.locator(".bbn-tour h2").textContent().catch(() => "")}")`);
+await page.screenshot({ path: `${out}/1b-key-info.png` });
+await page.getByRole("button", { name: "Back to your route" }).click();
+await page.waitForTimeout(500);
+check(/BikeNetKit's plan: next 20\s+mi/.test(await page.locator(".bbn-maplegend").innerText()), "closing the card keeps the plan at 20 mi");
 const card = await page.locator(".bbn-panel").boundingBox();
 console.log(`card ${Math.round(card.width)}x${Math.round(card.height)} at ${Math.round(card.x)},${Math.round(card.y)}`);
 await page.screenshot({ path: `${out}/1-route-empty.png` });
@@ -51,7 +67,8 @@ await page.waitForTimeout(1200);
 console.log("example route:", (await page.locator(".bbn-ride").innerText()).replace(/\s+/g, " "));
 console.log("map key after route:", await page.locator(".bbn-maplegend").count());
 await page.screenshot({ path: `${out}/4-route-example.png` });
-await page.getByRole("radio", { name: /^With the plan built/ }).click();
+check(await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).count() === 1, "switch row says \"With BikeNetKit's plan\"");
+await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
 await page.waitForTimeout(800);
 console.log("with the plan:", (await page.locator(".bbn-ride").innerText()).replace(/\s+/g, " "));
 await page.screenshot({ path: `${out}/4c-route-plan.png` });
@@ -115,11 +132,13 @@ await page.screenshot({ path: `${out}/5-route-pins.png` });
 
 // About
 await page.getByRole("button", { name: "About this map" }).click();
-console.log("about:", (await page.locator(".bbn-about").innerText()).replace(/\s+/g, " ").slice(0, 200));
+const about = (await page.locator(".bbn-about").innerText()).replace(/\s+/g, " ");
+console.log("about:", about.slice(0, 200));
+check(about.includes("With BikeNetKit's plan") && !about.includes("plan built"), "About uses the plan's name");
 await page.screenshot({ path: `${out}/5a-about.png` });
 await page.getByRole("button", { name: "Done" }).click();
 
-// Settings: the whole plan on the map, its list, a list item's Street View card
+// Settings: the whole plan on the map, its list; a list click selects it (no Street View card)
 await clear();
 await page.getByRole("button", { name: "Settings" }).click();
 await page.getByText("Show every recommendation on the map").click();
@@ -127,11 +146,9 @@ await page.waitForSelector(".bbn-list li");
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/6-network.png` });
 await page.locator(".bbn-list").first().locator("li button").first().click();
-await page.waitForSelector(".bbn-photo-ctl a", { timeout: 15000 });
-await page.waitForTimeout(1500);
-console.log("street view card:", (await page.locator(".bbn-photo-head b").textContent()), "|",
-  (await page.locator(".bbn-photo-ctl a").evaluateAll((as) => as.map((a) => a.href))).join(" , "));
-await page.screenshot({ path: `${out}/7-network-photo.png` });
+await page.waitForTimeout(1000);
+check(await page.locator(".bbn-photo").count() === 0, "list click opens no Street View card");
+await page.screenshot({ path: `${out}/7-network-selected.png` });
 
 console.log("selected list item:", await page.locator(".bbn-list li.bbn-sel").textContent());
 
@@ -160,3 +177,7 @@ console.log(`phone horizontal overflow: ${overflow}px`);
 console.log("data responses:", JSON.stringify(sizes));
 console.log("errors:", errors.length ? errors : "none");
 await browser.close();
+if (failed) {
+  console.log(`${failed} check(s) failed`);
+  process.exit(1);
+}

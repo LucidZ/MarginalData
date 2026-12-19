@@ -4,7 +4,7 @@ import L from "leaflet";
 import type { Geometry } from "geojson";
 import type { BikeGraph, LatLng, PlanMask, Routes } from "./routing";
 import type { ProfileId } from "./types";
-import { CLASS_COLOR, CLASS_LABEL, REC_COLOR } from "./style";
+import { CLASS_COLOR, CLASS_LABEL, NEW_LINK_LABEL, REC_COLOR } from "./style";
 
 const pinIcon = (txt: string, fill: string) =>
   L.divIcon({
@@ -68,7 +68,7 @@ export function useRouteLayers(
   ghosts: boolean,
   pins: Slots,
   active: boolean,
-  plan?: PlanMask, // routes were found with the plan built
+  plan?: PlanMask, // routes were found with the plan's links as protected
   today?: Routes | null, // with a plan: the same ride on today's network, drawn as the ghost
   planGeoms?: Geometry[] | null, // with a plan: its recommendations, faint context
 ) {
@@ -103,7 +103,7 @@ export function useRouteLayers(
     const flush = () => {
       if (!run.length || !cls) return;
       const isNew = cls === "new";
-      const label = isNew ? "New protected link (the plan)" : CLASS_LABEL[cls as keyof typeof CLASS_LABEL];
+      const label = isNew ? NEW_LINK_LABEL : CLASS_LABEL[cls as keyof typeof CLASS_LABEL];
       const line = L.polyline(run, { color: isNew ? REC_COLOR : CLASS_COLOR[cls as keyof typeof CLASS_COLOR], weight: 6, opacity: 0.95 }).addTo(group);
       line.bindTooltip(label, { sticky: true });
     };

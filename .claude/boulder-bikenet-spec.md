@@ -500,3 +500,21 @@ From the first no-context user test (plan: `.claude/bikenet-feedback-plan.md`, i
 - Tests: `bikenet-photo-check.mjs` rewritten (was the dead Mapillary preview check) = popup wording, named window,
   reuse, phone new tab; Google requests stubbed. `bikenet-peg-check.mjs` now asserts route-line click and
   map-click-after-two-pins open no card and leave the pins alone. Both exit 1 on failure.
+
+## Network-first rework, phase 2: one name for the plan (2026-12-19, branch `bikenet-network-first`)
+
+Plan items 7 and 9. Lucas confirmed the name **"BikeNetKit's plan"**.
+- `style.ts`: `PLAN_NAME`, `planName(tool)` (default Grow = "BikeNetKit's plan"; ⚙ methods add a bracket:
+  "(Fix)", "(Link)", and "(From scratch)" / "(Agree)" for the hidden ones), `NEW_LINK_LABEL` = "New protected link
+  (BikeNetKit's plan)" for the route/person/bar tooltips.
+- "With the plan built" retired: the switch rows are "Today" / "With BikeNetKit's plan" (+ variant); About matches.
+- Map key plan row: `[green] BikeNetKit's plan: next 20 mi ⓘ` (non-Grow: just the name + ⓘ). **No checkbox**: phase 3's
+  switch decides whether green shows; `showSuggested` state deleted (green always drawn until then). ⓘ = `explain(tool)`,
+  the ⚙ "how it works" path. Row indented 20px to line up with the checkbox rows; 12-18 nowrap / 4ch miles slot kept.
+- Ride card's "<tool>'s suggestions, not the City of Boulder's plan." line kept.
+- Fix: opening a "how it works" card mid grow-in used to save and later restore the half-grown miles (closing the
+  card left e.g. 9.5 mi); it now restores the full `EXPLAIN_MI`. Phase 3 removes the load grow-in anyway.
+- Tests: radio names updated in ghost/phone-frame/page/plan checks. `bikenet-page-check.mjs` now asserts the key text,
+  no plan checkbox, ⓘ opens the card, 20 mi after closing, the switch row label, About wording, and that a ⚙ list click
+  opens no Street View card (it still expected one after phase 1); exits 1 on failure. `bikenet-shell-check.mjs` was
+  already stale before this phase (waits for `.bbn-list li` and a "Your route" tab that no longer exist); not touched.

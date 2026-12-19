@@ -19,7 +19,7 @@ import {
 } from "./networkLayers";
 import { usePins, useRouteLayers, type Slots } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
-import { CLASS_COLOR, CLASS_LABEL, DEFAULT_TOOL, REC_COLOR, TOOLS } from "./style";
+import { CLASS_COLOR, CLASS_LABEL, DEFAULT_TOOL, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
 import NetworkPanel, { growMax } from "./NetworkPanel";
 import RoutePanel, { EXAMPLES, RouteOptions, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
@@ -164,7 +164,6 @@ export default function App() {
     if (v.tool !== view.tool || v.version !== view.version) setSelected(null);
     setViewRaw(v);
   };
-  const [showSuggested, setShowSuggested] = useState(true); // the map key's "Suggested" checkbox
   const [photo, setPhoto] = useState<PhotoTarget | null>(null);
 
   // The street graph and the address list
@@ -216,7 +215,7 @@ export default function App() {
   }, [graph]);
   const today = useMemo(() => (graph && pins[0] && pins[1] ? graph.route(pins[0], pins[1], sidewalkPref) : null), [graph, pins, sidewalkPref]);
 
-  // "With the plan built": the network view's recommendations become protected edges
+  // "With BikeNetKit's plan": the network view's recommendations become protected edges
   const planOnRoute = planOn && !!graph && !!data;
   const allRecs = useMemo(() => (data ? toolFeatures(data, view.version, view.tool) : []), [data, view.version, view.tool]);
   const inPlan = useMemo(() => (data ? planFeatures(data, view).length : 0), [data, view]);
@@ -283,8 +282,7 @@ export default function App() {
   // Outside Advanced the map shows the plan at a glance, with or without a ride plotted over it:
   // lines only, taps fall through to the map (pins)
   const glance = routeShown && !showNetwork;
-  // The key's "Suggested" checkbox only hides the lines: the plan (and its miles) stays as set
-  useNetworkLayers(map, data, view, selected, true, select, glance && !showSuggested ? 0 : tourN, glance, glance && !!(pins[0] && pins[1]));
+  useNetworkLayers(map, data, view, selected, true, select, tourN, glance, glance && !!(pins[0] && pins[1]));
   useSeedLayer(map, data, seedStage, view.mi);
   useFixLayer(map, data, fixStage);
   useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
@@ -310,7 +308,7 @@ export default function App() {
       ? (dir > 0 ? hit.bearing : turn(hit.bearing))
       : heading !== null && Math.cos(((heading - hit.bearing) * Math.PI) / 180) < 0 ? turn(hit.bearing) : hit.bearing;
     const onRoute = dir !== undefined, plan = onRoute ? mask : undefined;
-    const cls = graph.isNew(hit.k, plan) ? "New protected link (the plan)" : CLASS_LABEL[graph.classOf(hit.k, plan)];
+    const cls = graph.isNew(hit.k, plan) ? NEW_LINK_LABEL : CLASS_LABEL[graph.classOf(hit.k, plan)];
     const what = hit.name ? `${hit.name}: ${cls.toLowerCase()}` : cls;
     return {
       lat: hit.at[0], lng: hit.at[1], bearing,
@@ -480,7 +478,8 @@ export default function App() {
     const step = EXPLAIN[tool];
     if (!step) return;
     if (phone) setSnap("half");
-    beforeExplain.current = { view, tool };
+    // Mid grow-in, come back to the full plan, not the frame the card interrupted
+    beforeExplain.current = { view: introOn.current ? { ...view, mi: EXPLAIN_MI } : view, tool };
     goExplain(step);
   };
   // Closing an explainer keeps the panel's settings and shows the method it explained
@@ -568,7 +567,8 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [pane, notes, explaining]);
   // The map key doubles as the layer switcher (Google Maps-style): each row turns its lines on and off,
-  // and Grow's suggestions get the build-order slider. Crashes and the other methods stay under ⚙.
+  // and the plan's row names it, with ⓘ for how its method works and (Grow) the build-order slider. No
+  // checkbox on the plan row: the Today/Plan switch decides whether it shows. Crashes + other methods stay under ⚙.
   const grow = isGrow(view.tool);
   const setLayer = (k: keyof NetworkView["layers"], on: boolean) => setView({ ...view, layers: { ...view.layers, [k]: on } });
   const legend = glance && data && (
@@ -583,12 +583,15 @@ export default function App() {
         <i className="bbn-sw bbn-sw-thin" style={{ background: CLASS_COLOR.painted }} />
         Painted bike lanes
       </label>
-      <label className="bbn-check">
-        <input type="checkbox" checked={showSuggested} onChange={(e) => setShowSuggested(e.target.checked)} />
+      <div className="bbn-check bbn-maplegend-plan">
         <i className="bbn-sw bbn-sw-thick" style={{ background: REC_COLOR }} />
-        <span>{!grow ? `Suggested paths: ${TOOLS[view.tool].label.toLowerCase()}` : view.mi ? <>Suggested paths: next <b className="bbn-maplegend-mi">{view.mi}</b>&nbsp;mi</> : "Suggested paths: none yet"}</span>
-      </label>
-      {grow && showSuggested && (
+        <span>{planName(view.tool)}{grow && (view.mi ? <>: next <b className="bbn-maplegend-mi">{view.mi}</b>&nbsp;mi</> : ": none yet")}</span>
+        {EXPLAIN[view.tool] && (
+          <button className="bbn-info" onClick={() => explain(view.tool)} aria-label={`How ${planName(view.tool)} is chosen`}
+            title="How it picks these paths">ⓘ</button>
+        )}
+      </div>
+      {grow && (
         <input type="range" className="bbn-range bbn-maplegend-range" aria-label="Miles of suggested paths"
           min={0} max={growMax(data, view)} step={0.5} value={Math.min(view.mi, growMax(data, view))}
           onChange={(e) => setView({ ...view, mi: +e.target.value })} />

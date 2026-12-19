@@ -70,6 +70,13 @@ export const TOOL_PKG: Record<ToolId, string> = {
   agree: "BikeNetKit",
 };
 
+/** The one name for the suggested network, everywhere on the page. The default method (Grow) is just
+ *  "BikeNetKit's plan"; another method chosen under ⚙ is named in brackets. */
+export const PLAN_NAME = "BikeNetKit's plan";
+const PLAN_VARIANT: Partial<Record<ToolId, string>> = { grow: "From scratch", fix: "Fix", link: "Link", agree: "Agree" };
+export const planName = (tool: ToolId) => (PLAN_VARIANT[tool] ? `${PLAN_NAME} (${PLAN_VARIANT[tool]})` : PLAN_NAME);
+export const NEW_LINK_LABEL = `New protected link (${PLAN_NAME})`;
+
 export const ACCENT = "#e8590c"; // "new vs default"
 export const CRASH_COLOR = "#c2255c";
 
