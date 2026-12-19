@@ -556,3 +556,37 @@ Plan items 1, 3 and 8.
   for the current shell (it was stale): switch in peek, From/To in half, panel scrollTop 0 after a ride.
   `phone-frame-check`: the toggle step now flips to Today (the page opens on the plan). All pass, no console errors.
 - **Acceptance (not done):** put the page in front of someone new with no context.
+
+## Network-first rework, phase 4: drag the route to add via points (2026-12-19, branch `bikenet-network-first`)
+
+Plan items 5 and 6. Desktop only.
+- **Routing.** `BikeGraph.routeVia(points, pref, mask?)`: one A* per leg, joined per profile (steps concatenated,
+  metres/cost/class split/planned summed). `RouteResult.legs` = step index where each leg starts; `Routes.stops` = the
+  snapped nodes (A, vias, B). `route(a, b)` is now `routeVia([a, b])`, and rides with no vias come out the same as
+  before. A profile that can't make every leg is dropped. `improvesAt` costs every leg and sums them. Today and the plan
+  are both forced through every via. `legAt(R, ll)` finds the leg of the step nearest a point (to place a new via).
+- **State.** `vias: LatLng[]` in App. The ride = `[A, ...vias, B]`. Clear (both pins gone) drops the vias, as does
+  "Try an example". Swap reverses them. Changing one end through search keeps them. While one end is missing the
+  vias are hidden but kept.
+- **Gesture.** In `useRouteLayers`, an invisible 18px hit line goes under the coloured runs, and both take mousedown.
+  Pressing disables map dragging (the canvas handler runs before the map's Draggable). After a 5px move, a via is
+  inserted at that leg and follows the pointer, rerouting live (rAF), like the A/B pins. On release it snaps to the
+  street node the ride is routed through, so the line always passes under it. A press with no move does nothing. The
+  release click is swallowed for 400 ms (same as the Street View person). Hover shows a grab cursor, and the run
+  tooltip gains a second line, "Drag to change the route". Route tooltips are hidden mid-drag.
+- **Via markers** (`useVias`): 14px white circles with a dark ring. Drag to move (live reroute, snaps on drop), click to
+  remove. Tooltip: "Drag to move, click to remove".
+- **Phone / coarse pointer:** no gesture, no hint (dragging the line pans the map).
+- **Known look:** a via off the natural path makes an out-and-back spur, since the ride must touch the via's node.
+  Google Maps does the same.
+- **Wording sweep.** Searched for "plan built", "Suggested paths", "click any line", "Clicked spot": none left.
+  Removed the "Click the purple stretch and leave a note for OpenStreetMap's mappers" sentence from the untagged-path
+  ⓘ note: clicks no longer open a card, and OSM note links were dropped on 12-18. About's "Using the map" now covers
+  dragging the route and removing a via. "Search or click the map" messages stay (map clicks still drop pins).
+- **Tests.** New `tests/bikenet-via-check.mjs` (reads the ride lines from a dev-only `window.__bbn` hook, since the
+  map is canvas). Covers: the hover tooltip; a click on the line adds no via; a drag adds one via, both routes pass
+  through it (0.0 m) and both change, and no pin is dropped; dragging the via moves it; clicking it removes it and the
+  ride goes back exactly; two vias, then Swap reverses them and the route still goes through both; Clear drops them;
+  on a phone, dragging the line adds no via. ghost/plan/peg/photo/shell/page/phone-frame checks still pass with no
+  console errors.
+- **Acceptance (not done):** a new no-context user test of the whole network-first rework.

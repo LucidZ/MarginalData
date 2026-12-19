@@ -13,7 +13,7 @@ export default function About({ notes }: { notes: () => void }) {
       <h2>Using the map</h2>
       <ul>
         <li>Flip between <b>Today</b> and <b>With BikeNetKit's plan</b> to see the network change.</li>
-        <li>Search for two places or tap the map twice to plot a ride, then flip again to see how your ride changes. Drag the pins to adjust it.</li>
+        <li>Search for two places or tap the map twice to plot a ride, then flip again to see how your ride changes. Drag the pins to adjust it, or drag the route to send it through a spot (click a spot to remove it).</li>
         <li>Drag the person (bottom right) onto a street to see it in Google Street View.</li>
         <li>The gear holds the route style, other planning methods and the whole network.</li>
       </ul>

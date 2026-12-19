@@ -16,6 +16,7 @@ export interface RouteResult {
   cost: number; // under the profile it was found with
   by: Record<BikeClass, number>; // planned edges count as protected
   planned: number; // metres on edges the plan would make protected
+  legs: number[]; // step index where each leg starts (one leg per pair of consecutive stops)
 }
 
 /** Edges a plan would make protected (1 = planned). */
@@ -24,6 +25,7 @@ export type PlanMask = Uint8Array;
 export interface Routes {
   s: number;
   t: number;
+  stops: number[]; // snapped nodes: s, the via points in order, t
   byProfile: Partial<Record<ProfileId, RouteResult>>;
 }
 
@@ -223,7 +225,7 @@ export class BikeGraph {
       by[cls] += len;
       if (plan?.[k] && this.D.classes[this.ECLS[k]] !== "protected") planned += len;
     }
-    return { steps, m, cost, by, planned };
+    return { steps, m, cost, by, planned, legs: [0] };
   }
 
   /** Edge costs for a profile, with the plan's edges priced as protected (never dearer than today,
@@ -267,24 +269,70 @@ export class BikeGraph {
   }
 
   route(a: LatLng, b: LatLng, pref: SidewalkPref, plan?: PlanMask): Routes | null {
-    const s = this.snap(a), t = this.snap(b);
-    if (s < 0 || t < 0 || s === t) return null;
-    const byProfile: Routes["byProfile"] = {};
-    for (const p of Object.keys(this.D.profiles) as ProfileId[]) {
-      const r = this.astar(s, t, this.costFor(p, pref, plan));
-      if (r) byProfile[p] = this.summarize(r.steps, r.cost, plan);
-    }
-    return { s, t, byProfile };
+    return this.routeVia([a, b], pref, plan);
   }
 
-  /** Smallest k such that building the first k recommendations lowers the s -> t route cost by
+  /** A ride through every point in order: each leg routed on its own, joined per profile (steps
+   * concatenated, metres and cost summed). Today and the plan go through the same points, so their
+   * comparison stays fair leg by leg. A profile that can't make every leg is left out. */
+  routeVia(points: LatLng[], pref: SidewalkPref, plan?: PlanMask): Routes | null {
+    const stops = points.map((p) => this.snap(p));
+    if (stops.some((n) => n < 0)) return null;
+    const s = stops[0], t = stops[stops.length - 1];
+    if (stops.every((n) => n === s)) return null;
+    const byProfile: Routes["byProfile"] = {};
+    for (const p of Object.keys(this.D.profiles) as ProfileId[]) {
+      const cost = this.costFor(p, pref, plan), steps: number[] = [], legs: number[] = [];
+      let total = 0, ok = true;
+      for (let i = 0; i + 1 < stops.length && ok; i++) {
+        legs.push(steps.length);
+        if (stops[i] === stops[i + 1]) continue;
+        const r = this.astar(stops[i], stops[i + 1], cost);
+        if (!r) ok = false;
+        else {
+          steps.push(...r.steps);
+          total += r.cost;
+        }
+      }
+      if (ok) byProfile[p] = { ...this.summarize(steps, total, plan), legs };
+    }
+    return { s, t, stops, byProfile };
+  }
+
+  /** The leg a point on route `R` lies on: the leg of the step nearest to it. */
+  legAt(R: RouteResult, [lat, lng]: LatLng): number {
+    const px = lng * MX, py = lat * MY;
+    let bj = 0, bd = Infinity;
+    R.steps.forEach((r, j) => {
+      const pts = this.edgeCoords(r);
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const ax = pts[i][1] * MX, ay = pts[i][0] * MY, dx = pts[i + 1][1] * MX - ax, dy = pts[i + 1][0] * MY - ay;
+        const u = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+        const d = Math.hypot(ax + u * dx - px, ay + u * dy - py);
+        if (d < bd) {
+          bd = d;
+          bj = j;
+        }
+      }
+    });
+    let leg = 0;
+    while (leg + 1 < R.legs.length && R.legs[leg + 1] <= bj) leg++;
+    return leg;
+  }
+
+  /** Smallest k such that building the first k recommendations lowers the route's cost (every leg) by
    * more than `minGain` (fraction), or null if even all of them don't. Route cost only falls as
    * recommendations are added, so a binary search over k is enough. */
   improvesAt(routes: Routes, p: ProfileId, pref: SidewalkPref, recs: number[][], minGain = 0.005): number | null {
     const today = routes.byProfile[p];
     if (!today || !recs.length) return null;
     const target = today.cost * (1 - minGain);
-    const costWith = (k: number) => this.astar(routes.s, routes.t, this.costFor(p, pref, this.planMask(recs.slice(0, k))))?.cost ?? Infinity;
+    const costWith = (k: number) => {
+      const cost = this.costFor(p, pref, this.planMask(recs.slice(0, k))), S = routes.stops;
+      let sum = 0;
+      for (let i = 0; i + 1 < S.length; i++) if (S[i] !== S[i + 1]) sum += this.astar(S[i], S[i + 1], cost)?.cost ?? Infinity;
+      return sum;
+    };
     if (costWith(recs.length) > target) return null;
     let lo = 1, hi = recs.length;
     while (lo < hi) {

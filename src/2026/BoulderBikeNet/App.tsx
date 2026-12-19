@@ -17,7 +17,7 @@ import {
   type NetworkView,
   type Pick,
 } from "./networkLayers";
-import { usePins, useRouteLayers, type Slots } from "./routeLayers";
+import { usePins, useRouteLayers, useVias, type Slots, type ViaEdit } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
 import { CLASS_COLOR, CLASS_LABEL, DEFAULT_TOOL, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
 import NetworkPanel, { growMax } from "./NetworkPanel";
@@ -85,6 +85,7 @@ export default function App() {
   const rootRef = useRef<HTMLDivElement>(null);
   const fromRef = useRef<HTMLDivElement>(null);
   const phone = useMedia(PHONE);
+  const coarse = useMedia("(pointer: coarse)");
   const [rootH, setRootH] = useState(0);
   const [peekH, setPeekH] = useState(170);
   useLayoutEffect(() => {
@@ -178,6 +179,8 @@ export default function App() {
   const [graphStatus, setGraphStatus] = useState<GraphStatus>("loading");
   const [places, setPlaces] = useState<PlaceIndex | null>(null);
   const [pins, setPins] = useState<Slots>([null, null]);
+  // Points the ride goes through between A and B, in order (desktop: drag the route to add one)
+  const [vias, setVias] = useState<LatLng[]>([]);
   const [labels, setLabels] = useState<[string, string]>(["", ""]);
   const [locateMsg, setLocateMsg] = useState("");
   const [profile, setProfile] = useState<ProfileId>("balanced");
@@ -221,7 +224,8 @@ export default function App() {
       cancelled = true;
     };
   }, [graph]);
-  const today = useMemo(() => (graph && pins[0] && pins[1] ? graph.route(pins[0], pins[1], sidewalkPref) : null), [graph, pins, sidewalkPref]);
+  const ride = useMemo(() => (pins[0] && pins[1] ? [pins[0], ...vias, pins[1]] : null), [pins, vias]);
+  const today = useMemo(() => (graph && ride ? graph.routeVia(ride, sidewalkPref) : null), [graph, ride, sidewalkPref]);
 
   // "With BikeNetKit's plan": the network view's recommendations become protected edges
   const planOnRoute = planOn && !!graph && !!data;
@@ -230,7 +234,7 @@ export default function App() {
   const recEdges = useMemo(() => (graph ? allRecs.map((p) => graph.D.plan?.[p.g] ?? []) : []), [graph, allRecs]);
   // The planned ride is routed even while the map shows today's, so the ride card can show both
   const planMask = useMemo(() => (graph && data ? graph.planMask(recEdges.slice(0, inPlan)) : undefined), [graph, data, recEdges, inPlan]);
-  const planned = useMemo(() => (graph && planMask && pins[0] && pins[1] ? graph.route(pins[0], pins[1], sidewalkPref, planMask) : null), [graph, planMask, pins, sidewalkPref]);
+  const planned = useMemo(() => (graph && planMask && ride ? graph.routeVia(ride, sidewalkPref, planMask) : null), [graph, planMask, ride, sidewalkPref]);
   const mask = planOnRoute ? planMask : undefined;
   // The switch's network number: how much of the protected network joins up, today and with the plan
   const todayShare = useMemo(() => (graph ? graph.connectedShare() : null), [graph]);
@@ -300,8 +304,31 @@ export default function App() {
   useFixLayer(map, data, fixStage);
   useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
   usePins(map, pins, movePin, routeShown);
+  // Via points: desktop only (on a phone, dragging the line would fight panning the map). A dropped via
+  // sits on the street node the ride is routed through, so the line always passes under it.
+  const viaOk = !phone && !coarse;
+  const snapVia = (ll: LatLng): LatLng => {
+    const n = graph?.snap(ll) ?? -1;
+    return graph && n >= 0 ? graph.nodeLatLng(n) : ll;
+  };
+  const viaEdit: ViaEdit = {
+    add: (i, ll) => setVias((v) => [...v.slice(0, i), ll, ...v.slice(i)]),
+    move: (i, ll, done) => setVias((v) => v.map((x, j) => (j === i ? (done ? snapVia(ll) : ll) : x))),
+    remove: (i) => setVias((v) => v.filter((_, j) => j !== i)),
+  };
+  useVias(map, vias, viaEdit, routeShown && !!ride);
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, shownView).map((p) => data.geoms[p.g]) : null), [mask, data, view, growMi]); // eslint-disable-line react-hooks/exhaustive-deps
-  useRouteLayers(map, graph, routes, profile, planOn ? showToday : showStyles, pins, routeShown, mask, mask ? today : null, planGeoms);
+  useRouteLayers(map, graph, routes, profile, planOn ? showToday : showStyles, pins, routeShown, mask, mask ? today : null, planGeoms, viaOk ? viaEdit : null);
+  // Tests read the ride's lines here (the map draws to canvas)
+  if (import.meta.env.DEV)
+    (window as unknown as { __bbn: unknown }).__bbn = {
+      vias,
+      line: (which: "today" | "plan") => (which === "today" ? today : planned)?.byProfile[profile]?.steps.flatMap((r) => graph!.edgeCoords(r)) ?? [],
+      px: ([lat, lng]: LatLng) => {
+        const p = map!.latLngToContainerPoint([lat, lng]), r = map!.getContainer().getBoundingClientRect();
+        return [r.left + p.x, r.top + p.y];
+      },
+    };
 
   // The Street View person. Dropped (or dragged while standing) it snaps to the nearest street in reach,
   // favouring the plotted route. It faces the route's direction of travel when it lands on the route,
@@ -367,6 +394,7 @@ export default function App() {
   const exampleN = useRef(0);
   const example = () => {
     const x = EXAMPLES[exampleN.current++ % EXAMPLES.length];
+    setVias([]);
     setSlot(0, x.la, x.a);
     setSlot(1, x.lb, x.b);
     frame(x.la, x.lb);
@@ -374,6 +402,7 @@ export default function App() {
   const swap = () => {
     setPins([pins[1], pins[0]]);
     setLabels([labels[1], labels[0]]);
+    setVias((v) => [...v].reverse());
   };
   const locate = () => {
     if (!navigator.geolocation) return setLocateMsg("Your browser doesn't share location.");
@@ -533,6 +562,7 @@ export default function App() {
   };
   useEffect(() => {
     if (pins[0] || pins[1]) stopGrow();
+    else setVias([]); // Clear (both ends gone) drops the vias; changing one end keeps them
   }, [pins]);
   // A new ride fills the switch's rows: show them from the top (the phone's peek ends just under them)
   const hasRide = !!(pins[0] && pins[1]);
