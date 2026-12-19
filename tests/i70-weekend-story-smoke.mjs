@@ -211,7 +211,7 @@ for (const [name, viewport] of [
   await box.getByLabel("Show extra cars in gold").check();
   check((await box.locator("svg .i70s-extra path").count()) === 2, "gold extra toggles on");
   await box.screenshot({ path: `${OUT}/i70-weekend-story-compare-ski-${name}.png` });
-  const presets = await box.locator(".i70s-finder-jumps button").allTextContents();
+  const presets = await box.locator(".i70s-finder-jumps button").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
   check(presets.length === 3, `average presets: ${presets.join(" | ")}`);
   for (const p of presets.slice(1)) {
     await box.getByRole("button", { name: p }).click();

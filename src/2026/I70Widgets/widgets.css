@@ -814,3 +814,19 @@
 .i70s-finder .i70s-key span {
   white-space: nowrap;
 }
+/* On phones the three average presets share one row, their labels wrapping inside the buttons. */
+@media (max-width: 560px) {
+  .i70s-cmp-presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .i70w-controls.i70s-cmp-presets button {
+    font-size: 0.8rem;
+    line-height: 1.25;
+    padding: 0.35rem 0.4rem;
+  }
+  .i70s-cmp-presets button span {
+    display: block;
+    white-space: nowrap;
+  }
+}

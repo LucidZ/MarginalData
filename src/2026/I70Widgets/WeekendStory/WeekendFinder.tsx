@@ -55,11 +55,11 @@ interface Avgs {
   green: [number, number];
   dashed: [number, number];
 }
-/** Two averages worth a look; "today" is the story's 2024–26. */
-const PRESETS: (Avgs & { label: string })[] = [
-  { label: "Ski season, 1996–98 vs today", months: "ski", green: [2024, 2026], dashed: [1996, 1998] },
-  { label: "Summer, 1996–98 vs today", months: "summer", green: [2024, 2026], dashed: [1996, 1998] },
-  { label: "Before COVID vs today", months: "ski", green: [2024, 2026], dashed: [2017, 2019] },
+/** Two averages worth a look; "today" is the story's 2024–26. On phones, two short lines (the key says the rest). */
+const PRESETS: (Avgs & { label: string; phone: [string, string] })[] = [
+  { label: "Ski season, 1996–98 vs today", phone: ["Ski season", "vs 1996–98"], months: "ski", green: [2024, 2026], dashed: [1996, 1998] },
+  { label: "Summer, 1996–98 vs today", phone: ["Summer", "vs 1996–98"], months: "summer", green: [2024, 2026], dashed: [1996, 1998] },
+  { label: "Before COVID vs today", phone: ["Ski season", "vs pre-COVID"], months: "ski", green: [2024, 2026], dashed: [2017, 2019] },
 ];
 
 /** A from–to pair of year menus; moving one past the other drags it along. */
@@ -244,10 +244,10 @@ export default function WeekendFinder({ ds }: Props) {
   const empty = !green.weekends || !dashed.weekends;
   const avgView = (
     <>
-      <div className="i70w-controls i70s-finder-jumps" role="group" aria-label="Averages worth a look">
+      <div className="i70w-controls i70s-finder-jumps i70s-cmp-presets" role="group" aria-label="Averages worth a look">
         {PRESETS.map((p) => (
-          <button key={p.label} className="i70w-btn" aria-pressed={presetOn(p)} onClick={() => setAvgs(p)}>
-            {p.label}
+          <button key={p.label} className="i70w-btn" aria-label={p.label} aria-pressed={presetOn(p)} onClick={() => setAvgs(p)}>
+            {phone ? p.phone.map((l) => <span key={l}>{l}</span>) : p.label}
           </button>
         ))}
       </div>
