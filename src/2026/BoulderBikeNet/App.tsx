@@ -662,7 +662,7 @@ export default function App() {
         </button>
         <div className="bbn-panel-body">
           <div className="bbn-title">
-            <h1>Boulder's bike network</h1>
+            <h1>Boulder's Bike Network</h1>
             <button className={`bbn-icon${atRide ? " on" : ""}`} aria-label="Back to your route" aria-pressed={atRide}
               title="Back to your route" onClick={goRide}>
               <RouteIcon />
@@ -678,9 +678,11 @@ export default function App() {
           </div>
           {pane === "main" && !notes && explaining === null && !(pins[0] && pins[1]) && (
             <p className="bbn-lede">
-              Blue is Boulder's protected bike network today; green is where{" "}
+              This tool compares Boulder's <b className="bbn-blue">protected bike network today</b> in blue to the network if we
+              built <b className="bbn-green">{grow && shownView.mi ? `the next ${shownView.mi} miles of protected paths` : "the protected paths"}</b>{" "}
+              suggested in green by{" "}
               <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning tools
-              from Copenhagen, would build{grow ? (shownView.mi ? ` the next ${shownView.mi} miles` : " next") : ""}.
+              from Copenhagen.
             </p>
           )}
           {notes && data ? (

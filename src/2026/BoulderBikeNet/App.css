@@ -767,6 +767,20 @@ html.bbn-shell .site-footer {
   color: #0f6b30;
 }
 
+/* Text that names a map color: same blue as the protected lines, the dark green the plan numbers use */
+.bbn-lede b,
+.bbn-pick-net b.bbn-blue {
+  font-weight: 600;
+}
+
+b.bbn-blue {
+  color: #1f4e9c;
+}
+
+b.bbn-green {
+  color: #0f6b30;
+}
+
 /* With a ride: its class bar, then its protected share */
 .bbn-pick-ride {
   display: flex;

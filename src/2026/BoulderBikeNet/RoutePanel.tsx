@@ -188,7 +188,7 @@ function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteR
           </span>
           {share !== undefined && (
             <span className="bbn-pick-net" title="Share of the protected paths that join up into one network">
-              <b className={netUp ? "bbn-up" : undefined}>{Math.round(100 * share)}%</b> connected
+              <b className={on ? (netUp ? "bbn-up" : undefined) : "bbn-blue"}>{Math.round(100 * share)}%</b> connected
             </span>
           )}
         </span>
