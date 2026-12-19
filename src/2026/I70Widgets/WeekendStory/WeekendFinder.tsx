@@ -3,8 +3,8 @@ import { MISSING, type Dataset } from "../../I70Crossfilter/types";
 import { useContainerWidth } from "../../I70Crossfilter/useContainerWidth";
 import { DRIFT_WB, type Profiles } from "../HeroCurve/heroData";
 import LensChart from "./LensChart";
-import { CHARTS, lensSeries, type ChartId } from "./lensData";
-import { buildAverage, buildJumps, inRange, realWeekend, seasonById, seasonOfWeekend, SEASONS, thursdayOf, wbOverread, type SeasonId } from "./realData";
+import { OFFSET, type ChartId } from "./lensData";
+import { buildAverage, buildJumps, inRange as inData, seasonById, seasonOfWeekend, SEASONS, thursdayOf, wbOverread, type SeasonId } from "./realData";
 
 // The story's closing sandbox, built as one sentence whose blanks are the
 // chart's layers, in the story's grammar: "Average [ski-season] weekends in
@@ -12,8 +12,8 @@ import { buildAverage, buildJumps, inRange, realWeekend, seasonById, seasonOfWee
 // fill = an average (a kind of weekend over three years), dark dashed = what
 // it's compared with (the same kind in other years, or another kind in the
 // same years), gold = one real weekend as a line. Tabs pick the days
-// (Saturday, Fri–Sun, Thu–Mon). Picking a weekend sets the green to its kind
-// and years, and brings previous / next / any date and a card a day under the
+// (Saturday, Fri–Sun, Thu–Mon, Wed–Tue). Picking a weekend sets the green to
+// its kind and years, and brings previous / next / any date and a card a day under the
 // chart (snow, holidays, anything off about the data).
 
 const HOLIDAY_NAMES: Record<string, string> = {
@@ -31,10 +31,9 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Every average pools three years, like the story's. */
 const POOL = 3;
-/** Profiles keys of the two averages and the real weekend. */
+/** Profiles keys of the two averages. */
 const GREEN = 1;
 const DASHED = 2;
-const GOLD = 3;
 /** "2024–26", "1999–2001" across a century. */
 const yearsLabel = (a: number) => {
   const b = a + POOL - 1;
@@ -44,9 +43,15 @@ const TABS: { id: ChartId; label: string }[] = [
   { id: "sat", label: "Saturday" },
   { id: "friSun", label: "Fri–Sun" },
   { id: "thuMon", label: "Thu–Mon" },
+  { id: "week", label: "Wed–Tue" },
 ];
-/** Each chart's days, as days after the weekend's Thursday. */
-const DAY_OFFSETS: Partial<Record<ChartId, number[]>> = { sat: [2], friSun: [1, 2, 3], thuMon: [0, 1, 2, 3, 4] };
+/** Each chart's days, as days after the weekend's Thursday (Wed–Tue starts the day before it). */
+const DAY_OFFSETS: Partial<Record<ChartId, number[]>> = {
+  sat: [2],
+  friSun: [1, 2, 3],
+  thuMon: [0, 1, 2, 3, 4],
+  week: [-1, 0, 1, 2, 3, 4, 5],
+};
 /** How the dashed blank names another kind of weekend in the same years. */
 const OTHER_KIND: Record<SeasonId, string> = {
   ski: "ordinary ski-season weekends",
@@ -81,6 +86,17 @@ function Blank({ role, label, value, onChange, children }: { role: "now" | "then
   );
 }
 
+/**
+ * A real weekend's hours on a chart: 3am of its first day to 3am after its
+ * last, read straight from the days (the Wed–Tue chart's two Wednesdays are
+ * different days), NaN where an hour is missing.
+ */
+const realSeries = (first: number, n: number, arr: Uint16Array) =>
+  Array.from({ length: n * 24 }, (_, k) => {
+    const v = arr[first * 24 + OFFSET + k];
+    return v === MISSING ? NaN : v;
+  });
+
 type Dashed = { kind: "none" } | { kind: "years"; start: number } | { kind: "season"; id: SeasonId };
 
 interface Props {
@@ -91,6 +107,8 @@ export default function WeekendFinder({ ds }: Props) {
   const jumps = useMemo(() => buildJumps(ds), [ds]);
   const [wrapRef, width] = useContainerWidth<HTMLDivElement>();
   const phone = width > 0 && width < 560;
+  // A weekend is usable when every chart's days are in the data: the Wednesday before through the Wednesday after.
+  const inRange = (t: number) => t >= 1 && inData(ds, t);
 
   // The year windows on offer: every three-year run in the data.
   const starts = useMemo(() => {
@@ -124,14 +142,14 @@ export default function WeekendFinder({ ds }: Props) {
   const profiles: Profiles = useMemo(() => {
     const out: Profiles = new Map([[GREEN, green.prof]]);
     if (ref) out.set(DASHED, ref.prof);
-    if (thu != null) out.set(GOLD, realWeekend(ds, thu));
     return out;
-  }, [green, ref, thu, ds]);
-  const { dows } = CHARTS[chart];
-  const eventLine = useMemo(
-    () => (thu == null ? null : { wb: lensSeries(profiles, GOLD, dows, "wb"), eb: lensSeries(profiles, GOLD, dows, "eb"), reveal: 1, name: goldName }),
-    [profiles, thu, dows, goldName],
-  );
+  }, [green, ref]);
+  const offsets = DAY_OFFSETS[chart] ?? [];
+  const eventLine = useMemo(() => {
+    if (thu == null) return null;
+    const first = thu + offsets[0];
+    return { wb: realSeries(first, offsets.length, ds.wb), eb: realSeries(first, offsets.length, ds.eb), reveal: 1, name: goldName };
+  }, [ds, thu, offsets, goldName]);
 
   // One fixed hourly scale for every choice, so switching compares like with like: the counter's
   // busiest hours bar a handful of faulty readings (the 99.99th percentile), stretched only for a
@@ -145,7 +163,7 @@ export default function WeekendFinder({ ds }: Props) {
   const yMax = useMemo(() => {
     let mx = baseMax;
     if (thu != null)
-      for (let k = 0; k < 6; k++)
+      for (let k = -1; k < 7; k++)
         for (let h = 0; h < 24; h++)
           for (const arr of [ds.wb, ds.eb]) {
             const v = arr[(thu + k) * 24 + h];
@@ -154,22 +172,30 @@ export default function WeekendFinder({ ds }: Props) {
     return mx;
   }, [ds, thu, baseMax]);
 
-  // A weekend picked from the menu or by date sets the green to its kind and years; previous / next leave it.
+  // A weekend picked from the menu or by date sets the green to its kind and years (previous / next
+  // leave it). The dashed one stays, unless it would now be the green over again.
   const pickWeekend = (t: number) => {
+    const id = seasonOfWeekend(ds, t);
+    const s = Math.max(starts[0], Math.min(lastStart, ds.dates[t].getUTCFullYear() - 1));
     setThu(t);
-    setSeason(seasonOfWeekend(ds, t));
-    setStart(Math.max(starts[0], Math.min(lastStart, ds.dates[t].getUTCFullYear() - 1)));
-    setDashed({ kind: "none" });
+    setSeason(id);
+    setStart(s);
+    if ((dashed.kind === "season" && dashed.id === id) || (dashed.kind === "years" && dashed.start === s)) setDashed({ kind: "none" });
   };
-  const lastThu = useMemo(() => {
-    let t = thursdayOf(ds, ds.n - 1);
-    while (!inRange(ds, t)) t -= 7;
+  const firstThu = useMemo(() => {
+    let t = thursdayOf(ds, 0);
+    while (!inRange(t)) t += 7;
     return t;
   }, [ds]);
-  const go = (t: number) => inRange(ds, t) && setThu(t);
+  const lastThu = useMemo(() => {
+    let t = thursdayOf(ds, ds.n - 1);
+    while (!inRange(t)) t -= 7;
+    return t;
+  }, [ds]);
+  const go = (t: number) => inRange(t) && setThu(t);
   const onDate = (v: string) => {
     const i = ds.dates.findIndex((d) => ymd(d) === v);
-    if (i >= 0 && inRange(ds, thursdayOf(ds, i))) pickWeekend(thursdayOf(ds, i));
+    if (i >= 0 && inRange(thursdayOf(ds, i))) pickWeekend(thursdayOf(ds, i));
   };
 
   const jump = thu == null ? null : jumps.find((j) => j.thu === thu);
@@ -192,11 +218,14 @@ export default function WeekendFinder({ ds }: Props) {
     if (dashed.kind === "years" && dashed.start === s) setDashed({ kind: "none" });
   };
 
-  const days = thu == null ? [] : (DAY_OFFSETS[chart] ?? []).map((k) => thu + k);
+  const days = thu == null ? [] : offsets.map((k) => thu + k);
+  const tight = phone && days.length > 5;
   const range =
     thu == null
       ? ""
-      : `${fmtDay(ds.dates[thu], { weekday: "short", month: "short", day: "numeric" })} – ${fmtDay(ds.dates[thu + 4], {
+      : days.length === 1
+        ? fmtDay(ds.dates[days[0]], { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+        : `${fmtDay(ds.dates[days[0]], { weekday: "short", month: "short", day: "numeric" })} – ${fmtDay(ds.dates[days[days.length - 1]], {
           weekday: "short",
           month: "short",
           day: "numeric",
@@ -273,11 +302,11 @@ export default function WeekendFinder({ ds }: Props) {
 
       {thu != null && (
         <div className="i70w-controls i70s-finder-nav">
-          <button className="i70w-btn" onClick={() => go(thu - 7)} disabled={!inRange(ds, thu - 7)} aria-label="Previous weekend">
+          <button className="i70w-btn" onClick={() => go(thu - 7)} disabled={!inRange(thu - 7)} aria-label="Previous weekend">
             ← {phone ? "" : "Previous"}
           </button>
-          <input type="date" aria-label="Any date" value={ymd(ds.dates[thu])} min={ymd(ds.dates[0])} max={ymd(ds.dates[lastThu])} onChange={(e) => onDate(e.target.value)} />
-          <button className="i70w-btn" onClick={() => go(thu + 7)} disabled={!inRange(ds, thu + 7)} aria-label="Next weekend">
+          <input type="date" aria-label="Any date" value={ymd(ds.dates[thu])} min={ymd(ds.dates[firstThu])} max={ymd(ds.dates[lastThu])} onChange={(e) => onDate(e.target.value)} />
+          <button className="i70w-btn" onClick={() => go(thu + 7)} disabled={!inRange(thu + 7)} aria-label="Next weekend">
             {phone ? "" : "Next"} →
           </button>
           <strong className="i70s-finder-range">{range}</strong>
@@ -300,26 +329,27 @@ export default function WeekendFinder({ ds }: Props) {
 
       {days.length > 0 && (
         <ol
-          className="i70s-days"
+          className={`i70s-days${tight ? " is-tight" : ""}`}
           style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`, paddingLeft: phone ? 54 : 68, paddingRight: phone ? 10 : 24 }}
         >
           {days.map((i) => {
             const d = ds.dates[i];
             const snow = ds.days.snowDay[i];
             const hol = ds.days.holidays[ds.days.holiday[i]];
+            // Seven cards on a phone are too narrow for the notes: short tags, the full note on hover.
             const notes = [
-              hol && hol !== "none" ? HOLIDAY_NAMES[hol] ?? hol : null,
-              ds.days.closure[i] ? "Likely closure" : null,
-              !ds.days.complete[i] ? "Missing hours" : null,
-              wbOverread(d) ? "Westbound reads ~13% high" : null,
-            ].filter(Boolean);
+              hol && hol !== "none" ? [HOLIDAY_NAMES[hol] ?? hol, "Hol."] : null,
+              ds.days.closure[i] ? ["Likely closure", "Closed?"] : null,
+              !ds.days.complete[i] ? ["Missing hours", "Gaps"] : null,
+              wbOverread(d) ? ["Westbound reads ~13% high", "WB high"] : null,
+            ].filter((n): n is string[] => n != null);
             return (
               <li key={i}>
                 <strong>{fmtDay(d, phone ? { month: "numeric", day: "numeric" } : { month: "short", day: "numeric" })}</strong>
                 <span className="i70s-day-snow">{snow == null ? "Snow n/a" : snow > 0 ? `❄ ${snow}″` : "No snow"}</span>
-                {notes.map((n) => (
-                  <span key={n} className="i70s-day-note">
-                    {n}
+                {notes.map(([full, short]) => (
+                  <span key={full} className="i70s-day-note" title={full}>
+                    {tight ? short : full}
                   </span>
                 ))}
               </li>

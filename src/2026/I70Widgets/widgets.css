@@ -731,6 +731,13 @@
   .i70s-days {
     font-size: 0.7rem;
   }
+  /* Seven cards (Wed–Tue) on a phone. */
+  .i70s-days.is-tight {
+    font-size: 0.62rem;
+  }
+  .i70s-days.is-tight li {
+    padding: 0 0.15rem;
+  }
 }
 /* A diff: the extra cars one day carries over the dashed day laid on it. */
 .i70s-diff path {
