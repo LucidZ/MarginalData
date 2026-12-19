@@ -252,11 +252,11 @@ export default function WeekendStory() {
         when traffic backs up, the count stops at what the road can pass. The storm weekend ({storm ? `MLK ${storm.yr}` : "MLK 2024"})
         is drawn as recorded over the same pooled holiday average, which leaves out its closure Monday; snow is
         the {storm?.station ?? "Dillon"} co-op station's (NOAA GHCN-Daily), Friday 8am to Tuesday 8am. In the
-        comparison, two averages pool every complete day without a flagged closure in the chosen months and years
-        (holiday weekends, Thursday to the Wednesday after, left out unless included; westbound February 1–April 20,
-        2017 left out, when the counter read about 13% high). One real weekend's typical line averages the same
-        weekday's ordinary days that month and year (complete, no flagged closure, not a holiday); snow is what fell
-        from 8am that day to 8am the next. Population: City and County of Denver,
+        comparison, each average pools every complete day without a flagged closure over {POOL} years: ski season is
+        January–March, summer June–August, fall September–November, each leaving out any Thursday-to-Wednesday with a
+        holiday in it; the MLK and Presidents' Day average takes only those weeks. Westbound February 1–April 20, 2017
+        is left out, when the counter read about 13% high. A real weekend is drawn as recorded; snow is what fell from
+        8am that day to 8am the next. Population: City and County of Denver,
         Census Bureau estimates via FRED, {FROM}–{popGrowth(FROM).latest}. *Westbound {DRIFT_WB.from}–{DRIFT_WB.to} is
         shown as recorded, but the counter's clock appears to have run up to 1¼ hours early until it was serviced in
         May 2010.

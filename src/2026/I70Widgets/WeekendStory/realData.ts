@@ -3,9 +3,9 @@ import type { Dir, Prof, Profiles } from "../HeroCurve/heroData";
 import { CHARTS, lensSeries, TM } from "./lensData";
 
 // Real weekends, not averages: one Thursday-to-Monday's own hours, stored by
-// weekday like a season's profile so LensChart draws it the same way, beside
-// a typical day for comparison. Used by the storm beats and the closing
-// weekend finder. Missing hours are NaN and draw as gaps.
+// weekday like a season's profile so LensChart draws it the same way, over
+// the averages. Used by the storm beats and the closing comparison, which
+// also builds its own averages here. Missing hours are NaN and draw as gaps.
 
 /** Days read: Thursday through Wednesday (a Thu–Mon or Thu–Tue chart's last night runs past midnight to 3am). */
 const SPAN_DAYS = 7;
@@ -28,42 +28,6 @@ export const inRange = (ds: Dataset, thu: number) => thu >= 0 && thu + SPAN_DAYS
 export const realWeekend = (ds: Dataset, thu: number): Prof[] => {
   const out = emptyWeek();
   for (let k = 0; k < SPAN_DAYS; k++) out[ds.dates[thu + k].getUTCDay()] = dayProf(ds, thu + k);
-  return out;
-};
-
-/**
- * Day indices of the ordinary days each real day is compared with: same
- * weekday, month and year, complete, not a flagged closure, not a holiday.
- * Keyed "year-month-weekday".
- */
-export const buildOrdinaryIndex = (ds: Dataset) => {
-  const idx = new Map<string, number[]>();
-  for (let i = 0; i < ds.n; i++) {
-    if (!ds.days.complete[i] || ds.days.closure[i] || ds.days.holiday[i]) continue;
-    const d = ds.dates[i];
-    const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDay()}`;
-    const list = idx.get(key);
-    if (list) list.push(i);
-    else idx.set(key, [i]);
-  }
-  return idx;
-};
-export type OrdinaryIndex = ReturnType<typeof buildOrdinaryIndex>;
-
-/** The typical day for each of the span's days: the average of its ordinary days. */
-export const typicalWeekend = (ds: Dataset, ord: OrdinaryIndex, thu: number): Prof[] => {
-  const out = emptyWeek();
-  for (let k = 0; k < SPAN_DAYS; k++) {
-    const d = ds.dates[thu + k];
-    const days = ord.get(`${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDay()}`) ?? [];
-    if (!days.length) continue;
-    const avg = (arr: Uint16Array) => {
-      const acc = new Array(24).fill(0);
-      for (const i of days) for (let h = 0; h < 24; h++) acc[h] += arr[i * 24 + h];
-      return acc.map((v) => v / days.length);
-    };
-    out[d.getUTCDay()] = { wb: avg(ds.wb), eb: avg(ds.eb), n: days.length };
-  }
   return out;
 };
 
@@ -138,6 +102,8 @@ export const buildStorm = (ds: Dataset, holiday: Profiles, pool: number): Storm 
 
 export interface Jump {
   label: string;
+  /** How the comparison's sentence names it ("the snowiest (2017, 23″)"). */
+  phrase: string;
   thu: number;
 }
 
@@ -158,7 +124,7 @@ export const buildJumps = (ds: Dataset): Jump[] => {
     return s;
   };
   const busiest = thus.reduce((a, b) => (total(b) > total(a) ? b : a));
-  out.push({ label: `Busiest on record (${ds.dates[busiest].getUTCFullYear()})`, thu: busiest });
+  out.push({ label: `Busiest on record (${ds.dates[busiest].getUTCFullYear()})`, phrase: `the busiest on record (${ds.dates[busiest].getUTCFullYear()})`, thu: busiest });
 
   // Snow from Thursday 8am to Tuesday 8am, on weekends the counter recorded.
   const snow = (thu: number) => {
@@ -170,10 +136,11 @@ export const buildJumps = (ds: Dataset): Jump[] => {
     return s;
   };
   const snowiest = thus.reduce((a, b) => (snow(b) > snow(a) ? b : a));
-  out.push({ label: `Snowiest (${ds.dates[snowiest].getUTCFullYear()}, ${Math.round(snow(snowiest))}″)`, thu: snowiest });
+  const snowName = `(${ds.dates[snowiest].getUTCFullYear()}, ${Math.round(snow(snowiest))}″)`;
+  out.push({ label: `Snowiest ${snowName}`, phrase: `the snowiest ${snowName}`, thu: snowiest });
 
   const storm = ds.dates.findIndex((d) => ymd(d) === STORM_THU);
-  if (storm >= 0) out.push({ label: "MLK 2024 storm", thu: storm });
+  if (storm >= 0) out.push({ label: "MLK 2024 storm", phrase: "the MLK 2024 storm", thu: storm });
 
   // The latest New Year's Day and Fourth of July with their whole weekend in the data.
   for (const [md, name] of [
@@ -184,7 +151,7 @@ export const buildJumps = (ds: Dataset): Jump[] => {
       if (ymd(ds.dates[i]).slice(5) !== md) continue;
       const thu = thursdayOf(ds, i);
       if (!inRange(ds, thu)) continue;
-      out.push({ label: `${name} ${ds.dates[i].getUTCFullYear()}`, thu });
+      out.push({ label: `${name} ${ds.dates[i].getUTCFullYear()}`, phrase: `${name} ${ds.dates[i].getUTCFullYear()}`, thu });
       break;
     }
 
@@ -193,7 +160,7 @@ export const buildJumps = (ds: Dataset): Jump[] => {
     if (!ds.days.closure[i] || dow === 2 || dow === 3) continue;
     const thu = thursdayOf(ds, i);
     if (!inRange(ds, thu)) continue;
-    out.push({ label: `Latest closure (${ds.dates[i].getUTCFullYear()})`, thu });
+    out.push({ label: `Latest closure (${ds.dates[i].getUTCFullYear()})`, phrase: `the latest closure (${ds.dates[i].getUTCFullYear()})`, thu });
     break;
   }
   return out;
@@ -208,19 +175,31 @@ export const wbOverread = (d: Date) => {
 
 // --- The comparison's own averages ----------------------------------------------
 
-/** Month sets the comparison offers (0 = January), first the seasons, then each month. */
-export const MONTH_SETS: { id: string; label: string; short: string; months: number[] }[] = [
-  { id: "ski", label: "Jan–Mar (ski season)", short: "Jan–Mar", months: [0, 1, 2] },
-  { id: "summer", label: "Jun–Aug (summer)", short: "Jun–Aug", months: [5, 6, 7] },
-  { id: "fall", label: "Sep–Nov (fall)", short: "Sep–Nov", months: [8, 9, 10] },
-  { id: "year", label: "All year", short: "All year", months: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
-  ...["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, k) => ({
-    id: m.toLowerCase(),
-    label: m,
-    short: m,
-    months: [k],
-  })),
-];
+/** MLK and Presidents' Day, days.json holiday codes. */
+const SKI_HOLIDAYS = [1, 2];
+
+/**
+ * The kinds of weekend an average can pool. Ordinary kinds leave out any
+ * Thursday-to-Wednesday span with a holiday in it; the holiday kind takes
+ * only the spans around MLK and Presidents' Day. `name` reads in the
+ * comparison's sentence ("… ski-season weekends in 2024–26").
+ */
+export const SEASONS = [
+  { id: "ski", name: "ski-season", long: "January–March, holiday weekends left out", months: [0, 1, 2], holidays: "skip" },
+  { id: "skiHol", name: "MLK & Presidents' Day", long: "MLK and Presidents' Day weekends", months: [0, 1, 2], holidays: "only" },
+  { id: "summer", name: "summer", long: "June–August, holiday weekends left out", months: [5, 6, 7], holidays: "skip" },
+  { id: "fall", name: "fall", long: "September–November, holiday weekends left out", months: [8, 9, 10], holidays: "skip" },
+  { id: "all", name: "all", long: "all year, holiday weekends left out", months: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], holidays: "skip" },
+] as const;
+export type SeasonId = (typeof SEASONS)[number]["id"];
+export const seasonById = (id: SeasonId) => SEASONS.find((s) => s.id === id)!;
+
+/** The kind of weekend a real one is: a ski holiday, else its Saturday's season. */
+export const seasonOfWeekend = (ds: Dataset, thu: number): SeasonId => {
+  for (let k = 0; k < 5; k++) if (SKI_HOLIDAYS.includes(ds.days.holiday[thu + k])) return "skiHol";
+  const m = ds.dates[thu + 2].getUTCMonth();
+  return m <= 2 ? "ski" : m >= 5 && m <= 7 ? "summer" : m >= 8 && m <= 10 ? "fall" : "all";
+};
 
 export interface Avg {
   /** Each weekday's average hours, stored by weekday like a season's profile. */
@@ -230,23 +209,29 @@ export interface Avg {
 }
 
 /**
- * The average day per weekday over years [from, to] in `months`: complete
- * days without a flagged closure, and, unless `holidays`, outside any
- * Thursday-to-Wednesday span with a holiday in it (so a holiday weekend's
- * Thursday and Tuesday go with it). Westbound leaves out the days it
+ * The average day per weekday of one kind of weekend over years [from, to]:
+ * complete days without a flagged closure. Westbound leaves out the days it
  * over-read in 2017.
  */
-export const buildAverage = (ds: Dataset, from: number, to: number, months: number[], holidays: boolean): Avg => {
-  const holWeek = new Set<number>();
-  if (!holidays)
-    for (let i = 0; i < ds.n; i++) if (ds.days.holiday[i]) holWeek.add(thursdayOf(ds, i));
+export const buildAverage = (ds: Dataset, from: number, to: number, season: SeasonId): Avg => {
+  const { months, holidays } = seasonById(season);
+  // Each Thursday-to-Wednesday span's holidays: any, and whether it's a ski holiday's.
+  const anyHol = new Set<number>();
+  const skiHol = new Set<number>();
+  for (let i = 0; i < ds.n; i++) {
+    const h = ds.days.holiday[i];
+    if (!h) continue;
+    anyHol.add(thursdayOf(ds, i));
+    if (SKI_HOLIDAYS.includes(h)) skiHol.add(thursdayOf(ds, i));
+  }
   const acc = Array.from({ length: 7 }, () => ({ wb: new Array(24).fill(0), eb: new Array(24).fill(0), nW: 0, nE: 0 }));
   for (let i = 0; i < ds.n; i++) {
     const d = ds.dates[i];
     const yr = d.getUTCFullYear();
-    if (yr < from || yr > to || !months.includes(d.getUTCMonth())) continue;
+    if (yr < from || yr > to || !(months as readonly number[]).includes(d.getUTCMonth())) continue;
     if (!ds.days.complete[i] || ds.days.closure[i]) continue;
-    if (!holidays && holWeek.has(thursdayOf(ds, i))) continue;
+    const thu = thursdayOf(ds, i);
+    if (holidays === "skip" ? anyHol.has(thu) : !skiHol.has(thu)) continue;
     const s = acc[d.getUTCDay()];
     const wb = !wbOverread(d);
     for (let h = 0; h < 24; h++) {

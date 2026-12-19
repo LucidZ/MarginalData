@@ -10,8 +10,8 @@ import { CHARTS, clockHour, dayName, lensSeries, season as seasonOf, topPeak, ty
 // (no outline), what it's compared with is a dark dashed step, and gold is
 // only what the sentence points at: the busiest hour's whole bar, the fill's
 // bars over the step's hours, picked hours' whole bars (a departure, with the
-// reference's dashed bar beside or behind it), the cars the fill adds over the
-// dashed reference, or one real weekend drawn as a line. While zooming, the view widens from one chart's days out to this
+// reference's dashed bar beside or behind it), or one real weekend drawn as a
+// line. While zooming, the view widens from one chart's days out to this
 // chart's, the hour and vehicle scales easing between the two.
 
 interface Props {
@@ -196,27 +196,6 @@ export default function LensChart({
     return { sign, gold, line: shifted ? path(shifted, sign as 1 | -1) : null, top };
   })();
 
-  // Extra: gold between the dashed reference and the fill, over the hours where the fill is higher.
-  const extraPaths = (() => {
-    if (hl?.kind !== "extra" || pinYr == null) return [];
-    return hl.dirs.map((dir) => {
-      const fill = series(cur, dir);
-      const ref = series(pinYr, dir);
-      if (!fill || !ref) return "";
-      const sign = dir === "wb" ? 1 : -1;
-      const pts: [number, number, number][] = fill.map((v, i) => [i, ref[i], Math.max(ref[i], v)]);
-      pts.push([fill.length, ref[fill.length - 1], pts[fill.length - 1][2]]);
-      return (
-        area<[number, number, number]>()
-          .curve(curveStepAfter)
-          .defined((p) => Number.isFinite(p[1]) && Number.isFinite(p[2]))
-          .x((p) => x(p[0]))
-          .y0((p) => y(sign * p[1]))
-          .y1((p) => y(sign * p[2]))(pts) ?? ""
-      );
-    });
-  })();
-
   // Peak: today's bars all labeled (just each direction's top on phones and on 1996).
   const peakDots = (() => {
     if (hl?.kind !== "peak" || !now) return [];
@@ -329,14 +308,6 @@ export default function LensChart({
             {gap && (
               <g className="i70s-gap">
                 {gap.dirs.map((dir) => gapRanges.map((r) => <path key={`${dir}${r[0]}`} d={bars(dir, r)} />))}
-              </g>
-            )}
-
-            {extraPaths.length > 0 && (
-              <g className="i70s-diff i70s-extra">
-                {extraPaths.map((d, k) => (
-                  <path key={k} d={d} />
-                ))}
               </g>
             )}
 
