@@ -242,9 +242,6 @@ export default function WeekendStory() {
       {ds && <WeekendFinder ds={ds} />}
 
       <p className="i70w-note">
-        Try other seasons and spans in the <Link to="/2026/I70Widgets/HeroCurve">full chart</Link>.
-      </p>
-      <p className="i70w-note">
         Eisenhower Tunnel (CDOT counter 000106), cars per hour averaged over the January–March days of {POOL} winters at
         a time, so one big or thin snow year doesn't decide the picture: "today" is {poolLabel(last)}, set against{" "}
         {poolLabel(first)}, and the seasons played in between are rolling {POOL}-winter windows. Days missing any hour
