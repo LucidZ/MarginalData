@@ -96,7 +96,7 @@ export default function WeekendFinder({ ds }: Props) {
   const [mode, setMode] = useState<Mode>("avg");
   const [avgs, setAvgs] = useState<Avgs>(PRESETS[0]);
   const [holidays, setHolidays] = useState(false);
-  const [extra, setExtra] = useState(true);
+  const [extra, setExtra] = useState(false);
   const allYears = useMemo(() => {
     const [a, b] = [ds.dates[0].getUTCFullYear(), ds.dates[ds.n - 1].getUTCFullYear()];
     return Array.from({ length: b - a + 1 }, (_, k) => a + k);

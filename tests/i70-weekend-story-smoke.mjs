@@ -201,13 +201,15 @@ for (const [name, viewport] of [
   await page.waitForTimeout(250);
   const range = () => box.locator(".i70s-finder-range").textContent();
   const noNaN = async () => !(await box.locator("svg path").evaluateAll((ps) => ps.some((p) => /NaN/.test(p.getAttribute("d") ?? ""))));
-  // Two averages first (the default): green fill, dashed reference, gold extra cars; presets switch
-  // months and years, the gold toggles off, a span with no weekends says so instead of drawing.
+  // Two averages first (the default): green fill and dashed reference, gold extra cars off until
+  // ticked; presets switch months and years, the gold toggles on and off, a span with no weekends says so instead of drawing.
   const key = () => box.locator(".i70s-key").textContent();
   check(
-    (await box.locator("svg .i70s-bars path").count()) === 2 && (await box.locator("svg .i70s-then path").count()) === 2 && (await box.locator("svg .i70s-extra path").count()) === 2 && (await noNaN()),
-    `two averages drawn, gold extra on (${await key()})`,
+    (await box.locator("svg .i70s-bars path").count()) === 2 && (await box.locator("svg .i70s-then path").count()) === 2 && (await box.locator("svg .i70s-extra path").count()) === 0 && (await noNaN()),
+    `two averages drawn, gold extra off (${await key()})`,
   );
+  await box.getByLabel("Show extra cars in gold").check();
+  check((await box.locator("svg .i70s-extra path").count()) === 2, "gold extra toggles on");
   await box.screenshot({ path: `${OUT}/i70-weekend-story-compare-ski-${name}.png` });
   const presets = await box.locator(".i70s-finder-jumps button").allTextContents();
   check(presets.length === 3, `average presets: ${presets.join(" | ")}`);
