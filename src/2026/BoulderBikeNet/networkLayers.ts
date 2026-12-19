@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import L from "leaflet";
 import type { Feature, Geometry } from "geojson";
 import { DEFAULT_VERSION, type NetworkData, type ToolId, type ToolProps, type VersionId } from "./types";
-import { ACCENT, CRASH_COLOR, CLASS_COLOR, M_PER_MI, REC_DARK, TOOLS, toolTitle, toolTooltip } from "./style";
+import { ACCENT, CRASH_COLOR, CLASS_COLOR, M_PER_MI, REC_DARK, TOOLS, toolTooltip } from "./style";
 import { midpoint } from "./streetview";
 
 export interface NetworkView {
@@ -15,7 +15,6 @@ export interface NetworkView {
   layers: { protected: boolean; painted: boolean; crashes: boolean };
 }
 
-export type Inspect = (geom: Geometry, lat: number, lng: number, title: string) => void;
 
 /** One recommendation, with its 1-based position in build order. */
 export interface Pick {
@@ -231,25 +230,18 @@ export function useNetworkLayers(
   view: NetworkView,
   selected: number | null, // geometry index of the highlighted recommendation
   active: boolean,
-  onInspect: Inspect,
   onSelect: (pick: Pick) => void,
   limit: number | null = null, // only the first N recommendations (the Fix and Link cards' animations)
   quiet = false, // the empty page's glance: lines only, no rank badges, clicks fall through to the map (pins)
   under = false, // a ride is plotted over the glance: same colors, thinner lines, so the route's width sets it apart
 ) {
-  const cb = useRef({ onInspect, onSelect });
-  cb.current = { onInspect, onSelect };
+  const cb = useRef({ onSelect });
+  cb.current = { onSelect };
 
   // Input layers, built once per dataset
   const inputs = useRef<Record<string, L.GeoJSON> | null>(null);
   useEffect(() => {
     if (!map || !data) return;
-    const click = (title: string) => (f: Feature, l: L.Layer) => {
-      l.on("click", (e: L.LeafletMouseEvent) => {
-        L.DomEvent.stopPropagation(e);
-        cb.current.onInspect(f.geometry, e.latlng.lat, e.latlng.lng, title);
-      });
-    };
     const built: Record<string, L.GeoJSON> = {
       protected: L.geoJSON(data.protected, { style: { color: CLASS_COLOR.protected, weight: 2.2, opacity: 0.7 }, interactive: false }),
       protected_shared: L.geoJSON(data.protected_shared, {
@@ -261,7 +253,6 @@ export function useNetworkLayers(
         onEachFeature: (f, l) => {
           const t = `Painted lane${f.properties.name ? ": " + f.properties.name : ""}`;
           l.bindTooltip(t, { sticky: true });
-          click(t)(f, l);
         },
       }),
       crashes: L.geoJSON(data.crashes, {
@@ -269,7 +260,6 @@ export function useNetworkLayers(
         onEachFeature: (f, l) => {
           const p = f.properties, t = `Bike crash ${p.year}${p.severity ? ", " + p.severity.toLowerCase() : ""}`;
           l.bindTooltip(t);
-          click(t)(f, l);
         },
       }),
     };
@@ -316,7 +306,6 @@ export function useNetworkLayers(
           line.on("click", (e: L.LeafletMouseEvent) => {
             L.DomEvent.stopPropagation(e);
             cb.current.onSelect({ tool: t, p, rank: i + 1 });
-            cb.current.onInspect(geom, e.latlng.lat, e.latlng.lng, toolTitle(t, p, i + 1));
           });
         }
         group.addLayer(line);
@@ -328,9 +317,7 @@ export function useNetworkLayers(
         m.bindTooltip(toolTooltip(t, p, i + 1, of), { direction: "top", offset: [0, -8] });
         m.on("click", (e: L.LeafletMouseEvent) => {
           L.DomEvent.stopPropagation(e);
-          const [lat, lng] = midpoint(data.geoms[p.g]);
           cb.current.onSelect(pick);
-          cb.current.onInspect(data.geoms[p.g], lat, lng, toolTitle(t, p, i + 1));
         });
         group.addLayer(m);
       });
@@ -341,10 +328,6 @@ export function useNetworkLayers(
           if (!inBudget(t, p, view.mi) || cur.has(featureKey(p))) return;
           const line = L.geoJSON(data.geoms[p.g], { style: { color: "#555", weight: 2.5, dashArray: "3 5", opacity: 0.9 } });
           line.bindTooltip("<b>Dropped vs default</b><br>" + toolTooltip(t, p, i + 1), { sticky: true });
-          line.on("click", (e: L.LeafletMouseEvent) => {
-            L.DomEvent.stopPropagation(e);
-            cb.current.onInspect(data.geoms[p.g], e.latlng.lat, e.latlng.lng, "Dropped vs default: " + toolTitle(t, p, i + 1));
-          });
           group.addLayer(line);
         });
       }

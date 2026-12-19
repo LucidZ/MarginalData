@@ -1,11 +1,10 @@
 // "Your route" mode: draggable A/B pins and the route drawn by street class.
 import { useEffect, useRef } from "react";
 import L from "leaflet";
-import type { Geometry, LineString } from "geojson";
+import type { Geometry } from "geojson";
 import type { BikeGraph, LatLng, PlanMask, Routes } from "./routing";
 import type { ProfileId } from "./types";
 import { CLASS_COLOR, CLASS_LABEL, REC_COLOR } from "./style";
-import type { Inspect } from "./networkLayers";
 
 const pinIcon = (txt: string, fill: string) =>
   L.divIcon({
@@ -69,14 +68,10 @@ export function useRouteLayers(
   ghosts: boolean,
   pins: Slots,
   active: boolean,
-  onInspect: Inspect,
   plan?: PlanMask, // routes were found with the plan built
   today?: Routes | null, // with a plan: the same ride on today's network, drawn as the ghost
   planGeoms?: Geometry[] | null, // with a plan: its recommendations, faint context
 ) {
-  const inspect = useRef(onInspect);
-  inspect.current = onInspect;
-
   // The plan's links, under everything else
   useEffect(() => {
     if (!map || !active || !planGeoms) return;
@@ -101,21 +96,16 @@ export function useRouteLayers(
       if (T) ghost(T.steps, "#111").setStyle({ weight: 3, opacity: 0.75 }).bindTooltip("Today's route");
     } else if (ghosts)
       for (const [p, x] of Object.entries(routes.byProfile)) if (p !== profile && x) ghost(x.steps, "#444");
-    // White casing, then one polyline per run of the same class (clickable for photos)
+    // White casing, then one polyline per run of the same class
     L.polyline(R.steps.map((r) => graph.edgeCoords(r)), { color: "#fff", weight: 10, opacity: 0.9, interactive: false }).addTo(group);
     let run: LatLng[] = [];
     let cls: string | null = null;
     const flush = () => {
       if (!run.length || !cls) return;
-      const isNew = cls === "new", pts = run;
+      const isNew = cls === "new";
       const label = isNew ? "New protected link (the plan)" : CLASS_LABEL[cls as keyof typeof CLASS_LABEL];
-      const line = L.polyline(pts, { color: isNew ? REC_COLOR : CLASS_COLOR[cls as keyof typeof CLASS_COLOR], weight: 6, opacity: 0.95 }).addTo(group);
+      const line = L.polyline(run, { color: isNew ? REC_COLOR : CLASS_COLOR[cls as keyof typeof CLASS_COLOR], weight: 6, opacity: 0.95 }).addTo(group);
       line.bindTooltip(label, { sticky: true });
-      line.on("click", (e: L.LeafletMouseEvent) => {
-        L.DomEvent.stopPropagation(e);
-        const geom: LineString = { type: "LineString", coordinates: pts.map(([la, ln]) => [ln, la]) };
-        inspect.current(geom, e.latlng.lat, e.latlng.lng, `Your route: ${label.toLowerCase()}`);
-      });
     };
     for (const r of R.steps) {
       const c = graph.isNew(r, plan) ? "new" : graph.classOf(r, plan), pts = graph.edgeCoords(r);

@@ -481,3 +481,22 @@ building a winter toggle.
   today / agree / ride cards, Back/Next/dots, the ride card's Today/Plan legend (`RideCompare`). Lucas's copy edits
   kept: the "only protected paths count" note now sits on Grow's card; Grow's card credits the ITU researchers.
   Tests: `bikenet-tour-check.mjs` deleted; `bikenet-seeds-check.mjs` opens Grow's card from Advanced.
+
+## Network-first rework, phase 1: Street View only through the person (2026-12-19, branch `bikenet-network-first`)
+
+From the first no-context user test (plan: `.claude/bikenet-feedback-plan.md`, items 2 and 4). Tag
+`bikenet-route-first` = `6392f7a`, the route-first page before this rework.
+- **Clicks no longer open Street View.** Map clicks only drop pins (until there are two), then do nothing. Route,
+  painted-lane, crash and recommendation clicks dropped their photo call; hover tooltips stay. In ⚙ "Show every
+  recommendation", line / rank-badge / list clicks still select (and the list still frames) but open no card.
+  `inspect` and the `Inspect` type are gone; `useNetworkLayers` / `useRouteLayers` lost their `onInspect` param.
+- **The person is the only way in** (`streetViewPeg.ts` unchanged).
+- **Popup window.** `StreetViewPanel` link "Open in Google Street View ↗" calls `window.open(url, "bbn-streetview",
+  "popup,width=1000,height=720")`; one named window, so a second drop + click replaces it. Line under it: "Opens in
+  a new window. Close it to come back here." → "Street View is open in another window." after the click (per spot:
+  a new drop resets it). If the popup is blocked the link falls back to opening as a tab. Phone / touch
+  (`(pointer: coarse), (max-width: 760px)`): plain new-tab link, line "Opens in a new tab."
+- About: "Drag the person (bottom right) onto a street to see it in Google Street View."
+- Tests: `bikenet-photo-check.mjs` rewritten (was the dead Mapillary preview check) = popup wording, named window,
+  reuse, phone new tab; Google requests stubbed. `bikenet-peg-check.mjs` now asserts route-line click and
+  map-click-after-two-pins open no card and leave the pins alone. Both exit 1 on failure.

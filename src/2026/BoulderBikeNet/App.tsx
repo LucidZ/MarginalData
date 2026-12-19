@@ -4,7 +4,6 @@ import "leaflet/dist/leaflet.css";
 import { useJsonData } from "../../hooks/useJsonData";
 import { DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type SidewalkPref, type ToolId } from "./types";
 import { BikeGraph, type LatLng } from "./routing";
-import { bearingAt, midpoint } from "./streetview";
 import { type PegSnap, useStreetViewPeg } from "./streetViewPeg";
 import {
   isGrow,
@@ -15,13 +14,12 @@ import {
   useNetworkLayers,
   useSeedLayer,
   type FixStage,
-  type Inspect,
   type NetworkView,
   type Pick,
 } from "./networkLayers";
 import { usePins, useRouteLayers, type Slots } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
-import { CLASS_COLOR, CLASS_LABEL, DEFAULT_TOOL, REC_COLOR, TOOLS, toolTitle } from "./style";
+import { CLASS_COLOR, CLASS_LABEL, DEFAULT_TOOL, REC_COLOR, TOOLS } from "./style";
 import NetworkPanel, { growMax } from "./NetworkPanel";
 import RoutePanel, { EXAMPLES, RouteOptions, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
@@ -278,22 +276,21 @@ export default function App() {
     };
   }, [map, data]);
 
-  const inspect: Inspect = useCallback((geom, lat, lng, title) => setPhoto({ lat, lng, bearing: bearingAt(geom, lat, lng), title }), []);
   const select = useCallback((p: Pick) => setSelected(p.p.g), []);
   // The whole plan on the map: from Advanced, and while a method's "how it works" card is open (the route
   // and its pins step aside for the card)
   const routeShown = explaining === null;
   // Outside Advanced the map shows the plan at a glance, with or without a ride plotted over it:
-  // lines only, taps fall through to the map (pins, then Street View)
+  // lines only, taps fall through to the map (pins)
   const glance = routeShown && !showNetwork;
   // The key's "Suggested" checkbox only hides the lines: the plan (and its miles) stays as set
-  useNetworkLayers(map, data, view, selected, true, inspect, select, glance && !showSuggested ? 0 : tourN, glance, glance && !!(pins[0] && pins[1]));
+  useNetworkLayers(map, data, view, selected, true, select, glance && !showSuggested ? 0 : tourN, glance, glance && !!(pins[0] && pins[1]));
   useSeedLayer(map, data, seedStage, view.mi);
   useFixLayer(map, data, fixStage);
   useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
   usePins(map, pins, movePin, routeShown);
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, view).map((p) => data.geoms[p.g]) : null), [mask, data, view]);
-  useRouteLayers(map, graph, routes, profile, planOn ? showToday : showStyles, pins, routeShown, inspect, mask, mask ? today : null, planGeoms);
+  useRouteLayers(map, graph, routes, profile, planOn ? showToday : showStyles, pins, routeShown, mask, mask ? today : null, planGeoms);
 
   // The Street View person. Dropped (or dragged while standing) it snaps to the nearest street in reach,
   // favouring the plotted route. It faces the route's direction of travel when it lands on the route,
@@ -324,18 +321,15 @@ export default function App() {
   };
   useStreetViewPeg(map, photo, pegSnap, setPhoto);
 
-  // Empty-map clicks: drop pins (until there are two), otherwise offer Street View there
+  // Empty-map clicks drop pins, until there are two. Street View is only through the person.
   const clickState = useRef({ routeShown, pins, graphStatus });
   clickState.current = { routeShown, pins, graphStatus };
   useEffect(() => {
     if (!map) return;
     const onClick = (e: L.LeafletMouseEvent) => {
       const s = clickState.current;
-      if (s.routeShown && (!s.pins[0] || !s.pins[1])) {
-        if (s.graphStatus === "ready") setSlot(s.pins[0] ? 1 : 0, [e.latlng.lat, e.latlng.lng]);
-        return;
-      }
-      setPhoto({ lat: e.latlng.lat, lng: e.latlng.lng, bearing: null, title: "Clicked spot" });
+      if (s.routeShown && (!s.pins[0] || !s.pins[1]) && s.graphStatus === "ready")
+        setSlot(s.pins[0] ? 1 : 0, [e.latlng.lat, e.latlng.lng]);
     };
     map.on("click", onClick);
     return () => {
@@ -386,18 +380,11 @@ export default function App() {
     );
   };
 
-  // List click: highlight it on the map, frame it, and offer Street View from its middle
+  // List click: highlight it on the map and frame it
   const pick = (k: Pick | null) => {
     setSelected(k ? k.p.g : null);
-    if (!k) {
-      setPhoto(null);
-      return;
-    }
-    if (!map || !data) return;
-    const geom = data.geoms[k.p.g];
-    map.fitBounds(L.geoJSON(geom).getBounds(), { maxZoom: 17, ...reveal() });
-    const [lat, lng] = midpoint(geom);
-    setPhoto({ lat, lng, bearing: bearingAt(geom, lat, lng), title: toolTitle(k.tool, k.p, k.rank) });
+    if (!k || !map || !data) return;
+    map.fitBounds(L.geoJSON(data.geoms[k.p.g]).getBounds(), { maxZoom: 17, ...reveal() });
   };
 
   // Explainer cards set the map from scratch, so replay lands on the same picture

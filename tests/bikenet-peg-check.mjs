@@ -1,13 +1,18 @@
 // Street View person: drag it onto the map with no pins (must not drop a pin), drag the standing
 // person somewhere else, drop it in the empty foothills (nothing should happen), then plot an example
-// ride and drop it on the route (title "Your route", facing the direction of travel), and click the
-// route line (the standing person shows there too). Phone run uses
-// real touch events. node tests/bikenet-peg-check.mjs [base] [outDir]
+// ride and drop it on the route (title "Your route", facing the direction of travel). Then close the card
+// and click the route line and an empty spot: neither may open Street View (only the person does).
+// Phone run uses real touch events. Exits 1 on a failed check. node tests/bikenet-peg-check.mjs [base] [outDir]
 import { chromium } from "playwright";
 
 const base = process.argv[2] ?? "http://localhost:5173";
 const out = process.argv[3] ?? ".";
 const browser = await chromium.launch();
+let failed = 0;
+const check = (ok, what) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failed++;
+};
 
 async function run(name, vp, touch) {
   const page = await browser.newPage({ viewport: vp, hasTouch: touch, isMobile: touch });
@@ -83,6 +88,9 @@ async function run(name, vp, touch) {
   if (!onRoute) throw new Error("no route pixel found");
   await drag(await centre(".bbn-peg-btn"), onRoute, "route-dragging");
   await state("drop on route near A");
+  check(/^Your route/.test(await page.locator(".bbn-photo b").textContent().catch(() => "")), `${name}: person on the route opens the card`);
+  const note = await page.locator(".bbn-photo-note").textContent().catch(() => "");
+  check(touch ? note === "Opens in a new tab." : note === "Opens in a new window. Close it to come back here.", `${name}: card says where it opens ("${note}")`);
   await page.screenshot({ path: `${out}/peg-${name}-route.png` });
   // Back onto the same spot moving south: on the route it must still face the direction of travel
   {
@@ -103,16 +111,30 @@ async function run(name, vp, touch) {
     await page.waitForTimeout(500);
     await state("same spot, dragged southward");
   }
-  // A plain click on the route line: same card + standing person
+  // Clicks no longer open Street View: not on the route line, not on an empty spot once both pins are set
   await page.locator(".bbn-photo-close").click();
   await page.waitForTimeout(200);
-  if (cdp) await page.touchscreen.tap(onRoute.x, onRoute.y);
-  else await page.mouse.click(onRoute.x, onRoute.y);
-  await page.waitForTimeout(400);
+  const tap = async (p) => {
+    if (cdp) await page.touchscreen.tap(p.x, p.y);
+    else await page.mouse.click(p.x, p.y);
+    await page.waitForTimeout(400);
+  };
+  const pinsBefore = await page.locator(".bbn-search input").evaluateAll((els) => els.map((e) => e.value));
+  await tap(onRoute);
   await state("route line clicked");
+  check(!(await page.locator(".bbn-photo").count()), `${name}: route-line click opens no card`);
+  await tap(at(0.7, name === "phone" ? 0.25 : 0.3));
+  await state("empty spot clicked, two pins");
+  check(!(await page.locator(".bbn-photo").count()), `${name}: map click after two pins opens no card`);
+  const pinsAfter = await page.locator(".bbn-search input").evaluateAll((els) => els.map((e) => e.value));
+  check(JSON.stringify(pinsBefore) === JSON.stringify(pinsAfter), `${name}: clicks leave the pins alone`);
   await page.close();
 }
 
 await run("desktop", { width: 1400, height: 900 }, false);
 await run("phone", { width: 390, height: 844 }, true);
 await browser.close();
+if (failed) {
+  console.log(`${failed} check(s) failed`);
+  process.exit(1);
+}
