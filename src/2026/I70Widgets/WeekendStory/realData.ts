@@ -205,3 +205,63 @@ export const wbOverread = (d: Date) => {
   const s = ymd(d);
   return s >= OVERREAD_2017[0] && s <= OVERREAD_2017[1];
 };
+
+// --- The comparison's own averages ----------------------------------------------
+
+/** Month sets the comparison offers (0 = January), first the seasons, then each month. */
+export const MONTH_SETS: { id: string; label: string; short: string; months: number[] }[] = [
+  { id: "ski", label: "Jan–Mar (ski season)", short: "Jan–Mar", months: [0, 1, 2] },
+  { id: "summer", label: "Jun–Aug (summer)", short: "Jun–Aug", months: [5, 6, 7] },
+  { id: "fall", label: "Sep–Nov (fall)", short: "Sep–Nov", months: [8, 9, 10] },
+  { id: "year", label: "All year", short: "All year", months: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  ...["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, k) => ({
+    id: m.toLowerCase(),
+    label: m,
+    short: m,
+    months: [k],
+  })),
+];
+
+export interface Avg {
+  /** Each weekday's average hours, stored by weekday like a season's profile. */
+  prof: Prof[];
+  /** Saturdays in it, the number of weekends it averages. */
+  weekends: number;
+}
+
+/**
+ * The average day per weekday over years [from, to] in `months`: complete
+ * days without a flagged closure, and, unless `holidays`, outside any
+ * Thursday-to-Wednesday span with a holiday in it (so a holiday weekend's
+ * Thursday and Tuesday go with it). Westbound leaves out the days it
+ * over-read in 2017.
+ */
+export const buildAverage = (ds: Dataset, from: number, to: number, months: number[], holidays: boolean): Avg => {
+  const holWeek = new Set<number>();
+  if (!holidays)
+    for (let i = 0; i < ds.n; i++) if (ds.days.holiday[i]) holWeek.add(thursdayOf(ds, i));
+  const acc = Array.from({ length: 7 }, () => ({ wb: new Array(24).fill(0), eb: new Array(24).fill(0), nW: 0, nE: 0 }));
+  for (let i = 0; i < ds.n; i++) {
+    const d = ds.dates[i];
+    const yr = d.getUTCFullYear();
+    if (yr < from || yr > to || !months.includes(d.getUTCMonth())) continue;
+    if (!ds.days.complete[i] || ds.days.closure[i]) continue;
+    if (!holidays && holWeek.has(thursdayOf(ds, i))) continue;
+    const s = acc[d.getUTCDay()];
+    const wb = !wbOverread(d);
+    for (let h = 0; h < 24; h++) {
+      if (wb) s.wb[h] += ds.wb[i * 24 + h];
+      s.eb[h] += ds.eb[i * 24 + h];
+    }
+    if (wb) s.nW++;
+    s.nE++;
+  }
+  return {
+    prof: acc.map((s) => ({
+      wb: s.nW ? s.wb.map((v) => v / s.nW) : null,
+      eb: s.nE ? s.eb.map((v) => v / s.nE) : null,
+      n: s.nE,
+    })),
+    weekends: acc[6].nE,
+  };
+};

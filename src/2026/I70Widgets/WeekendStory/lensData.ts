@@ -26,13 +26,16 @@ export interface Pick {
  * over 1996, limited to `ranges` (series hours [from, to)) when given (over a
  * shaded window unless `shade` is false, or over its own `windows`). pick: whole bars at chosen hours,
  * with the reference's bar at the same hour behind each when `then`. window: shaded hours only
- * (when the gold is a real weekend's line).
+ * (when the gold is a real weekend's line). extra: gold from the dashed
+ * reference up to the fill wherever the fill is higher, every hour (the cars
+ * the fill adds over the reference).
  */
 export type Highlight =
   | { kind: "peak"; dirs: Dir[]; top?: boolean }
   | { kind: "gap"; dirs: Dir[]; ranges?: [number, number][]; shade?: boolean; windows?: [number, number][] }
   | { kind: "pick"; picks: Pick[]; then?: boolean }
   | { kind: "window"; windows: [number, number][] }
+  | { kind: "extra"; dirs: Dir[] }
   | Diff;
 
 /**

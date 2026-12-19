@@ -201,6 +201,33 @@ for (const [name, viewport] of [
   await page.waitForTimeout(250);
   const range = () => box.locator(".i70s-finder-range").textContent();
   const noNaN = async () => !(await box.locator("svg path").evaluateAll((ps) => ps.some((p) => /NaN/.test(p.getAttribute("d") ?? ""))));
+  // Two averages first (the default): green fill, dashed reference, gold extra cars; presets switch
+  // months and years, the gold toggles off, a span with no weekends says so instead of drawing.
+  const key = () => box.locator(".i70s-key").textContent();
+  check(
+    (await box.locator("svg .i70s-bars path").count()) === 2 && (await box.locator("svg .i70s-then path").count()) === 2 && (await box.locator("svg .i70s-extra path").count()) === 2 && (await noNaN()),
+    `two averages drawn, gold extra on (${await key()})`,
+  );
+  await box.screenshot({ path: `${OUT}/i70-weekend-story-compare-ski-${name}.png` });
+  const presets = await box.locator(".i70s-finder-jumps button").allTextContents();
+  check(presets.length === 3, `average presets: ${presets.join(" | ")}`);
+  for (const p of presets.slice(1)) {
+    await box.getByRole("button", { name: p }).click();
+    await page.waitForTimeout(100);
+    check((await box.locator("svg .i70s-then path").count()) === 2 && (await noNaN()), `preset ${p}: ${await key()}`);
+    await box.screenshot({ path: `${OUT}/i70-weekend-story-compare-${p.replace(/\W+/g, "-").toLowerCase()}-${name}.png` });
+  }
+  await box.getByLabel("Show extra cars in gold").uncheck();
+  check((await box.locator("svg .i70s-extra path").count()) === 0, "gold extra toggles off");
+  await box.getByLabel("Months").selectOption("dec");
+  await box.getByLabel("Average's years, from").selectOption("2026");
+  await page.waitForTimeout(100);
+  check(/No complete weekends/.test(await box.locator(".i70s-cmp-note").textContent()) && (await noNaN()), "empty span says so");
+  await box.getByLabel("Average's years, from").selectOption("2005");
+  check(/clock likely ran/.test(await box.locator(".i70s-cmp-note").textContent()), "drift years flagged in the note");
+
+  await box.getByRole("button", { name: "One real weekend" }).click();
+  await page.waitForTimeout(150);
   const jumps = await box.locator(".i70s-finder-jumps button").allTextContents();
   check(jumps.length >= 5, `shortcuts: ${jumps.join(" | ")}`);
   check(

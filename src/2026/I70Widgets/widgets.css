@@ -744,3 +744,73 @@
   stroke: var(--surface-1);
   stroke-width: 3px;
 }
+/* The comparison's two-averages controls: a row for the green average (months,
+   years, holidays) and one for the dashed years it's compared with, each led
+   by its key swatch. */
+.i70s-cmp-row {
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.6rem;
+}
+.i70s-cmp-row select {
+  font: inherit;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+.i70s-cmp-years {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.i70s-cmp-label {
+  min-width: 8.5rem;
+  font-weight: 600;
+}
+.i70s-cmp-label::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  vertical-align: middle;
+  margin-right: 0.4rem;
+}
+.i70s-cmp-label.is-now::before {
+  height: 10px;
+  background: var(--now-fill);
+}
+.i70s-cmp-label.is-then::before {
+  border-top: 2px dashed var(--then);
+}
+.i70s-cmp-same {
+  color: var(--muted);
+}
+.i70s-cmp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.i70s-key-gold::before {
+  height: 10px;
+  background: var(--gold-fill);
+}
+.i70s-cmp-note {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 0.25rem 0 0;
+}
+@media (max-width: 560px) {
+  .i70s-cmp-label {
+    min-width: 0;
+    flex-basis: 100%;
+  }
+}
+.i70s-finder .i70s-key {
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+}
+.i70s-finder .i70s-key span {
+  white-space: nowrap;
+}

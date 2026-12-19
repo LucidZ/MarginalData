@@ -4,14 +4,29 @@ import { useContainerWidth } from "../../I70Crossfilter/useContainerWidth";
 import type { Profiles } from "../HeroCurve/heroData";
 import LensChart from "./LensChart";
 import { CHARTS, lensSeries } from "./lensData";
-import { buildJumps, buildOrdinaryIndex, inRange, realWeekend, REF, thursdayOf, typicalWeekend, wbOverread, type Jump } from "./realData";
+import { DRIFT_WB } from "../HeroCurve/heroData";
+import {
+  buildAverage,
+  buildJumps,
+  buildOrdinaryIndex,
+  inRange,
+  MONTH_SETS,
+  realWeekend,
+  REF,
+  thursdayOf,
+  typicalWeekend,
+  wbOverread,
+  type Jump,
+} from "./realData";
 
-// The story's closing sandbox: any real Thursday-to-Monday at the tunnel,
-// hour by hour, against a typical day of the same weekday, month and year.
-// Same grammar as the storm beats: the typical days are the green fill, the
-// real weekend the gold line over it.
-// Shortcuts to weekends worth a look, previous / next, or any date. Under the
-// chart, a card a day: snow, holidays and anything off about the data.
+// The story's closing sandbox, in the story's grammar: the green fill is an
+// average, and what it's compared with follows from what the reader picks.
+// Two averages: the reader sets the green's months and years and the dashed
+// one's years (same months, so it's never a mismatched season); gold, when
+// on, is the cars the green adds over the dashed. One real weekend: any
+// Thursday-to-Monday as a gold line over a typical day of the same weekday,
+// month and year, with shortcuts, previous / next or any date, and a card a
+// day under the chart (snow, holidays, anything off about the data).
 
 const HOLIDAY_NAMES: Record<string, string> = {
   mlk: "MLK Day weekend",
@@ -27,6 +42,46 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const fmtDay = (d: Date, opts: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
+type Mode = "avg" | "weekend";
+/** Profiles keys of the two averages. */
+const GREEN = 1;
+const DASHED = 2;
+/** "2024–26", "2017–2021" across a decade, "2024" for one year. */
+const yearsLabel = (a: number, b: number) =>
+  a === b ? String(a) : Math.floor(a / 100) === Math.floor(b / 100) ? `${a}–${String(b).slice(2)}` : `${a}–${b}`;
+
+interface Avgs {
+  months: string;
+  green: [number, number];
+  dashed: [number, number];
+}
+/** Two averages worth a look; "today" is the story's 2024–26. */
+const PRESETS: (Avgs & { label: string })[] = [
+  { label: "Ski season, 1996–98 vs today", months: "ski", green: [2024, 2026], dashed: [1996, 1998] },
+  { label: "Summer, 1996–98 vs today", months: "summer", green: [2024, 2026], dashed: [1996, 1998] },
+  { label: "Before COVID vs today", months: "ski", green: [2024, 2026], dashed: [2017, 2019] },
+];
+
+/** A from–to pair of year menus; moving one past the other drags it along. */
+function YearRange({ years, value, onChange, label }: { years: number[]; value: [number, number]; onChange: (v: [number, number]) => void; label: string }) {
+  const [a, b] = value;
+  return (
+    <span className="i70s-cmp-years">
+      <select aria-label={`${label}, from`} value={a} onChange={(e) => onChange([Number(e.target.value), Math.max(b, Number(e.target.value))])}>
+        {years.map((y) => (
+          <option key={y}>{y}</option>
+        ))}
+      </select>
+      –
+      <select aria-label={`${label}, to`} value={b} onChange={(e) => onChange([Math.min(a, Number(e.target.value)), Number(e.target.value)])}>
+        {years.map((y) => (
+          <option key={y}>{y}</option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
 interface Props {
   ds: Dataset;
 }
@@ -37,6 +92,31 @@ export default function WeekendFinder({ ds }: Props) {
   const [thu, setThu] = useState<number>(() => jumps[0]?.thu ?? thursdayOf(ds, ds.n - 6));
   const [wrapRef, width] = useContainerWidth<HTMLDivElement>();
   const phone = width > 0 && width < 560;
+
+  const [mode, setMode] = useState<Mode>("avg");
+  const [avgs, setAvgs] = useState<Avgs>(PRESETS[0]);
+  const [holidays, setHolidays] = useState(false);
+  const [extra, setExtra] = useState(true);
+  const allYears = useMemo(() => {
+    const [a, b] = [ds.dates[0].getUTCFullYear(), ds.dates[ds.n - 1].getUTCFullYear()];
+    return Array.from({ length: b - a + 1 }, (_, k) => a + k);
+  }, [ds]);
+  const monthSet = MONTH_SETS.find((m) => m.id === avgs.months) ?? MONTH_SETS[0];
+  const green = useMemo(() => buildAverage(ds, ...avgs.green, monthSet.months, holidays), [ds, avgs.green, monthSet, holidays]);
+  const dashed = useMemo(() => buildAverage(ds, ...avgs.dashed, monthSet.months, holidays), [ds, avgs.dashed, monthSet, holidays]);
+  const avgProfiles: Profiles = useMemo(
+    () =>
+      new Map([
+        [GREEN, green.prof],
+        [DASHED, dashed.prof],
+      ]),
+    [green, dashed],
+  );
+  const greenName = `${monthSet.short} ${yearsLabel(...avgs.green)}`;
+  const dashedName = `${monthSet.short} ${yearsLabel(...avgs.dashed)}`;
+  const avgName = (k: number) => (k === GREEN ? greenName : dashedName);
+  const drift = [avgs.green, avgs.dashed].some(([a, b]) => a <= DRIFT_WB.to && b >= DRIFT_WB.from);
+  const presetOn = (p: Avgs) => p.months === avgs.months && p.green.join() === avgs.green.join() && p.dashed.join() === avgs.dashed.join();
 
   // One fixed hourly scale for every weekend, so stepping through them compares like with like: the
   // counter's busiest hours bar a handful of faulty readings (the 99.99th percentile), stretched
@@ -89,15 +169,8 @@ export default function WeekendFinder({ ds }: Props) {
     if (i >= 0) go(thursdayOf(ds, i));
   };
 
-  return (
-    <section className="i70s-finder" ref={wrapRef}>
-      <h2>Find a weekend</h2>
-      <p className="i70s-finder-sub">
-        The story's charts are averages, and averages smooth over storms, closures and holiday rushes. Here is any real
-        Thursday to Monday since {ds.dates[0].getUTCFullYear()}, hour by hour, against a typical day of the same month.
-        A quiet hour isn't always an easy one: when the road closes or backs up, fewer cars get through.
-      </p>
-
+  const weekendView = (
+    <>
       <div className="i70w-controls i70s-finder-jumps" role="group" aria-label="Weekends worth a look">
         {jumps.map((j: Jump) => (
           <button key={j.label} className="i70w-btn" aria-pressed={j.thu === thu} onClick={() => setThu(j.thu)}>
@@ -165,6 +238,86 @@ export default function WeekendFinder({ ds }: Props) {
           );
         })}
       </ol>
+    </>
+  );
+
+  const empty = !green.weekends || !dashed.weekends;
+  const avgView = (
+    <>
+      <div className="i70w-controls i70s-finder-jumps" role="group" aria-label="Averages worth a look">
+        {PRESETS.map((p) => (
+          <button key={p.label} className="i70w-btn" aria-pressed={presetOn(p)} onClick={() => setAvgs(p)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <div className="i70w-controls i70s-cmp-row">
+        <span className="i70s-cmp-label is-now">Average</span>
+        <select aria-label="Months" value={avgs.months} onChange={(e) => setAvgs({ ...avgs, months: e.target.value })}>
+          {MONTH_SETS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <YearRange years={allYears} value={avgs.green} label="Average's years" onChange={(v) => setAvgs({ ...avgs, green: v })} />
+        <label className="i70s-cmp-check">
+          <input type="checkbox" checked={holidays} onChange={(e) => setHolidays(e.target.checked)} /> Include holiday weekends
+        </label>
+      </div>
+      <div className="i70w-controls i70s-cmp-row">
+        <span className="i70s-cmp-label is-then">Compared with</span>
+        <YearRange years={allYears} value={avgs.dashed} label="Compared years" onChange={(v) => setAvgs({ ...avgs, dashed: v })} />
+        <span className="i70s-cmp-same">same months</span>
+        <label className="i70s-cmp-check">
+          <input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)} /> Show extra cars in gold
+        </label>
+      </div>
+
+      <div className="i70s-key" aria-hidden>
+        <span className="i70s-key-now">{greenName}</span>
+        <span className="i70s-key-then">{dashedName}</span>
+        {extra && <span className="i70s-key-gold">Extra cars</span>}
+      </div>
+      <LensChart
+        profiles={avgProfiles}
+        chart="thuMon"
+        season={GREEN}
+        pin={DASHED}
+        showTrail={false}
+        hl={extra ? { kind: "extra", dirs: ["wb", "eb"] } : null}
+        yMax={baseMax}
+        seasonName={avgName}
+        height={phone ? 300 : 420}
+      />
+      <p className="i70s-cmp-note">
+        {empty
+          ? "No complete weekends in those months and years: try a wider span."
+          : `Averages of ${green.weekends} and ${dashed.weekends} weekends${holidays ? "" : ", holiday weekends left out"}.`}
+        {drift && ` Westbound ${DRIFT_WB.from}–${String(DRIFT_WB.to).slice(2)}: the counter's clock likely ran up to 1¼ hours early.`}
+      </p>
+    </>
+  );
+
+  return (
+    <section className="i70s-finder" ref={wrapRef}>
+      <h2>Compare weekends</h2>
+      <p className="i70s-finder-sub">
+        Set any months and years as the green average, then compare it with other years (dashed) or with one real
+        weekend (gold).
+        {mode === "weekend" && " A quiet hour isn't always an easy one: when the road closes or backs up, fewer cars get through."}
+      </p>
+      <div className="i70w-controls">
+        <span className="i70w-seg" role="group" aria-label="Compare with">
+          <button aria-pressed={mode === "avg"} onClick={() => setMode("avg")}>
+            Two averages
+          </button>
+          <button aria-pressed={mode === "weekend"} onClick={() => setMode("weekend")}>
+            One real weekend
+          </button>
+        </span>
+      </div>
+      {mode === "avg" ? avgView : weekendView}
     </section>
   );
 }
