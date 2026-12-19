@@ -93,7 +93,8 @@ export function useRouteLayers(
       L.polyline(steps.map((r) => graph.edgeCoords(r)), { color, weight: 2.5, opacity: 0.55, dashArray: "2 6", interactive: false }).addTo(group);
     if (ghosts && plan) {
       const T = today?.byProfile[profile];
-      if (T) ghost(T.steps, "#111").setStyle({ weight: 3, opacity: 0.75 }).bindTooltip("Today's route");
+      // Long dashes (the switch's Today row draws the same sample): short round dashes read as "…"
+      if (T) ghost(T.steps, "#111").setStyle({ weight: 3, opacity: 0.75, dashArray: "6 5", lineCap: "butt" }).bindTooltip("Today's route");
     } else if (ghosts)
       for (const [p, x] of Object.entries(routes.byProfile)) if (p !== profile && x) ghost(x.steps, "#444");
     // White casing, then one polyline per run of the same class

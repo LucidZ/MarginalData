@@ -1,5 +1,6 @@
 // /2026/BoulderBikeNet app shell: on desktop, scrolling the panel never scrolls the page (map stays put);
 // on a phone the panel is a bottom sheet over a full-height map (peek / half / full, tap or drag the handle).
+// The peek fits the title and the Today / plan switch; From/To is reachable at half.
 //   node tests/bikenet-shell-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
@@ -20,19 +21,18 @@ async function open(viewport, opts = {}) {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
-  await page.waitForSelector(".bbn-list li");
+  await page.getByRole("button", { name: "Try an example" }).and(page.locator(":not([disabled])")).waitFor({ timeout: 20000 });
   return page;
 }
 
-// ---- Desktop: route mode with a long panel, then wheel the panel well past its end ----
-const page = await open({ width: 1350, height: 840 });
-await page.getByRole("tab", { name: "Your route" }).click();
-await page.waitForSelector(".bbn-examples button:not([disabled])", { timeout: 20000 });
-await page.locator(".bbn-examples button").first().click();
+// ---- Desktop: a ride makes the panel long; wheel the panel well past its end ----
+const page = await open({ width: 1350, height: 640 });
+await page.getByRole("button", { name: "Try an example" }).click();
+await page.waitForSelector(".bbn-big");
 await page.waitForTimeout(800);
 const map0 = await rect(page, ".bbn-mapwrap");
-console.log("desktop map", map0, "| viewport 840");
-await page.mouse.move(150, 500);
+console.log("desktop map", map0, "| viewport 640");
+await page.mouse.move(150, 400);
 for (let i = 0; i < 15; i++) await page.mouse.wheel(0, 400);
 await page.waitForTimeout(400);
 const map1 = await rect(page, ".bbn-mapwrap");
@@ -42,30 +42,26 @@ const body = await page.evaluate(() => {
 });
 console.log("after panel wheel: map", map1, body, map1.top === map0.top && body.scrollY === 0 ? "OK map fixed" : "FAIL map moved");
 await page.screenshot({ path: `${out}/shell-1-desktop-scrolled.png` });
-for (let i = 0; i < 15; i++) await page.mouse.wheel(0, -400);
-await page.waitForTimeout(300);
-console.log("back up: panel scrollTop", await page.evaluate(() => document.querySelector(".bbn-panel-body").scrollTop));
 
 // ---- Phone ----
 const phone = await open({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
-await phone.waitForTimeout(1200);
+await phone.waitForTimeout(800);
 const sheet = () => rect(phone, ".bbn-panel");
-console.log("phone map", await rect(phone, ".bbn-mapwrap"), "sheet (peek)", await sheet());
+const inSheet = async (sel) => {
+  const s = await sheet(), r = await rect(phone, sel);
+  return r.top >= s.top && r.bottom <= s.bottom;
+};
+console.log("phone map", await rect(phone, ".bbn-mapwrap"), "sheet (peek)", await sheet(),
+  "| switch in peek:", await inSheet(".bbn-pick"), "(want true)");
 await phone.screenshot({ path: `${out}/shell-2-phone-peek.png` });
 await phone.locator(".bbn-handle").click();
 await phone.waitForTimeout(400);
-console.log("tap -> half", await sheet());
+console.log("tap -> half", await sheet(), "| From/To in half:", await inSheet(".bbn-fromto"), "(want true)");
 await phone.screenshot({ path: `${out}/shell-3-phone-half.png` });
 await phone.locator(".bbn-handle").click();
 await phone.waitForTimeout(400);
 console.log("tap -> full", await sheet());
 await phone.screenshot({ path: `${out}/shell-4-phone-full.png` });
-
-// Pick a list item from the full sheet: sheet drops to half and the map frames above it
-await phone.locator(".bbn-list").first().locator("li button").first().click();
-await phone.waitForTimeout(1500);
-console.log("picked a rec -> sheet", await sheet(), "| photo card", await rect(phone, ".bbn-photo"));
-await phone.screenshot({ path: `${out}/shell-5-phone-pick.png` });
 
 // Drag the handle down to peek
 const h = await phone.locator(".bbn-handle").boundingBox();
@@ -76,14 +72,12 @@ await phone.mouse.up();
 await phone.waitForTimeout(400);
 console.log("dragged down -> sheet", await sheet());
 
-// Route mode on the phone: tab bumps peek to half; an example frames the route above the sheet
-await phone.getByRole("tab", { name: "Your route" }).click();
-await phone.waitForTimeout(300);
-console.log("route tab -> sheet", await sheet());
-await phone.waitForSelector(".bbn-examples button:not([disabled])", { timeout: 20000 });
-await phone.locator(".bbn-examples button").first().click();
+// A ride on the phone: the peek ends under the switch's ride rows, which show from the top
+await phone.getByRole("button", { name: "Try an example" }).click();
 await phone.waitForTimeout(1500);
-await phone.screenshot({ path: `${out}/shell-6-phone-route.png` });
+console.log("ride -> sheet", await sheet(), "| switch in sheet:", await inSheet(".bbn-pick"), "| panel scrollTop",
+  await phone.evaluate(() => document.querySelector(".bbn-panel-body").scrollTop));
+await phone.screenshot({ path: `${out}/shell-5-phone-route.png` });
 console.log("attribution bottom", await rect(phone, ".leaflet-bottom.leaflet-right"), "| scrollY", await phone.evaluate(() => window.scrollY));
 
 console.log("errors:", errors.length ? errors : "none");

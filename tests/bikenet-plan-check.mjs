@@ -1,4 +1,5 @@
-// /2026/BoulderBikeNet "with BikeNetKit's plan": each example ride today vs with each method's plan (methods
+// /2026/BoulderBikeNet "with BikeNetKit's plan": the page-wide Today / plan switch (opens on the plan,
+// static; Today hides the green; flipping back grows it in; network numbers before any ride), each example ride today vs with each method's plan (methods
 // are radios under ⚙ Settings, the ride card shows the Today / plan rows and the today/plan split table), the
 // "show that" jump, and the plan on a phone.
 //   node tests/bikenet-plan-check.mjs <base_url> <shot_dir>
@@ -23,8 +24,43 @@ async function open(viewport) {
   return page;
 }
 
-// ---- Settings, whole network: rank badges ----
+// Green pixels on Leaflet's canvas (the suggestions are drawn there, in REC_COLOR #16a34a)
+const greenPx = (page) => page.evaluate(() => {
+  let n = 0;
+  for (const c of document.querySelectorAll(".bbn-map canvas")) {
+    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && Math.abs(d[i] - 22) < 30 && Math.abs(d[i + 1] - 163) < 30 && Math.abs(d[i + 2] - 74) < 30) n++;
+  }
+  return n;
+});
+const keyMi = async (page) => +((await page.locator(".bbn-maplegend-mi").innerText().catch(() => "0")) || 0);
+const checked = (page, name) => page.getByRole("radio", { name }).getAttribute("aria-checked");
+
+// ---- Network first: opens on the plan, drawn at 20 mi without growing in ----
 const page = await open({ width: 1400, height: 900 });
+{
+  const g0 = await greenPx(page), mi0 = await keyMi(page);
+  await page.waitForTimeout(1500);
+  const g1 = await greenPx(page);
+  console.log(`load: switch on plan ${await checked(page, /^With BikeNetKit's plan/)} | key ${mi0} mi | green px ${g0} -> ${g1}`,
+    (await checked(page, /^With BikeNetKit's plan/)) === "true" && mi0 === 20 && g0 > 1000 && Math.abs(g1 - g0) < g0 * 0.02 ? "OK static" : "FAIL");
+  const nums = flat(await page.locator(".bbn-pick").innerText());
+  console.log("network numbers, no pins:", nums, /Today \d+% connected .*plan \d+% connected/.test(nums) ? "OK" : "FAIL");
+  await page.getByRole("radio", { name: /^Today/ }).click();
+  await page.waitForTimeout(400);
+  const gT = await greenPx(page);
+  console.log(`Today: green px ${gT}`, gT < g1 * 0.02 ? "OK hidden" : "FAIL", "| key row greyed:", await page.locator(".bbn-maplegend-plan.off").count() === 1);
+  await page.screenshot({ path: `${out}/p0-today.png` });
+  await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
+  await page.waitForTimeout(450);
+  const gMid = await greenPx(page), miMid = await keyMi(page);
+  await page.screenshot({ path: `${out}/p0-growing.png` });
+  await page.waitForTimeout(1800);
+  const gEnd = await greenPx(page), miEnd = await keyMi(page);
+  console.log(`flip back: mid ${miMid} mi / ${gMid} px -> end ${miEnd} mi / ${gEnd} px`, miMid > 0 && miMid < 20 && gMid < gEnd && miEnd === 20 ? "OK grows" : "FAIL");
+}
+
+// ---- Settings, whole network: rank badges ----
 console.log("glance (no ride): rank badges", await page.locator(".bbn-rank").count(), "| key", flat(await page.locator(".bbn-maplegend").innerText()));
 const settings = () => page.getByRole("button", { name: "Settings" }).click();
 await settings();

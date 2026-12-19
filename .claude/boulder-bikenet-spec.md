@@ -518,3 +518,41 @@ Plan items 7 and 9. Lucas confirmed the name **"BikeNetKit's plan"**.
   no plan checkbox, ⓘ opens the card, 20 mi after closing, the switch row label, About wording, and that a ⚙ list click
   opens no Street View card (it still expected one after phase 1); exits 1 on failure. `bikenet-shell-check.mjs` was
   already stale before this phase (waits for `.bbn-list li` and a "Your route" tab that no longer exist); not touched.
+
+## Network-first rework, phase 3: the Today / plan switch (2026-12-19, branch `bikenet-network-first`)
+
+Plan items 1, 3 and 8.
+- **3a, network number: connectedness** (Lucas picked it over protected miles). `BikeGraph.connectedShare(mask?)` =
+  share of protected length (+ the plan's edges) in the biggest connected piece, union-find over the routing graph, so
+  both rows use one method. Default plan: **today 43% → 70%** (slider 5 mi 58%, 10 mi 65%, 40 mi 79%; Fix 54%,
+  Link 98%). Differs from `network.json.link_base` (39.6%, 195 pieces), which is LinkBikeNet's own network; the graph
+  gives 42.8% / 186 pieces. Trusted the graph. Also noted: the routing graph over-counts **miles** vs the geometry
+  (protected today 141 vs 126 mi; the 20-mi plan's edges sum to 26.6 new mi vs 20.3), likely parallel ways /
+  sidewalk + street pairs matched to one link. That's another reason to show a ratio, not graph miles.
+- **3b, switch.** `PlanSwitch` (RoutePanel.tsx) replaces `PickRows`. It sits under the title/lede, above a "How would
+  your ride change?" prompt (hidden once a ride exists) and From/To. Rows show "N% connected" before a ride; with a ride
+  they add the ride's class bar + "Ride N% protected" (plan row: "Same ride as today" when it doesn't change).
+  `Headline` sits under the switch. `planOn` is page-wide and **defaults to true**. Today = green hidden
+  (`useNetworkLayers` limit 0 in the glance) and the ride routed on today's network. Map key plan row + slider grey out
+  in Today; moving the slider turns the plan back on (no grow).
+- **3c, lede (Lucas OK'd):** "Blue is Boulder's protected bike network today; green is where BikeNetKit, open-source
+  planning tools from Copenhagen, would build the next 20 miles." The miles follow the slider; non-Grow methods drop
+  the miles. Hidden once a ride exists. The bike-friendly intro stays in ⓘ About, which also gains a **Connected**
+  term and the switch-first order.
+- **3d, opening scene.** The load grow-in is gone (`view.mi` starts at 20). **Grow on switch:** Today→plan draws the
+  plan 0→N over 1.5 s (`growMi`, drawing only: routing and the connectedness number use `view.mi`, so no rerouting per
+  frame). The key and lede count up. Skipped under reduced motion and for non-Grow methods. A slider move, pin or
+  explainer stops it on the full miles.
+- **3e, dashed swatch.** The "Your route today" legend line under the split table is gone. With a ride, each switch
+  row has a 28px line-sample slot before its label: the picked row shows a solid sample (plan: blue+green; today:
+  blue+gray), and the Today row shows the dashed sample only when the dashes are on the map (plan on + `todayShown`).
+  The map's dashes "2 6" round-capped looked like "•••" at sample size, so **today's ghost line on the map is now
+  "6 5" butt-capped**, and the sample matches it.
+- **3f, phone.** Peek ends under the switch (with a ride, under `Headline`); From/To is in the half sheet. When a ride
+  first appears the panel scrolls to the top so the switch rows show.
+- **Tests.** `bikenet-plan-check.mjs`: opens on plan at 20 mi with green static (canvas green-pixel count unchanged
+  over 1.5 s), numbers with no pins, Today hides green (0 px), flip back grows (mid ~6 mi, fewer px). `ghost-check`:
+  dashed sample in the Today row only when the dashes show, solid sample on the picked row. `shell-check`: rewritten
+  for the current shell (it was stale): switch in peek, From/To in half, panel scrollTop 0 after a ride.
+  `phone-frame-check`: the toggle step now flips to Today (the page opens on the plan). All pass, no console errors.
+- **Acceptance (not done):** put the page in front of someone new with no context.

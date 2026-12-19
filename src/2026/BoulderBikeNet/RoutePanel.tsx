@@ -33,6 +33,7 @@ export interface PlanInfo {
   planned: Routes | null; // same pins, with the plan (routed whether or not it's shown)
   feats: ToolProps[]; // the method's full list, in build order
   firstK: number | null; // fewest recommendations that change this ride (selected profile)
+  share: { today: number; plan: number } | null; // protected path in the biggest connected piece, 0–1
 }
 
 interface Props {
@@ -150,29 +151,64 @@ function SplitTable({ R, T, classes }: { R: RouteResult; T?: RouteResult; classe
   );
 }
 
-/** Today and with the plan, as two rows to pick from: each its bar and off-road share.
- *  The plan row shows its gain before it's picked, so it reads as the thing to try. */
-function PickRows({ plan, T, P, changed, classes }: { plan: PlanInfo; T: RouteResult; P?: RouteResult; changed: boolean; classes: BikeClass[] }) {
-  const row = (on: boolean, label: string, R: RouteResult | undefined, up: boolean) => (
-    <button role="radio" aria-checked={plan.on === on} className={`bbn-pick-row${plan.on === on ? " on" : ""}`}
-      onClick={() => plan.setOn(on)}>
-      <span className="bbn-pick-head">
-        <span className="bbn-pick-label">{label}</span>
-        {R && (up || !on) ? (
-          <span className="bbn-pick-num">
-            <b className={up ? "bbn-up" : undefined}>{pct(offRoad(R), R.m)}{up && " ↑"}</b> protected
+/** A short piece of the route's line on the map, so the switch doubles as the route's key: today's
+ *  route dashed (matches routeLayers' ghost: #111, weight 3, "6 5" butt caps) or solid route colours. */
+function LineSample({ kind }: { kind: "dash" | "today" | "plan" }) {
+  return (
+    <svg width="28" height="8" viewBox="0 0 28 8" aria-hidden="true">
+      {kind === "dash" ? (
+        <line x1="0" y1="4" x2="28" y2="4" stroke="#111" strokeWidth="3" strokeOpacity="0.75" strokeDasharray="6 5" />
+      ) : (
+        <>
+          <line x1="0" y1="4" x2="14" y2="4" stroke={CLASS_COLOR.protected} strokeWidth="6" />
+          <line x1="14" y1="4" x2="28" y2="4" stroke={kind === "plan" ? REC_COLOR : CLASS_COLOR["quiet street"]} strokeWidth="6" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/** The page's switch: Today or with the plan, above From/To. Before a ride each row shows how connected
+ *  the protected network is; with a ride, also the ride's bar and protected share. The plan row shows its
+ *  gain before it's picked, so it reads as the thing to try. */
+function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteResult; P?: RouteResult; gains: boolean; classes: BikeClass[] }) {
+  const ride = !!T;
+  const row = (on: boolean, label: string, R: RouteResult | undefined, share: number | undefined, up: boolean) => {
+    // Line sample: the picked row's route is the solid one; today's dashes only when they show on the map
+    const sample = !ride ? null : plan.on === on ? (on ? "plan" : "today") : !on && plan.todayShown ? "dash" : null;
+    const netUp = on && share !== undefined && plan.share && share > plan.share.today + 0.005;
+    return (
+      <button role="radio" aria-checked={plan.on === on} className={`bbn-pick-row${plan.on === on ? " on" : ""}`}
+        onClick={() => plan.setOn(on)}>
+        <span className="bbn-pick-head">
+          <span className="bbn-pick-label">
+            {/* A fixed slot once there's a ride, so both labels line up whether or not a sample shows */}
+            {ride && <span className="bbn-linesample">{sample && <LineSample kind={sample} />}</span>}
+            {label}
+          </span>
+          {share !== undefined && (
+            <span className="bbn-pick-net" title="Share of the protected paths that join up into one network">
+              <b className={netUp ? "bbn-up" : undefined}>{Math.round(100 * share)}%</b> connected
+            </span>
+          )}
+        </span>
+        {ride && (R && (up || !on) ? (
+          <span className="bbn-pick-ride">
+            <ClassBar R={R} classes={classes} />
+            <span className="bbn-pick-num">
+              Ride <b className={up ? "bbn-up" : undefined}>{pct(offRoad(R), R.m)}{up && " ↑"}</b> protected
+            </span>
           </span>
         ) : (
-          <span className="bbn-muted">{R ? "same ride" : "…"}</span>
-        )}
-      </span>
-      {R && (up || !on) && <ClassBar R={R} classes={classes} />}
-    </button>
-  );
+          <span className="bbn-pick-ride bbn-muted">{R ? "Same ride as today" : "…"}</span>
+        ))}
+      </button>
+    );
+  };
   return (
     <div className="bbn-pick" role="radiogroup" aria-label="Which network">
-      {row(false, "Today", T, false)}
-      {plan.data && row(true, `With ${planName(plan.view.tool)}`, P, changed)}
+      {row(false, "Today", T, plan.share?.today, false)}
+      {plan.data && row(true, `With ${planName(plan.view.tool)}`, P, plan.share?.plan, gains)}
     </div>
   );
 }
@@ -205,6 +241,9 @@ export default function RoutePanel(props: Props) {
 
   return (
     <>
+      <PlanSwitch plan={plan} T={T} P={P} gains={gains} classes={classes} />
+      {R && <Headline plan={plan} R={R} T={T} />}
+      {!both && <p className="bbn-prompt">How would your ride change?</p>}
       <div ref={fromRef} className="bbn-fromto">
         <SearchBox index={places} badge="A" color={PIN_COLORS[0]} placeholder="From: search or tap the map" value={labels[0]}
           onPick={(p) => setPin(0, p)} onClear={() => setPin(0, null)} />
@@ -229,30 +268,17 @@ export default function RoutePanel(props: Props) {
           <div className="bbn-big">
             {fmtMi(R.m)} mi <small>· about {rideMin(R.m)} min</small>
           </div>
-          {T && <PickRows plan={plan} T={T} P={P} changed={gains} classes={classes} />}
-          <Headline plan={plan} R={R} T={T} />
           {plan.on && (
             <div className="bbn-muted bbn-small bbn-whose">
               {TOOL_PKG[plan.view.tool]}'s suggestions, not the City of Boulder's plan.
             </div>
           )}
-
           <SplitTable R={R} T={changed ? T : undefined} classes={classes} />
-          {/* Only when it shows: on the same streets the dashes hide under the route */}
-          {plan.on && plan.todayShown && (
-            <div className="bbn-legend">
-              <div>
-                <i className="bbn-sw bbn-sw-dash" />
-                Your route today
-              </div>
-            </div>
-          )}
         </div>
       )}
     </>
   );
 }
-
 
 interface OptionsProps {
   routes: Routes | null;

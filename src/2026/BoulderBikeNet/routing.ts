@@ -243,6 +243,29 @@ export class BikeGraph {
     return m;
   }
 
+  /** Share of protected path (plus the plan's edges) in the biggest connected piece, 0–1: the switch's
+   * network number. Union-find over the street graph's edges, so today and the plan use one method.
+   * (On this graph today is ~43%; network.json's link_base 39.6% comes from LinkBikeNet's own network.) */
+  connectedShare(plan?: PlanMask): number {
+    const P = this.D.classes.indexOf("protected"), parent = new Int32Array(this.N);
+    for (let i = 0; i < this.N; i++) parent[i] = i;
+    const find = (x: number) => {
+      while (parent[x] !== x) x = parent[x] = parent[parent[x]];
+      return x;
+    };
+    const on = (k: number) => this.ECLS[k] === P || !!plan?.[k];
+    let total = 0;
+    for (let k = 0; k < this.E; k++) if (on(k)) parent[find(this.EA[k])] = find(this.EB[k]);
+    const size = new Map<number, number>();
+    for (let k = 0; k < this.E; k++) {
+      if (!on(k)) continue;
+      const r = find(this.EA[k]), len = this.ELEN[k];
+      total += len;
+      size.set(r, (size.get(r) ?? 0) + len);
+    }
+    return total ? Math.max(...size.values()) / total : 0;
+  }
+
   route(a: LatLng, b: LatLng, pref: SidewalkPref, plan?: PlanMask): Routes | null {
     const s = this.snap(a), t = this.snap(b);
     if (s < 0 || t < 0 || s === t) return null;

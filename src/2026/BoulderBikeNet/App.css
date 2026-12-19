@@ -466,6 +466,16 @@ html.bbn-shell .site-footer {
   cursor: default;
 }
 
+/* Today picked: the plan's row and slider grey out (still usable: the slider turns the plan back on) */
+.bbn-maplegend-plan.off {
+  color: var(--bbn-muted);
+}
+
+.bbn-maplegend-plan.off .bbn-sw,
+.bbn-maplegend-range.off {
+  opacity: 0.4;
+}
+
 /* The build-order slider sits under its row, lined up with the swatches */
 .bbn-maplegend-range {
   display: block;
@@ -474,7 +484,7 @@ html.bbn-shell .site-footer {
   accent-color: #16a34a;
 }
 
-/* One line under the title: what the green lines are, and what to do */
+/* One line under the title: what the map's blue and green are */
 .bbn-lede {
   margin: 4px 0 10px;
   font-size: 13px;
@@ -534,24 +544,6 @@ html.bbn-shell .site-footer {
 .bbn-bar i {
   display: block;
   height: 100%;
-}
-
-.bbn-legend div {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 2px 0;
-}
-
-.bbn-legend .bbn-sw {
-  width: 14px;
-  height: 5px;
-}
-
-/* Matches today's route on the map: dark, short dashes */
-.bbn-legend .bbn-sw-dash {
-  height: 3px;
-  background: repeating-linear-gradient(90deg, #111 0 3px, transparent 3px 6px);
 }
 
 .bbn-table {
@@ -742,6 +734,9 @@ html.bbn-shell .site-footer {
 }
 
 .bbn-pick-label {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   font-weight: 600;
 }
 
@@ -757,13 +752,57 @@ html.bbn-shell .site-footer {
   color: #0f6b30;
 }
 
+/* The network number: secondary to the ride's once there is one */
+.bbn-pick-net {
+  white-space: nowrap;
+  color: var(--bbn-muted);
+}
+
+.bbn-pick-net b {
+  font-size: 15px;
+  color: var(--bbn-ink);
+}
+
+.bbn-pick-net b.bbn-up {
+  color: #0f6b30;
+}
+
+/* With a ride: its class bar, then its protected share */
+.bbn-pick-ride {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bbn-pick-ride .bbn-pick-num {
+  white-space: nowrap;
+}
+
 .bbn-pick .bbn-bar {
   display: flex;
-  margin: 5px 0 0;
+  flex: 1;
+  margin: 0;
 }
 
 .bbn-pick-row:not(.on) .bbn-bar {
   opacity: 0.5;
+}
+
+/* A piece of the route's line beside the row's label: the switch doubles as the route's key */
+.bbn-linesample {
+  display: inline-flex;
+  width: 28px;
+  margin-right: 6px;
+}
+
+/* Under the switch, before From/To */
+.bbn-prompt {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* Map pins (Leaflet divIcon) */

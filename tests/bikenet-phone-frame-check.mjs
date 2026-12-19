@@ -25,13 +25,13 @@ for (let i = 0; i < 4; i++) {
   await page.getByRole("button", { name: "Try an example" }).click();
   await check(`example${i}`);
 }
-// User zooms out with the buttons, then the plan toggle changes the card: no re-frame
+// User zooms out with the buttons, then the switch changes the card: no re-frame (the page opens on the plan)
 await page.locator(".leaflet-control-zoom-out").click();
 await page.waitForTimeout(500);
 const z0 = await page.evaluate(() => document.querySelector(".leaflet-proxy")?.style.transform);
-await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
+await page.getByRole("radio", { name: /^Today/ }).click();
 await page.waitForTimeout(800);
 const z1 = await page.evaluate(() => document.querySelector(".leaflet-proxy")?.style.transform);
-console.log("after user zoom + plan toggle, map unchanged:", z0 === z1);
+console.log("after user zoom + switch to Today, map unchanged:", z0 === z1);
 console.log("errors:", errors.length ? errors : "none");
 await browser.close();

@@ -12,15 +12,16 @@ export default function About({ notes }: { notes: () => void }) {
       </p>
       <h2>Using the map</h2>
       <ul>
-        <li>Search for two places or tap the map twice to plot a ride. Drag the pins to adjust it.</li>
-        <li>Flip between <b>Today</b> and <b>With BikeNetKit's plan</b> to see what changes.</li>
+        <li>Flip between <b>Today</b> and <b>With BikeNetKit's plan</b> to see the network change.</li>
+        <li>Search for two places or tap the map twice to plot a ride, then flip again to see how your ride changes. Drag the pins to adjust it.</li>
         <li>Drag the person (bottom right) onto a street to see it in Google Street View.</li>
         <li>The gear holds the route style, other planning methods and the whole network.</li>
       </ul>
       <h2>Terms</h2>
       <p className="bbn-small">
         <b>Protected</b> = separated paths and cycle tracks. <b>Painted</b> = on-street bike lanes. <b>Busy street</b> =
-        arterial with no bike lane. <b>Off the road</b> = protected paths plus sidewalks where bikes are allowed. Lanes count
+        arterial with no bike lane. <b>Connected</b> = the share of protected paths that join up into one network, so you can
+        ride between any two of them without leaving it. <b>Off the road</b> = protected paths plus sidewalks where bikes are allowed. Lanes count
         per direction of travel. The plan treats each recommended link as a protected path; one-way streets stay one-way.
         Ride times assume {SPEED_MPH} mph.
       </p>

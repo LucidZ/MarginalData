@@ -156,11 +156,18 @@ export default function App() {
   const [showNetwork, setShowNetwork] = useState(false); // Advanced: every recommendation on the map
   const [pane, setPane] = useState<Pane>("main");
   const togglePane = (p: Pane) => setPane((cur) => (cur === p ? "main" : p));
-  // With motion, the suggestions grow in from 0 mi on load (see the intro below)
-  const [view, setViewRaw] = useState<NetworkView>(() => (reducedMotion() ? INITIAL_VIEW : { ...INITIAL_VIEW, mi: 0 }));
+  // The page opens on the plan, drawn at the default miles (no grow-in on load)
+  const [view, setViewRaw] = useState<NetworkView>(INITIAL_VIEW);
   const [selected, setSelected] = useState<number | null>(null); // geometry index of the highlighted rec
+  // Miles drawn while the plan grows in after a Today -> plan flip (null = view.mi; see switchPlan)
+  const growRaf = useRef(0);
+  const [growMi, setGrowMi] = useState<number | null>(null);
+  const stopGrow = () => {
+    cancelAnimationFrame(growRaf.current);
+    setGrowMi(null);
+  };
   const setView = (v: NetworkView) => {
-    stopIntro(false);
+    stopGrow();
     if (v.tool !== view.tool || v.version !== view.version) setSelected(null);
     setViewRaw(v);
   };
@@ -178,7 +185,8 @@ export default function App() {
   const [showToday, setShowToday] = useState(true);
   const [showStyles, setShowStyles] = useState(false);
   const [sidewalkPref, setSidewalkPref] = useState<SidewalkPref>("road");
-  const [planOn, setPlanOn] = useState(false);
+  // The Today / plan switch, page-wide: Today hides the green suggestions and routes on today's network
+  const [planOn, setPlanOn] = useState(true);
   const [explaining, setExplaining] = useState<ExplainStep | null>(null); // a method's "how it works" card
   // Notes cover the panel (explainer card or network panel), which comes back as it was on close
   const [notes, setNotes] = useState<{ focus: NoteId | null } | null>(null);
@@ -224,6 +232,9 @@ export default function App() {
   const planMask = useMemo(() => (graph && data ? graph.planMask(recEdges.slice(0, inPlan)) : undefined), [graph, data, recEdges, inPlan]);
   const planned = useMemo(() => (graph && planMask && pins[0] && pins[1] ? graph.route(pins[0], pins[1], sidewalkPref, planMask) : null), [graph, planMask, pins, sidewalkPref]);
   const mask = planOnRoute ? planMask : undefined;
+  // The switch's network number: how much of the protected network joins up, today and with the plan
+  const todayShare = useMemo(() => (graph ? graph.connectedShare() : null), [graph]);
+  const planShare = useMemo(() => (graph && planMask ? graph.connectedShare(planMask) : null), [graph, planMask]);
   const routes = mask ? planned : today;
   const firstK = useMemo(
     () => (planOnRoute && graph && today ? graph.improvesAt(today, profile, sidewalkPref, recEdges) : null),
@@ -282,12 +293,14 @@ export default function App() {
   // Outside Advanced the map shows the plan at a glance, with or without a ride plotted over it:
   // lines only, taps fall through to the map (pins)
   const glance = routeShown && !showNetwork;
-  useNetworkLayers(map, data, view, selected, true, select, tourN, glance, glance && !!(pins[0] && pins[1]));
+  // Flipping Today -> plan grows the plan in from 0 (drawing only: routing and the numbers use view.mi)
+  const shownView = growMi === null ? view : { ...view, mi: growMi };
+  useNetworkLayers(map, data, shownView, selected, true, select, glance && !planOn ? 0 : tourN, glance, glance && !!(pins[0] && pins[1]));
   useSeedLayer(map, data, seedStage, view.mi);
   useFixLayer(map, data, fixStage);
   useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
   usePins(map, pins, movePin, routeShown);
-  const planGeoms = useMemo(() => (mask && data ? planFeatures(data, view).map((p) => data.geoms[p.g]) : null), [mask, data, view]);
+  const planGeoms = useMemo(() => (mask && data ? planFeatures(data, shownView).map((p) => data.geoms[p.g]) : null), [mask, data, view, growMi]); // eslint-disable-line react-hooks/exhaustive-deps
   useRouteLayers(map, graph, routes, profile, planOn ? showToday : showStyles, pins, routeShown, mask, mask ? today : null, planGeoms);
 
   // The Street View person. Dropped (or dragged while standing) it snaps to the nearest street in reach,
@@ -395,7 +408,7 @@ export default function App() {
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
     const motion = !reducedMotion();
-    stopIntro(false);
+    stopGrow();
     setExplaining(step);
     setSeedStage(step !== "extend" ? 0 : motion ? 1 : 2);
     setFixStage(step !== "fix" ? 0 : motion ? 1 : 2);
@@ -478,8 +491,7 @@ export default function App() {
     const step = EXPLAIN[tool];
     if (!step) return;
     if (phone) setSnap("half");
-    // Mid grow-in, come back to the full plan, not the frame the card interrupted
-    beforeExplain.current = { view: introOn.current ? { ...view, mi: EXPLAIN_MI } : view, tool };
+    beforeExplain.current = { view, tool };
     goExplain(step);
   };
   // Closing an explainer keeps the panel's settings and shows the method it explained
@@ -503,38 +515,32 @@ export default function App() {
   };
   useEffect(() => () => cancelAnimationFrame(anim.current), []);
 
-  // Intro: once the map and data are up, the suggestions grow from 0 to the default miles, so the
-  // first thing the page shows is paths being added to today's network. Any change to the plan, a
-  // pin or a "how it works" card stops it (a pin lands it on the default, so the ride gets the full plan).
-  const introRaf = useRef(0);
-  const introOn = useRef(false);
-  const introStarted = useRef(false);
-  const stopIntro = (finish: boolean) => {
-    if (!introOn.current) return;
-    introOn.current = false;
-    cancelAnimationFrame(introRaf.current);
-    if (finish) setViewRaw((v) => ({ ...v, mi: EXPLAIN_MI }));
+  // Grow on switch: flipping Today -> plan draws the plan from 0 up to the slider's miles (~1.5 s), the map
+  // key counting up with it. Any slider move, pin or "how it works" card stops it on the full miles.
+  const switchPlan = (on: boolean) => {
+    if (on === planOn) return;
+    setPlanOn(on);
+    stopGrow();
+    if (!on || reducedMotion() || !isGrow(view.tool) || !view.mi) return;
+    const target = view.mi, t0 = performance.now(), ms = 1500;
+    setGrowMi(0);
+    const tick = (t: number) => {
+      const x = Math.min(1, (t - t0) / ms);
+      setGrowMi(x < 1 ? Math.round(2 * target * x) / 2 : null);
+      if (x < 1) growRaf.current = requestAnimationFrame(tick);
+    };
+    growRaf.current = requestAnimationFrame(tick);
   };
   useEffect(() => {
-    if (!map || !data || introStarted.current || reducedMotion()) return;
-    introStarted.current = true;
-    introOn.current = true;
-    const t0 = performance.now() + 700, ms = 2400;
-    const tick = (t: number) => {
-      if (!introOn.current) return;
-      const x = Math.min(1, Math.max(0, (t - t0) / ms));
-      const mi = Math.round(2 * EXPLAIN_MI * x) / 2;
-      setViewRaw((v) => (v.mi === mi ? v : { ...v, mi }));
-      if (x < 1) introRaf.current = requestAnimationFrame(tick);
-      else introOn.current = false;
-    };
-    introRaf.current = requestAnimationFrame(tick);
-  }, [map, data]);
+    if (pins[0] || pins[1]) stopGrow();
+  }, [pins]);
+  // A new ride fills the switch's rows: show them from the top (the phone's peek ends just under them)
+  const hasRide = !!(pins[0] && pins[1]);
   useEffect(() => {
-    if (pins[0] || pins[1]) stopIntro(true);
-  }, [pins]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => cancelAnimationFrame(introRaf.current), []);
-  useLayoutEffect(() => measurePeek.current(), [routes, planOn, profile, pane, notes, explaining, graphStatus]);
+    if (hasRide) rootRef.current?.querySelector(".bbn-panel-body")?.scrollTo({ top: 0 });
+  }, [hasRide]);
+  useEffect(() => () => cancelAnimationFrame(growRaf.current), []);
+  useLayoutEffect(() => measurePeek.current(), [routes, planOn, profile, pane, notes, explaining, graphStatus, data, todayShare]);
   useEffect(() => {
     if (!map) return;
     // The user took over the map (drag, pinch, wheel, zoom buttons); a tap that drops a pin changes the pins anyway
@@ -568,7 +574,8 @@ export default function App() {
   }, [pane, notes, explaining]);
   // The map key doubles as the layer switcher (Google Maps-style): each row turns its lines on and off,
   // and the plan's row names it, with ⓘ for how its method works and (Grow) the build-order slider. No
-  // checkbox on the plan row: the Today/Plan switch decides whether it shows. Crashes + other methods stay under ⚙.
+  // checkbox on the plan row: the Today/Plan switch decides whether it shows (in Today the row greys out
+  // rather than going, so the key doesn't jump; moving the slider turns the plan on). Crashes + other methods stay under ⚙.
   const grow = isGrow(view.tool);
   const setLayer = (k: keyof NetworkView["layers"], on: boolean) => setView({ ...view, layers: { ...view.layers, [k]: on } });
   const legend = glance && data && (
@@ -583,18 +590,21 @@ export default function App() {
         <i className="bbn-sw bbn-sw-thin" style={{ background: CLASS_COLOR.painted }} />
         Painted bike lanes
       </label>
-      <div className="bbn-check bbn-maplegend-plan">
+      <div className={`bbn-check bbn-maplegend-plan${planOn ? "" : " off"}`}>
         <i className="bbn-sw bbn-sw-thick" style={{ background: REC_COLOR }} />
-        <span>{planName(view.tool)}{grow && (view.mi ? <>: next <b className="bbn-maplegend-mi">{view.mi}</b>&nbsp;mi</> : ": none yet")}</span>
+        <span>{planName(view.tool)}{grow && (shownView.mi || growMi !== null ? <>: next <b className="bbn-maplegend-mi">{shownView.mi}</b>&nbsp;mi</> : ": none yet")}</span>
         {EXPLAIN[view.tool] && (
           <button className="bbn-info" onClick={() => explain(view.tool)} aria-label={`How ${planName(view.tool)} is chosen`}
             title="How it picks these paths">ⓘ</button>
         )}
       </div>
       {grow && (
-        <input type="range" className="bbn-range bbn-maplegend-range" aria-label="Miles of suggested paths"
-          min={0} max={growMax(data, view)} step={0.5} value={Math.min(view.mi, growMax(data, view))}
-          onChange={(e) => setView({ ...view, mi: +e.target.value })} />
+        <input type="range" className={`bbn-range bbn-maplegend-range${planOn ? "" : " off"}`} aria-label={`Miles of ${planName(view.tool)}`}
+          min={0} max={growMax(data, view)} step={0.5} value={Math.min(shownView.mi, growMax(data, view))}
+          onChange={(e) => {
+            setPlanOn(true);
+            setView({ ...view, mi: +e.target.value });
+          }} />
       )}
     </div>
   );
@@ -638,10 +648,9 @@ export default function App() {
           </div>
           {pane === "main" && !notes && explaining === null && !(pins[0] && pins[1]) && (
             <p className="bbn-lede">
-              Boulder is consistently ranked among the most bike-friendly cities in the US. How does your ride look today, and how
-              would it change if the city built where{" "}
+              Blue is Boulder's protected bike network today; green is where{" "}
               <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning tools
-              from Copenhagen, suggest?
+              from Copenhagen, would build{grow ? (shownView.mi ? ` the next ${shownView.mi} miles` : " next") : ""}.
             </p>
           )}
           {notes && data ? (
@@ -710,7 +719,7 @@ export default function App() {
                 fromRef={fromRef}
                 plan={{
                   on: planOn,
-                  setOn: setPlanOn,
+                  setOn: switchPlan,
                   todayShown: showToday && todayOff >= TODAY_OFF_MIN_M,
                   data: data ?? null,
                   view,
@@ -719,6 +728,7 @@ export default function App() {
                   planned,
                   feats: allRecs,
                   firstK,
+                  share: todayShare !== null && planShare !== null ? { today: todayShare, plan: planShare } : null,
                 } satisfies PlanInfo}
               />
             </>
