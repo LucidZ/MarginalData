@@ -14,7 +14,7 @@ const NOTES: Partial<Record<View, string>> = {
   green: "Green sinks to the bottom.",
   blue: "Blue frames the edges, not the top.",
   white: "White makes a plus: a band across the middle, a column down the center. (On this map, lighter means more.)",
-  black: "Black hugs the hoist.",
+  black: "Black hugs the hoist and peaks in the center.",
 };
 
 function Story({ d }: { d: FlagData }) {
