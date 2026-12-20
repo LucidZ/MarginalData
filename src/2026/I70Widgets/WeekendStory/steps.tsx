@@ -170,8 +170,7 @@ export const STEPS: Step[] = [
     zoom: true,
     text: () => (
       <>
-        Curiously, traffic away from the mountains also begins peaking by mid morning, suggesting traffic going up and
-        staying in the mountains has started overshadowing single-day trippers.
+        Curiously, traffic away from the mountains also begins peaking by mid morning.
       </>
     ),
   },
