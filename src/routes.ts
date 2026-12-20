@@ -274,6 +274,6 @@ export const ROUTES: RouteEntry[] = [
     image: "/og/flag-color-propensity.jpg",
     video: "/og/flag-color-propensity.mp4",
     date: "2026-12-09",
-    note: "I wanted to know if blue really sits up top like sky and green down low like land. Drag across the map and the flags sort themselves: red in the top fly corner, white through the middle, suns dead center.",
+    note: "If you stretch 194 national flags to the same 240x160 grid and count the pixels... Does blue appear more often at the top like sky? Does green appear more often near the bottom like land?",
   },
 ];
