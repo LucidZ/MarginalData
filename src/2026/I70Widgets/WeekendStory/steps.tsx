@@ -98,7 +98,7 @@ export const STEPS: Step[] = [
     text: () => (
       <>
         This was the average winter Saturday at the Eisenhower Tunnel, the primary gateway into Colorado's ski country,
-        back in the mid-90s. Traffic toward the mountains is in the top half. Traffic toward Denver in the bottom half.
+        back in the late 90s. Traffic toward the mountains is in the top half. Traffic toward Denver in the bottom half.
       </>
     ),
   },
