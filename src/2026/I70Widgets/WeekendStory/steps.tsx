@@ -223,16 +223,16 @@ export const STEPS: Step[] = [
       const [t, n] = [f.week.then, f.week.now];
       const g = (days: number[]) => daysTotal(n, days) / daysTotal(t, days) - 1;
       const r = g([WK.mon, WK.tue, WK.wed, WK.thu]) / g([WK.sat, WK.sun]);
-      // A Wednesday today against a Friday then.
-      const wed = n.dayDir.wb[WK.wed] + n.dayDir.eb[WK.wed];
-      const fri = t.dayDir.wb[WK.fri] + t.dayDir.eb[WK.fri];
-      const likeFri = Math.abs(wed / fri - 1) < 0.08;
+      // A Thursday today against a Saturday then (Friday is half weekend already).
+      const thu = n.dayDir.wb[WK.thu] + n.dayDir.eb[WK.thu];
+      const sat = t.dayDir.wb[WK.sat] + t.dayDir.eb[WK.sat];
+      const likeSat = Math.abs(thu / sat - 1) < 0.08;
       return (
         <>
           Weekday traffic grew{" "}
           <Gold>{r >= 1.75 && r < 2.25 ? "twice" : r >= 2.75 && r < 3.25 ? "three times" : `${r.toFixed(1)} times`}</Gold>{" "}
           as much as weekend traffic.
-          {likeFri && " A winter Wednesday now carries about as many cars as a Friday did in the 90s."}
+          {likeSat && " A winter Thursday now carries about as many cars as a Saturday did in the 90s."}
         </>
       );
     },
