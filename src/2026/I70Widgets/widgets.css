@@ -823,3 +823,13 @@
   font-size: 0.85rem;
   color: var(--text-secondary);
 }
+/* Each day's growth under its name (the whole-week beat). */
+.i70s-growth {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.i70s-growth.is-gold {
+  fill: var(--gold-ink);
+}

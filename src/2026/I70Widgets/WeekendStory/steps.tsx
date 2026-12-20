@@ -52,13 +52,6 @@ const clock = (i: number) => {
 const pctWord = (a: number, b: number) => fmtPct((b / a - 1) * 100).replace("+", "");
 /** "26% fewer" for b against a. */
 const fewer = (a: number, b: number) => `${fmtPct((1 - b / a) * 100).replace("+", "")} fewer`;
-/** Growth from a to b as prose: "more than doubled", "nearly tripled", else "grew 69%". */
-const grew = (a: number, b: number) => {
-  const r = b / a;
-  if (r >= 2.9) return `${r < 3 ? "nearly" : "more than"} tripled`;
-  if (r >= 1.9) return `${r < 2 ? "nearly" : "more than"} doubled`;
-  return `grew ${pctWord(a, b)}`;
-};
 const DAY_LONG: Record<string, string> = { Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };
 /** A Fri–Sun day index as a full name. */
 const dayLong = (d: number) => DAY_LONG[dayName("friSun", d)] ?? dayName("friSun", d);
@@ -224,19 +217,17 @@ export const STEPS: Step[] = [
   {
     chart: "week",
     season: "today",
-    hl: { kind: "gap", dirs: ["wb", "eb"], ranges: WK_WEEKDAYS, shade: false },
+    hl: { kind: "gap", dirs: ["wb", "eb"], ranges: WK_WEEKDAYS, shade: false, growth: [WK.mon, WK.tue, WK.wed, WK.thu] },
     zoom: true,
-    text: (f, { first, label }) => {
+    text: (f) => {
       const [t, n] = [f.week.then, f.week.now];
-      const weekdays = [WK.mon, WK.tue, WK.wed, WK.thu];
-      // A Wednesday today against a Friday then.
-      const wed = n.dayDir.wb[WK.wed] + n.dayDir.eb[WK.wed];
-      const fri = t.dayDir.wb[WK.fri] + t.dayDir.eb[WK.fri];
-      const likeFri = Math.abs(wed / fri - 1) < 0.08;
+      const g = (days: number[]) => daysTotal(n, days) / daysTotal(t, days) - 1;
+      const r = g([WK.mon, WK.tue, WK.wed, WK.thu]) / g([WK.sat, WK.sun]);
       return (
         <>
-          Over the whole week, Monday to Thursday traffic <Gold>{grew(daysTotal(t, weekdays), daysTotal(n, weekdays))}</Gold>
-          {likeFri ? `: a winter Wednesday now carries about as many cars as a Friday did in ${label(first)}.` : "."}
+          Weekday traffic grew{" "}
+          <Gold>{r >= 1.75 && r < 2.25 ? "twice" : r >= 2.75 && r < 3.25 ? "three times" : `${r.toFixed(1)} times`}</Gold>{" "}
+          as much as weekend traffic.
         </>
       );
     },

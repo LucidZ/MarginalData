@@ -30,7 +30,15 @@ export interface Pick {
  */
 export type Highlight =
   | { kind: "peak"; dirs: Dir[]; top?: boolean }
-  | { kind: "gap"; dirs: Dir[]; ranges?: [number, number][]; shade?: boolean; windows?: [number, number][] }
+  | {
+      kind: "gap";
+      dirs: Dir[];
+      ranges?: [number, number][];
+      shade?: boolean;
+      windows?: [number, number][];
+      /** Labels every day's growth on the dashed reference under its name, these days' in gold. */
+      growth?: number[];
+    }
   | { kind: "pick"; picks: Pick[]; then?: boolean }
   | { kind: "window"; windows: [number, number][] }
   | Diff;

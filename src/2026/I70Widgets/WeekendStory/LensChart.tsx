@@ -36,6 +36,8 @@ interface Props {
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** A day's whole-day growth on the reference, "+61%". */
+const fmtGrowth = (r: number) => `${r >= 1 ? "+" : "−"}${Math.round(Math.abs(r - 1) * 100)}%`;
 const fmtNum = (v: number | undefined) => (v != null && Number.isFinite(v) ? fmtInt(v) : "–");
 
 /** A chart's hourly scale (one direction) over every season in `profiles`, with headroom; missing hours skipped. */
@@ -99,6 +101,7 @@ export default function LensChart({
     return () => cancelAnimationFrame(raf);
   }, [slideKey]);
   const gap = hl?.kind === "gap" ? hl : null;
+  const growth = gap?.growth;
   const gapRanges: [number, number][] = gap?.ranges ?? [[0, nHours]];
   const pick = hl?.kind === "pick" ? hl : null;
   const diff = hl?.kind === "diff" ? hl : null;
@@ -382,6 +385,18 @@ export default function LensChart({
                 {multi && (
                   <text className="i70w-direct" x={x(d * 24 + 12)} y={m.top - 28} textAnchor="middle">
                     {dayName(chart, d)}
+                  </text>
+                )}
+                {multi && growth && then && now && (
+                  <text
+                    className={`i70s-growth${growth.includes(d) ? " is-gold" : ""}`}
+                    x={x(d * 24 + 12)}
+                    y={m.top - 12}
+                    textAnchor="middle"
+                  >
+                    {fmtGrowth(
+                      (now.dayDir.wb[d] + now.dayDir.eb[d]) / (then.dayDir.wb[d] + then.dayDir.eb[d]),
+                    )}
                   </text>
                 )}
               </g>
