@@ -983,6 +983,9 @@
   .flc-inset {
     max-width: 220px;
   }
+  .flc-steps .flc-inset {
+    max-width: none;
+  }
   .flc-table {
     font-size: 13px;
   }
