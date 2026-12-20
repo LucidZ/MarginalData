@@ -268,7 +268,7 @@ export const ROUTES: RouteEntry[] = [
     path: "/2026/FlagColorPropensity",
     title: "Do Colors Gravitate to Certain Parts of a Flag? — Marginal Data",
     description:
-      "Stretch 194 national flags to the same grid and count the colors at every spot: red pools at the top of the fly, white fills the middle band, green sinks to the bottom.",
+      "If you stretch 194 national flags to the same 240x160 grid and count the pixels... Does blue appear more often at the top like sky? Does green appear more often near the bottom like land?",
     component: () => import("./2026/FlagColors/Propensity"),
     group: "Explorers & Simulators",
     image: "/og/flag-color-propensity.jpg",
