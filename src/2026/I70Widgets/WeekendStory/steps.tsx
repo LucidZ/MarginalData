@@ -178,7 +178,12 @@ export const STEPS: Step[] = [
     chart: "friSun",
     season: "today",
     hl: null,
-    text: () => <>We can see more evidence of this when we expand our look to the whole weekend.</>,
+    text: () => (
+      <>
+        Looking at the whole weekend, the pattern of single-day trips to the mountains is fully overshadowed by
+        multi-day trips.
+      </>
+    ),
   },
   {
     chart: "friSun",
