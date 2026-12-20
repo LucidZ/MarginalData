@@ -180,7 +180,7 @@ export const STEPS: Step[] = [
     hl: null,
     text: () => (
       <>
-        Looking at the whole weekend, the pattern of single-day trips to the mountains is fully overshadowed by
+        Looking at the whole weekend, the pattern of single-day trips to the mountains has been fully overshadowed by
         multi-day trips.
       </>
     ),
