@@ -5,7 +5,14 @@
     <link>https://marginaldata.com/</link>
     <description>Small interactive experiments in data and visualization.</description>
     <language>en-us</language>
-    <lastBuildDate>Fri, 18 Dec 2026 05:56:08 GMT</lastBuildDate>
+    <lastBuildDate>Sun, 20 Dec 2026 05:59:04 GMT</lastBuildDate>
+    <item>
+      <title>Do Colors Gravitate to Certain Parts of a Flag? — Marginal Data</title>
+      <link>https://marginaldata.com/2026/FlagColorPropensity</link>
+      <guid>https://marginaldata.com/2026/FlagColorPropensity</guid>
+      <pubDate>Wed, 09 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Stretch 194 national flags to the same grid and count the colors at every spot: red pools at the top of the fly, white fills the middle band, green sinks to the bottom.</description>
+    </item>
     <item>
       <title>The Shape of the Electorate — Marginal Data</title>
       <link>https://marginaldata.com/2026/ShapeOfTheElectorate</link>
