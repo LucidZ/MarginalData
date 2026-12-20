@@ -7,6 +7,7 @@ export interface RouteEntry {
   component: () => Promise<{ default: ComponentType }>; // the lazy() import
   group: string; // "Government & Politics" etc — matches HomePage.tsx groups
   image?: string; // "/og/marginal-tax.png" — optional, added in a later pass
+  video?: string; // "/og/<slug>.mp4" — optional homepage hover preview; must start on the same frame as `image`
   date: string; // ISO publish date, from `git log --diff-filter=A`; source of truth for the feed, ignore the /2025//2026/ path
   note: string; // first-person: what I was trying to figure out. Not the SEO description.
 }
@@ -262,5 +263,17 @@ export const ROUTES: RouteEntry[] = [
     image: "/og/usual-suspects.jpg",
     date: "2026-09-02",
     note: "Everyone knows the Kevin Bacon game, but I'd never actually looked at one actor's full costar list at once. Turns out most of it is one-film flings - it's the handful of people someone's made 5, 10, 20 films with that the pile-of-faces view actually reveals. Those are the usual suspects.",
+  },
+  {
+    path: "/2026/FlagColorPropensity",
+    title: "Do Colors Gravitate to Certain Parts of a Flag? — Marginal Data",
+    description:
+      "Stretch 194 national flags to the same grid and count the colors at every spot: red pools at the top of the fly, white fills the middle band, green sinks to the bottom.",
+    component: () => import("./2026/FlagColors/Propensity"),
+    group: "Explorers & Simulators",
+    image: "/og/flag-color-propensity.jpg",
+    video: "/og/flag-color-propensity.mp4",
+    date: "2026-12-09",
+    note: "I wanted to know if blue really sits up top like sky and green down low like land. Drag across the map and the flags sort themselves: red in the top fly corner, white through the middle, suns dead center.",
   },
 ];

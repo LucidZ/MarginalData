@@ -61,7 +61,7 @@ export default function FlagColorPropensity() {
     <div className="flc-root">
       <header className="flc-header">
         <h1>Do colors gravitate to certain parts of a flag?</h1>
-        <p>If you streatch 194 national flags to the same 240x160 grid and count the pixels... Does blue appear more often at the top like sky? Does green appear more often near the bottom like land?</p>
+        <p>If you stretch 194 national flags to the same 240x160 grid and count the pixels... Does blue appear more often at the top like sky? Does green appear more often near the bottom like land?</p>
       </header>
       {error ? (
         <p className="flc-loading">Could not load the flag data. Reload to try again.</p>
