@@ -22,9 +22,6 @@ import WeekendFinder from "./WeekendFinder";
 // compared with, gold = what the sentence points at.
 // Gameplan: .claude/i70-weekend-warrior-spec.md (main worktree).
 
-/** The counter's first winter, the base year for the intro's population growth. */
-const FROM = 1996;
-
 const PHONE_QUERY = "(max-width: 720px)";
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 // Where, between one step's centre (0) and the next's (1), scroll-driven
@@ -171,11 +168,6 @@ export default function WeekendStory() {
         ← All widgets
       </Link>
       <h1>How the ski weekend outgrew the weekend</h1>
-      <p className="i70w-intro">
-        Since {FROM}, CDOT has counted every vehicle through the Eisenhower Tunnel, hour by hour. In that time the City
-        of Denver has grown {Math.round(popGrowth(FROM).pct * 100)}%. Here's what thirty winters did to the drive up to
-        the ski areas.
-      </p>
       {error && <p className="i70w-note">Couldn't load data: {error.message}</p>}
 
       <section className="i70s-scrolly" ref={sectionRef}>
@@ -199,7 +191,11 @@ export default function WeekendStory() {
             <div className={`i70s-layer${view.lanes ? "" : " is-on"}`} aria-hidden={!!view.lanes}>
               <div className="i70s-key" aria-hidden>
                 <span className="i70s-key-now">
-                  {holView && blend >= 0.5 && phone ? `Holiday weekends, ${poolLabel(last)}` : fillName(season)}
+                  {holView && blend >= 0.5 && phone
+                    ? `Holiday weekends, ${poolLabel(last)}`
+                    : view.chart === "sat"
+                      ? `Saturdays, ${fillName(season)}`
+                      : fillName(season)}
                 </span>
                 {showPin && <span className="i70s-key-then">{fillName(pin)}</span>}
                 {storm && reveal > 0 && <span className="i70s-key-event">MLK weekend {storm.yr}</span>}
@@ -234,6 +230,7 @@ export default function WeekendStory() {
               <p className={`i70s-step-inner${k === activeStep ? " is-active" : ""}`}>
                 {facts && s.text(facts, ctx)}
               </p>
+              {k === 0 && <p className="i70s-scroll-cue">Scroll to see thirty winters of change ↓</p>}
             </div>
           ))}
         </div>
@@ -242,7 +239,7 @@ export default function WeekendStory() {
       {ds && <WeekendFinder ds={ds} />}
 
       <p className="i70w-note">
-        Eisenhower Tunnel (CDOT counter 000106), cars per hour averaged over the January–March days of {POOL} winters at
+        Eisenhower Tunnel (Colorado Department of Transportation counter 000106), cars per hour averaged over the January–March days of {POOL} winters at
         a time, so one big or thin snow year doesn't decide the picture: "today" is {poolLabel(last)}, set against{" "}
         {poolLabel(first)}, and the seasons played in between are rolling {POOL}-winter windows. Days missing any hour
         and flagged closures are left out. Each chart runs 3am to 3am, so the night's last cars count with the day they
@@ -257,7 +254,7 @@ export default function WeekendStory() {
         holiday in it; the MLK and Presidents' Day average takes only those weeks. Westbound February 1–April 20, 2017
         is left out, when the counter read about 13% high. A real weekend is drawn as recorded; snow is what fell from
         8am that day to 8am the next. Population: City and County of Denver,
-        Census Bureau estimates via FRED, {FROM}–{popGrowth(FROM).latest}. *Westbound {DRIFT_WB.from}–{DRIFT_WB.to} is
+        Census Bureau estimates via FRED, {first}–{popGrowth(first).latest}. *Westbound {DRIFT_WB.from}–{DRIFT_WB.to} is
         shown as recorded, but the counter's clock appears to have run up to 1¼ hours early until it was serviced in
         May 2010.
       </p>

@@ -506,6 +506,10 @@
 }
 .i70s-step:first-child {
   min-height: 60vh;
+  /* Stacks the scroll cue under the sentence. */
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
 }
 .i70s-step:last-child {
   min-height: 60vh;
@@ -805,4 +809,10 @@
   color: var(--text-secondary);
   max-width: 46rem;
   margin: 0.5rem 0 0;
+}
+/* Under the opening step only: a nudge to start scrolling. */
+.i70s-scroll-cue {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
 }

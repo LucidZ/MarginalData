@@ -97,8 +97,8 @@ export const STEPS: Step[] = [
     hl: null,
     text: (_, { first, label }) => (
       <>
-        This was an average winter Saturday at the Eisenhower Tunnel in {label(first)}. Vehicles heading up into Summit County
-        above the line, and then heading toward Denver below it.
+        This is a winter Saturday at the Eisenhower Tunnel, the way into Colorado's ski country, back in {label(first)}:
+        traffic toward the mountains above the line, toward Denver below it.
       </>
     ),
   },
@@ -119,9 +119,10 @@ export const STEPS: Step[] = [
     season: "first",
     hl: null,
     scrub: true,
-    text: (f) => (
+    text: (f, { first }) => (
       <>
-        Over the next three decades, Saturday traffic grew by <Gold>{pctWord(f.sat.then.total, f.sat.now.total)}</Gold>.
+        Over the next three decades, as the City of Denver grew {Math.round(popGrowth(first).pct * 100)}%, Saturday
+        traffic grew by <Gold>{pctWord(f.sat.then.total, f.sat.now.total)}</Gold>.
       </>
     ),
   },
