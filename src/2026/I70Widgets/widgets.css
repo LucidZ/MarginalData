@@ -674,8 +674,8 @@
   opacity: 0.1;
 }
 
-/* WeekendStory's closing weekend finder: shortcuts, previous / next / any
-   date, the chart, then a card a day lined up under its day on the chart. */
+/* WeekendStory's closing explorer: pin + gold controls, the key, the chart, a
+   card a day under the gold week, then the months and years filter bars. */
 .i70s-finder {
   margin: 1rem 0 2rem;
 }
@@ -832,4 +832,129 @@
 }
 .i70s-growth.is-gold {
   fill: var(--gold-ink);
+}
+
+/* The closing explorer's crossfilter: bars marked like the chart's layers.
+   Selected = the green fill, the pinned selection = a dark dashed outline,
+   the rest grey context. */
+.i70s-xf-controls {
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.i70s-xf-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  color: var(--gold-ink);
+}
+.i70s-xf-gold select {
+  font: inherit;
+  font-weight: 600;
+  color: var(--gold-ink);
+  background: var(--surface-1);
+  border: none;
+  border-bottom: 2.25px solid var(--gold-ink);
+  padding: 0.15rem 0.2rem;
+  cursor: pointer;
+}
+.i70s-xf-nav {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+}
+.i70s-xf-key {
+  flex-wrap: wrap;
+  gap: 0.3rem 1.25rem;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  margin-bottom: 0.4rem;
+}
+.i70s-xf-key-gold::before {
+  border-top: 2.25px solid var(--gold-ink);
+}
+.i70s-xf-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1rem 1.75rem;
+  margin-top: 1.25rem;
+}
+@media (max-width: 560px) {
+  .i70s-xf-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.i70s-xf-card {
+  min-width: 0;
+}
+.i70s-xf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+.i70s-xf-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.i70s-xf-presets {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+.i70s-xf-presets button {
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.i70s-xf-presets button[aria-pressed="true"] {
+  background: var(--now-fill);
+  border-color: var(--now-fill);
+  color: var(--text-primary);
+}
+.i70s-xf-readout {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  min-height: 1.2em;
+  margin: 0.15rem 0 0.1rem;
+}
+.i70s-xf-bars {
+  display: block;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+}
+.i70s-xf-bar {
+  fill: #dcd9d1;
+}
+.i70s-xf-bar.is-on {
+  fill: var(--now-fill);
+}
+.i70s-xf-pin {
+  fill: none;
+  stroke: var(--then);
+  stroke-width: 1.25px;
+  stroke-dasharray: 3 2;
+}
+.i70s-xf-hover {
+  fill: var(--text-primary);
+  opacity: 0.05;
+}
+.i70s-xf-grid {
+  stroke: var(--baseline);
+  stroke-opacity: 0.5;
+}
+.i70s-xf-baseline {
+  stroke: var(--text-secondary);
+}
+.i70s-xf-tick {
+  font-size: 10.5px;
+  fill: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }

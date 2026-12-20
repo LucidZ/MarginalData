@@ -1,11 +1,11 @@
 // Smoke test for the WeekendStory scrollyteller (sticky LensChart, 3 charts, one sentence + one gold highlight per step,
-// the counter aside's three lanes, two storm-weekend beats) and its closing weekend finder.
+// the counter aside's three lanes, two storm-weekend beats) and its closing months x years explorer.
 // Run with: BASE_URL=http://localhost:<port> node tests/i70-weekend-story-smoke.mjs
 //
 // At 1000px and 390px: scrolls each step's centre to the reading line and checks
 // the chart state (step, season, chart, highlight and its gold layer); checks the scrub
 // plays seasons forward mid-way, both zooms widen, the drift seasons flag westbound, the storm
-// beats draw the real weekend (closure shaded), and the comparison sentence sets each layer; no
+// beats draw the real weekend (closure shaded), and the explorer's filters, pin and gold week set each layer; no
 // horizontal scroll, no console errors. Screenshots each step.
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
@@ -194,86 +194,101 @@ for (const [name, viewport] of [
   }
   check(sawDrift, "drift seasons show the clock note during the scrub");
 
-  // The comparison: one sentence whose blanks set the layers. Opens on the story's comparison (green
-  // ski-season 2024–26, dashed 1996–98, no gold); day tabs; another kind of weekend as the dashed one
-  // (the holiday beat); a real weekend from the menu sets the green to its kind and years, keeps the
-  // dashed one unless it would repeat the green, and brings previous / next / any date and a card per
-  // day on the chart (seven on Wed–Tue); missing hours draw as gaps, never NaN.
+  // The closing explorer: a months x years crossfilter of Wed–Tue weeks. Opens on the story's comparison
+  // (green Jan–Mar 2024–26, dashed Jan–Mar 1996–98, no gold); month taps toggle (never the last one),
+  // presets set the months, a drag across years sets a range, Pin freezes the green as the dashed line
+  // (outlined dashed on the bars), and gold is any real week with a card a day; gaps never draw NaN.
   const box = page.locator(".i70s-finder");
   await box.scrollIntoViewIfNeeded();
   await page.waitForTimeout(250);
-  const range = () => box.locator(".i70s-finder-range").textContent();
-  // The sentence as read: each blank's chosen option in place of its menu.
-  const sentence = () =>
-    box.locator(".i70s-mad").evaluate((el) =>
-      [...el.childNodes].map((n) => (n instanceof HTMLElement && n.querySelector("select") ? `[${n.querySelector("select").selectedOptions[0]?.text}]` : n.textContent)).join(""),
-    );
+  const [monthCard, yearCard] = [box.locator(".i70s-xf-card").nth(0), box.locator(".i70s-xf-card").nth(1)];
+  const key = () => box.locator(".i70s-xf-key").innerText();
+  const green = () => box.locator(".i70s-key-now").innerText();
+  const dashed = async () => ((await box.locator(".i70s-key-then").count()) ? box.locator(".i70s-key-then").innerText() : "");
+  const range = () => box.locator(".i70s-xf-key-gold").innerText();
   const noNaN = async () => !(await box.locator("svg path").evaluateAll((ps) => ps.some((p) => /NaN/.test(p.getAttribute("d") ?? ""))));
-  const layers = async () =>
-    [".i70s-bars path", ".i70s-then path", ".i70s-event path"].map(async (sel) => box.locator(`svg ${sel}`).count());
+  const layers = async () => [".i70s-bars path", ".i70s-then path", ".i70s-event path"].map(async (sel) => box.locator(`svg ${sel}`).count());
   const counts = async () => (await Promise.all(await layers())).join("/");
-  const value = (label) => box.getByLabel(label, { exact: true }).inputValue();
-  check((await counts()) === "2/2/0" && (await noNaN()), `opens on the story's comparison: ${await sentence()}`);
-  await box.screenshot({ path: `${OUT}/i70-weekend-story-compare-${name}.png` });
-  for (const tab of ["Saturday", "Fri–Sun", "Wed–Tue", "Thu–Mon"]) {
-    await box.getByRole("button", { name: tab, exact: true }).click();
-    await page.waitForTimeout(100);
-    check((await counts()) === "2/2/0" && (await noNaN()), `${tab} tab draws both averages`);
-  }
-  await box.getByLabel("Kind of weekend").selectOption("skiHol");
-  await box.getByLabel("Compared with").selectOption("s:ski");
-  await page.waitForTimeout(100);
-  check((await counts()) === "2/2/0" && (await noNaN()), `holiday beat: ${await sentence()}`);
-  await box.screenshot({ path: `${OUT}/i70-weekend-story-compare-holiday-${name}.png` });
-  await box.getByLabel("Years").selectOption("2005");
-  check(/clock likely ran/.test(await box.locator(".i70s-cmp-note").textContent()), "drift years flagged in the note");
+  const onBars = (card) => card.locator(".i70s-xf-bar.is-on").count();
+  const pinBars = (card) => card.locator(".i70s-xf-pin").count();
+  const note = () => box.locator(".i70s-cmp-note").textContent();
+  // The centre of bar k in a card's svg (bars are evenly spaced from the left margin).
+  const barAt = async (card, k, n) => {
+    const r = await card.locator("svg").boundingBox();
+    return { x: r.x + 36 + ((r.width - 40) * (k + 0.5)) / n, y: r.y + r.height - 24 };
+  };
+  const tap = async (card, k, n) => {
+    const p = await barAt(card, k, n);
+    await page.mouse.click(p.x, p.y);
+    await page.waitForTimeout(80);
+  };
+  // Jan–Mar has weeks in every year, 1996–2026, so every year bar is drawn.
+  const nYears = await yearCard.locator(".i70s-xf-bar").count();
 
-  await box.getByLabel("Real weekend").selectOption({ label: "the MLK 2024 storm" });
-  await page.waitForTimeout(150);
-  const r1 = await range();
   check(
-    /Jan 11/.test(r1) && /2024/.test(r1) && (await value("Kind of weekend")) === "skiHol" && (await value("Years")) === "2023" && (await value("Compared with")) === "s:ski",
-    `storm sets the green to MLK & Presidents' 2023–25, keeps the dashed: ${await sentence()}`,
+    (await counts()) === "2/2/0" && (await noNaN()) && /^Jan–Mar, 2024–26 · \d+ weeks$/.test(await green()) && /^Jan–Mar, 1996–98 · \d+ weeks$/.test(await dashed()),
+    `opens on the story's comparison: ${(await key()).replace(/\n/g, " | ")}`,
   );
-  check(
-    (await counts()) === "2/2/2" && (await box.locator(".i70s-days li").count()) === 5 && (await box.locator(".i70s-day-note", { hasText: "Likely closure" }).count()) > 0,
-    `storm drawn in gold with 5 day cards (${r1})`,
-  );
-  await box.screenshot({ path: `${OUT}/i70-weekend-story-compare-storm-${name}.png` });
-  await box.getByRole("button", { name: "Saturday", exact: true }).click();
-  check((await box.locator(".i70s-days li").count()) === 1 && (await counts()) === "2/2/2", "Saturday tab: one day card");
-  await box.getByRole("button", { name: "Wed–Tue", exact: true }).click();
+  check((await onBars(monthCard)) === 3 && (await pinBars(monthCard)) === 3 && (await onBars(yearCard)) === 3 && (await pinBars(yearCard)) === 3, "bars: 3 months + 3 years green, dashed outlines on the pinned ones");
+  await box.screenshot({ path: `${OUT}/i70-weekend-story-explorer-${name}.png` });
+
+  await tap(monthCard, 11, 12);
+  check(/^Dec–Mar, 2024–26/.test(await green()) && (await onBars(monthCard)) === 4, `tap December: winter wraps the year (${await green()})`);
+  await monthCard.getByRole("button", { name: "Jun–Aug" }).click();
+  await tap(monthCard, 6, 12);
+  await tap(monthCard, 5, 12);
+  check(/^Aug, 2024–26/.test(await green()), `untapping months (${await green()})`);
+  await tap(monthCard, 7, 12);
+  check(/^Aug, 2024–26/.test(await green()) && (await onBars(monthCard)) === 1, "the last month can't be untapped");
+  await monthCard.getByRole("button", { name: "All" }).click();
+  check(/^All year, 2024–26/.test(await green()) && (await onBars(monthCard)) === 12, `All preset (${await green()})`);
+  await monthCard.getByRole("button", { name: "Jan–Mar" }).click();
+
+  // Drag across the years 2004 → 2008 (one press, moves, one release).
+  const [p0, p1] = [await barAt(yearCard, 2004 - 1996, nYears), await barAt(yearCard, 2008 - 1996, nYears)];
+  await page.mouse.move(p0.x, p0.y);
+  await page.mouse.down();
+  await page.mouse.move((p0.x + p1.x) / 2, p0.y, { steps: 4 });
+  await page.mouse.move(p1.x, p1.y, { steps: 4 });
+  await page.mouse.up();
   await page.waitForTimeout(100);
+  check(/^Jan–Mar, 2004–08/.test(await green()) && (await onBars(yearCard)) === 5, `year drag sets a range (${await green()})`);
+  check(/clock likely ran/.test(await note()), "drift years flagged in the note");
+  await tap(yearCard, 2019 - 1996, nYears);
+  check(/^Jan–Mar, 2019 ·/.test(await green()) && (await onBars(yearCard)) === 1, `year tap picks one year (${await green()})`);
+
+  await box.getByRole("button", { name: "Pin green as dashed" }).click();
+  check(/^Jan–Mar, 2019 ·/.test(await dashed()) && (await box.getByRole("button", { name: "Pin green as dashed" }).isDisabled()) && (await pinBars(yearCard)) === 1, `pin: dashed = green (${await dashed()})`);
+  await tap(yearCard, 2025 - 1996, nYears);
+  check((await counts()) === "2/2/0" && /^Jan–Mar, 2025/.test(await green()) && /^Jan–Mar, 2019/.test(await dashed()), `pinned 2019 against 2025: ${(await key()).replace(/\n/g, " | ")}`);
+  await box.getByRole("button", { name: "Clear dashed" }).click();
+  check((await counts()) === "2/0/0" && (await pinBars(monthCard)) === 0 && (await dashed()) === "", "clear dashed: no dashed line or outlines");
+  await box.getByRole("button", { name: "Pin green as dashed" }).click();
+
+  const gold = box.getByLabel("Real week");
+  await gold.selectOption({ label: "MLK 2024 storm" });
+  await page.waitForTimeout(150);
   check(
-    (await box.locator(".i70s-days li").count()) === 7 && (await counts()) === "2/2/2" && /Wed, Jan 10 – Tue, Jan 16, 2024/.test(await range()) && (await noNaN()),
-    `Wed–Tue tab: seven day cards, the Wednesday before to the Tuesday after (${await range()})`,
+    /Wed, Jan 10 – Tue, Jan 16, 2024/.test(await range()) && (await counts()) === "2/2/2" && (await box.locator(".i70s-days li").count()) === 7 && (await box.locator(".i70s-day-note", { hasText: name === "desktop" ? "Likely closure" : "Closed?" }).count()) > 0 && (await noNaN()),
+    `storm week in gold with 7 day cards, filters untouched (${await range()})`,
   );
-  await box.screenshot({ path: `${OUT}/i70-weekend-story-compare-storm-week-${name}.png` });
-  await box.getByRole("button", { name: "Thu–Mon", exact: true }).click();
-  await box.getByRole("button", { name: "Next weekend" }).click();
-  check(/Jan 18/.test(await range()) && (await value("Kind of weekend")) === "skiHol", `next weekend keeps the green: ${await range()}`);
+  check(/^Jan–Mar, 2025/.test(await green()), "gold leaves the green alone");
+  await box.screenshot({ path: `${OUT}/i70-weekend-story-explorer-storm-${name}.png` });
+  await box.getByRole("button", { name: "Next week" }).click();
+  check(/Jan 17/.test(await range()), `next week (${await range()})`);
   await box.getByLabel("Any date").fill("2019-03-03");
   await page.waitForTimeout(150);
-  const r2 = await range();
-  check(
-    /Feb 28/.test(r2) && /2019/.test(r2) && (await value("Kind of weekend")) === "ski" && (await value("Compared with")) === "none" && (await box.locator(".i70s-day-note", { hasText: "Missing hours" }).count()) > 0 && (await noNaN()),
-    `date snaps to its Thursday, green follows (dashed would repeat it, so dropped), gaps drawn: ${r2}`,
-  );
-  await box.screenshot({ path: `${OUT}/i70-weekend-story-compare-gap-${name}.png` });
-  const jumps = await box.getByLabel("Real weekend").locator("option").allTextContents();
-  check(jumps.length >= 7, `weekend menu: ${jumps.join(" | ")}`);
-  for (const j of jumps.filter((t) => t.startsWith("the ") || /\d{4}$/.test(t)).filter((t) => !t.startsWith("the weekend of"))) {
-    await box.getByLabel("Real weekend").selectOption({ label: j });
+  check(/Wed, Feb 27 – Tue, Mar 5, 2019/.test(await range()) && (await box.locator(".i70s-day-note", { hasText: name === "desktop" ? "Missing hours" : "Gaps" }).count()) > 0 && (await noNaN()), `date snaps to its Wednesday, gaps drawn (${await range()})`);
+  await box.screenshot({ path: `${OUT}/i70-weekend-story-explorer-gap-${name}.png` });
+  const jumps = (await gold.locator("option").allTextContents()).filter((t) => !/^(no real week|a week you pick|Week of)/.test(t));
+  check(jumps.length >= 5, `week menu: ${jumps.join(" | ")}`);
+  for (const j of jumps) {
+    await gold.selectOption({ label: j });
     await page.waitForTimeout(100);
-    check((await counts()) === "2/0/2" && (await noNaN()), `${j}: ${await range()}`);
-    await box.screenshot({ path: `${OUT}/i70-weekend-story-compare-${j.replace(/\W+/g, "-").toLowerCase()}-${name}.png` });
+    check((await counts()) === "2/2/2" && (await noNaN()), `${j}: ${await range()}`);
   }
-  await box.getByLabel("Compared with").selectOption("y:1996");
-  await box.getByLabel("Real weekend").selectOption({ label: "the busiest on record (2017)" });
-  await page.waitForTimeout(100);
-  check((await counts()) === "2/2/2" && (await value("Compared with")) === "y:1996", `weekend keeps other years dashed: ${await sentence()}`);
-  await box.getByLabel("Real weekend").selectOption("none");
-  check((await counts()) === "2/2/0" && (await box.locator(".i70s-finder-nav").count()) === 0, "no real weekend: gold, date row and cards gone, dashed stays");
+  await gold.selectOption("none");
+  check((await counts()) === "2/2/0" && (await box.locator(".i70s-xf-nav").count()) === 0 && (await box.locator(".i70s-days li").count()) === 0, "no real week: gold, date row and cards gone");
 
   const sw = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(sw <= 0, `no horizontal scroll (${sw}px)`);

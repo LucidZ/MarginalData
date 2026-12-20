@@ -12,12 +12,12 @@ import { buildFacts, buildHolidayProfiles, CHARTS, lensSeries, poolLabel, POOL, 
 import { buildStorm, REF } from "./realData";
 import { popGrowth, STEPS, type Ctx } from "./steps";
 import { useStepProgress } from "./useStepProgress";
-import WeekendFinder from "./WeekendFinder";
+import WeekExplorer from "./WeekExplorer";
 
 // Scrollyteller for "how ski trips outgrew the weekend": three
 // charts (Saturday, Fri–Sun, Thu–Mon), 1996–98 against 2024–26, one sentence
 // and at most one gold highlight per step, and one real storm weekend against
-// the averages; then a finder for any real weekend. The grammar (LensChart,
+// the averages; then a months × years crossfilter of Wed–Tue weeks. The grammar (LensChart,
 // widgets.css): green fill = the average being read, dark dashed = what it's
 // compared with, gold = what the sentence points at.
 // Gameplan: .claude/i70-weekend-warrior-spec.md (main worktree).
@@ -237,7 +237,7 @@ export default function WeekendStory() {
         </div>
       </section>
 
-      {ds && <WeekendFinder ds={ds} />}
+      {ds && <WeekExplorer ds={ds} />}
 
       <p className="i70w-note">
         Eisenhower Tunnel (Colorado Department of Transportation counter 000106), cars per hour averaged over the January–March days of {POOL} winters at

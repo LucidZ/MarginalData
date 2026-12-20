@@ -4,8 +4,8 @@ import { CHARTS, lensSeries, TM } from "./lensData";
 
 // Real weekends, not averages: one Thursday-to-Monday's own hours, stored by
 // weekday like a season's profile so LensChart draws it the same way, over
-// the averages. Used by the storm beats and the closing comparison, which
-// also builds its own averages here. Missing hours are NaN and draw as gaps.
+// the averages. Used by the storm beats and the closing explorer's
+// shortcuts. Missing hours are NaN and draw as gaps.
 
 /** Days read: Thursday through Wednesday (a Thu–Mon or Thu–Tue chart's last night runs past midnight to 3am). */
 const SPAN_DAYS = 7;
@@ -171,82 +171,4 @@ const OVERREAD_2017 = ["2017-02-01", "2017-04-20"];
 export const wbOverread = (d: Date) => {
   const s = ymd(d);
   return s >= OVERREAD_2017[0] && s <= OVERREAD_2017[1];
-};
-
-// --- The comparison's own averages ----------------------------------------------
-
-/** MLK and Presidents' Day, days.json holiday codes. */
-const SKI_HOLIDAYS = [1, 2];
-
-/**
- * The kinds of weekend an average can pool. Ordinary kinds leave out any
- * Thursday-to-Wednesday span with a holiday in it; the holiday kind takes
- * only the spans around MLK and Presidents' Day. `name` reads in the
- * comparison's sentence ("… ski-season weekends in 2024–26").
- */
-export const SEASONS = [
-  { id: "ski", name: "ski-season", long: "January–March, holiday weekends left out", months: [0, 1, 2], holidays: "skip" },
-  { id: "skiHol", name: "MLK & Presidents' Day", long: "MLK and Presidents' Day weekends", months: [0, 1, 2], holidays: "only" },
-  { id: "summer", name: "summer", long: "June–August, holiday weekends left out", months: [5, 6, 7], holidays: "skip" },
-  { id: "fall", name: "fall", long: "September–November, holiday weekends left out", months: [8, 9, 10], holidays: "skip" },
-  { id: "all", name: "all", long: "all year, holiday weekends left out", months: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], holidays: "skip" },
-] as const;
-export type SeasonId = (typeof SEASONS)[number]["id"];
-export const seasonById = (id: SeasonId) => SEASONS.find((s) => s.id === id)!;
-
-/** The kind of weekend a real one is: a ski holiday, else its Saturday's season. */
-export const seasonOfWeekend = (ds: Dataset, thu: number): SeasonId => {
-  for (let k = 0; k < 5; k++) if (SKI_HOLIDAYS.includes(ds.days.holiday[thu + k])) return "skiHol";
-  const m = ds.dates[thu + 2].getUTCMonth();
-  return m <= 2 ? "ski" : m >= 5 && m <= 7 ? "summer" : m >= 8 && m <= 10 ? "fall" : "all";
-};
-
-export interface Avg {
-  /** Each weekday's average hours, stored by weekday like a season's profile. */
-  prof: Prof[];
-  /** Saturdays in it, the number of weekends it averages. */
-  weekends: number;
-}
-
-/**
- * The average day per weekday of one kind of weekend over years [from, to]:
- * complete days without a flagged closure. Westbound leaves out the days it
- * over-read in 2017.
- */
-export const buildAverage = (ds: Dataset, from: number, to: number, season: SeasonId): Avg => {
-  const { months, holidays } = seasonById(season);
-  // Each Thursday-to-Wednesday span's holidays: any, and whether it's a ski holiday's.
-  const anyHol = new Set<number>();
-  const skiHol = new Set<number>();
-  for (let i = 0; i < ds.n; i++) {
-    const h = ds.days.holiday[i];
-    if (!h) continue;
-    anyHol.add(thursdayOf(ds, i));
-    if (SKI_HOLIDAYS.includes(h)) skiHol.add(thursdayOf(ds, i));
-  }
-  const acc = Array.from({ length: 7 }, () => ({ wb: new Array(24).fill(0), eb: new Array(24).fill(0), nW: 0, nE: 0 }));
-  for (let i = 0; i < ds.n; i++) {
-    const d = ds.dates[i];
-    const yr = d.getUTCFullYear();
-    if (yr < from || yr > to || !(months as readonly number[]).includes(d.getUTCMonth())) continue;
-    if (!ds.days.complete[i] || ds.days.closure[i]) continue;
-    const thu = thursdayOf(ds, i);
-    if (holidays === "skip" ? anyHol.has(thu) : !skiHol.has(thu)) continue;
-    const s = acc[d.getUTCDay()];
-    const wb = !wbOverread(d);
-    for (let h = 0; h < 24; h++) {
-      if (wb) s.wb[h] += ds.wb[i * 24 + h];
-      s.eb[h] += ds.eb[i * 24 + h];
-    }
-    if (wb) s.nW++;
-    s.nE++;
-  }
-  return {
-    prof: acc.map((s) => ({
-      wb: s.nW ? s.wb.map((v) => v / s.nW) : null,
-      eb: s.nE ? s.eb.map((v) => v / s.nE) : null,
-      n: s.nE,
-    })),
-    weekends: acc[6].nE,
-  };
 };
