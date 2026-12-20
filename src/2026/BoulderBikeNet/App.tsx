@@ -753,6 +753,7 @@ export default function App() {
                   on: planOn,
                   setOn: switchPlan,
                   todayShown: showToday && todayOff >= TODAY_OFF_MIN_M,
+                  differs: todayOff >= TODAY_OFF_MIN_M,
                   data: data ?? null,
                   view,
                   set: (patch) => setView({ ...view, ...patch }),

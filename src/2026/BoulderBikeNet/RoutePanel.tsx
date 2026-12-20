@@ -8,12 +8,13 @@ import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, SIDEWALK_PREFS
 import { useState, type Ref } from "react";
 import SearchBox from "./SearchBox";
 
-// Rough neighborhood points (same as scripts/boulder_bikenet/route_test.py)
+// Rides the plan changes a lot, school trips first. Notes = protected share today -> with the plan
+// (balanced, 20 mi). Home ends are OSM addresses; school ends are the schools' points in places.json.
 export const EXAMPLES: { a: string; b: string; la: LatLng; lb: LatLng }[] = [
-  { a: "South Boulder", b: "Downtown Pearl", la: [39.9868, -105.247], lb: [40.0176, -105.2795] },
-  { a: "North Boulder", b: "CU campus", la: [40.045, -105.283], lb: [40.0089, -105.2706] },
-  { a: "East Boulder", b: "Downtown Pearl", la: [40.0125, -105.224], lb: [40.0176, -105.2795] },
-  { a: "South Boulder", b: "East Pearl", la: [39.9868, -105.247], lb: [40.0203, -105.252] },
+  { a: "Near 2755 15th Street", b: "Boulder High School", la: [40.02638, -105.27693], lb: [40.01344, -105.27581] }, // 6% -> 73%
+  { a: "Near 2170 Floral Drive", b: "Centennial Middle School", la: [40.03026, -105.26853], lb: [40.04522, -105.26705] }, // 0% -> 72%
+  { a: "Near 1645 Conestoga Street", b: "Manhattan Middle School", la: [40.01568, -105.22876], lb: [39.99435, -105.22912] }, // 16% -> 85%
+  { a: "North Boulder", b: "CU campus", la: [40.045, -105.283], lb: [40.0089, -105.2706] }, // 60% -> 96%
 ];
 
 export type GraphStatus = "loading" | "error" | "ready";
@@ -26,6 +27,7 @@ export interface PlanInfo {
   on: boolean;
   setOn: (on: boolean) => void;
   todayShown: boolean; // today's route drawn dashed and visibly off the planned one
+  differs: boolean; // the planned route leaves today's for about a block or more (selected profile)
   data: NetworkData | null;
   view: NetworkView;
   set: (patch: Partial<NetworkView>) => void;
@@ -214,9 +216,9 @@ function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteR
 }
 
 /** Under the rows, with the plan picked but not changing this ride: when it would. */
-function Headline({ plan, R, T }: { plan: PlanInfo; R: RouteResult; T?: RouteResult }) {
+function Headline({ plan, T, gains }: { plan: PlanInfo; T?: RouteResult; gains: boolean }) {
   const { data, view, set, feats, firstK } = plan;
-  if (!plan.on || !T || !data || R.cost < T.cost * (1 - MIN_GAIN)) return null;
+  if (!plan.on || !T || !data || gains) return null;
   const grow = isGrow(view.tool);
   const miAt = (k: number) => Math.ceil((2 * (feats[k - 1] as { length_cumulative: number }).length_cumulative) / M_PER_MI) / 2;
   if (firstK === null) return <div className="bbn-head-line bbn-muted">The plan doesn't change this ride.</div>;
@@ -236,13 +238,15 @@ export default function RoutePanel(props: Props) {
   const P = plan.planned?.byProfile[profile];
   const any = !!(pins[0] || pins[1]);
   const both = !!(pins[0] && pins[1]);
-  const gains = !!(P && T && P.cost < T.cost * (1 - MIN_GAIN)); // the plan changes this ride
+  // The plan changes this ride: a cheaper route, or a different one. A longer, mostly protected
+  // route can cost about the same as today's, and the map still draws it, so the card must agree.
+  const gains = !!(P && T && (P.cost < T.cost * (1 - MIN_GAIN) || plan.differs));
   const changed = plan.on && gains;
 
   return (
     <>
       <PlanSwitch plan={plan} T={T} P={P} gains={gains} classes={classes} />
-      {R && <Headline plan={plan} R={R} T={T} />}
+      {R && <Headline plan={plan} T={T} gains={gains} />}
       {!both && <p className="bbn-prompt">How would your ride change?</p>}
       <div ref={fromRef} className="bbn-fromto">
         <SearchBox index={places} badge="A" color={PIN_COLORS[0]} placeholder="From: search or tap the map" value={labels[0]}
