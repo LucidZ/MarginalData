@@ -25,22 +25,19 @@ function Story({ d }: { d: FlagData }) {
         <p className="flc-text">Start with red.</p>
         <RedSteps d={d} />
         <p className="flc-text">
-          Every color below opens the way the third map does: shaded only where it beats its own average. Pick a color, or drag
-          the slider down to see every spot.
+          Every color below opens the way the third map does: shaded only where it beats its own average. Select different colors or
+          drag the slider to adjust the threshold.
         </p>
         <HeatSection d={d} notes={NOTES} noTop />
       </section>
 
       <section className="flc-section">
         <h2>The most over-represented color at each spot</h2>
-        <p className="flc-text">Do the same for all seven colors, and give each spot to the one furthest above its average.</p>
-        <DistinctSection d={d} simple />
-      </section>
-
-      <section className="flc-section">
         <p className="flc-text">
-          Green does sink, but blue doesn't rise.
+          Do the same for all seven colors, and give each spot to the one furthest above its average.
+          Hover over or tap any spot on the map to see its details.
         </p>
+        <DistinctSection d={d} simple />
       </section>
 
       <Method families />

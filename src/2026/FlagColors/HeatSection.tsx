@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { FAMILIES, H, NONE, SWATCH, W, hex, pct, pixelAt, where, type Family, type FlagData } from "./data";
 import { FlagList, PaintedCanvas, Stage, usePin, type Pt } from "./Stage";
 
@@ -160,10 +160,7 @@ function CutSlider({ d, view, cut, avg, onChange }: { d: FlagData; view: Family;
   const ramp = (v: number) => css(shadeAt(view, Math.min(1, Math.max(0, (v - lo) / Math.max(1, hi - lo)))));
   const edge = Math.max(cut, lo);
   const track = `linear-gradient(90deg, ${belowOf(view)} 0%, ${belowOf(view)} ${at(edge)}, ${ramp(edge)} ${at(edge)}, ${ramp(hi)} 100%)`;
-  let shown = 0;
-  for (const v of c) if (v >= cut) shown++;
   const need = Math.ceil(cut);
-  const onAvg = cut === avg && !Number.isInteger(avg);
   // Native step="any" so the thumb can rest on the average; drags and keys
   // still land on whole flags.
   const stepTo = (v: number) => onChange(Math.min(hi, Math.max(0, v)));
@@ -184,13 +181,11 @@ function CutSlider({ d, view, cut, avg, onChange }: { d: FlagData; view: Family;
       <label className="flc-cut-label" htmlFor="flc-cut-input">
         {need <= lo ? (
           <>
-            Every spot shaded: {view} is on at least <b>{lo} of {d.N} flags</b> everywhere ({pct(lo / d.N, 1)})
+            Every spot shaded: {view} is on at least <b>{lo} of {d.N} flags</b> everywhere
           </>
         ) : (
           <>
-            Colored where at least <b>{need} of {d.N} flags</b> have {view}{" "}
-            ({onAvg ? `more than the ${pct(avg / d.N, 1)} average` : pct(need / d.N, 1)})
-            <span className="flc-cut-area"> · {pct(shown / (W * H))} of the flag</span>
+            Colored where at least <b>{need} of {d.N} flags</b> have {view}
           </>
         )}
       </label>
@@ -227,9 +222,9 @@ function CutSlider({ d, view, cut, avg, onChange }: { d: FlagData; view: Family;
   );
 }
 
-// notes: an optional caption per view, shown under the map for the view picked.
+// notes: an optional caption per view, read out as the map's alt text (not shown).
 // noTop: hide the "Top color" tab (raw counts, no comparison with the average).
-export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: Partial<Record<View, ReactNode>>; noTop?: boolean }) {
+export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: Partial<Record<View, string>>; noTop?: boolean }) {
   const [view, setView] = useState<View>("red");
   const avg = useMemo(() => averages(d), [d]);
   const scale = useMemo(() => barScale(d), [d]);
@@ -282,12 +277,7 @@ export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: 
               </div>
             )}
           </div>
-          <Stage paint={paint} pins={pins} label="Heatmap of where this color appears across all flags." />
-          {notes?.[view] && (
-            <p className="flc-note" aria-live="polite">
-              {notes[view]}
-            </p>
-          )}
+          <Stage paint={paint} pins={pins} label={`Heatmap of where ${view === "top" ? "each color" : view} appears across all flags.${notes?.[view] ? ` ${notes[view]}` : ""}`} />
         </div>
         <aside className="flc-panel" aria-live="polite">
           <div className="flc-where">{where(pins.pt.x, pins.pt.y)}</div>
@@ -296,7 +286,6 @@ export default function HeatSection({ d, notes, noTop }: { d: FlagData; notes?: 
             {FAMILIES.map((f, j) => (k[j] ? <i key={f} style={{ width: `${(100 * k[j]) / d.N}%`, background: SWATCH[f] }} /> : null))}
           </div>
           <ColorRows values={k.map((v) => v / d.N)} labels={k.map(String)} sel={sel} scale={scale} avg={avg.map((v) => v / d.N)} />
-          <p className="flc-small">Bars: flags with that color here, 0 to {Math.round(scale * d.N)}. Tick: that color's average over all spots.</p>
           <h3 className="flc-who">
             {k[sel]} of {d.N} flags have {FAMILIES[sel]} here
           </h3>
