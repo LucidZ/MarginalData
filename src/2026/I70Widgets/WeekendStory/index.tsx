@@ -14,7 +14,7 @@ import { popGrowth, STEPS, type Ctx } from "./steps";
 import { useStepProgress } from "./useStepProgress";
 import WeekendFinder from "./WeekendFinder";
 
-// Scrollyteller for "how the ski weekend outgrew the weekend": three
+// Scrollyteller for "how ski trips outgrew the weekend": three
 // charts (Saturday, Fri–Sun, Thu–Mon), 1996–98 against 2024–26, one sentence
 // and at most one gold highlight per step, and one real storm weekend against
 // the averages; then a finder for any real weekend. The grammar (LensChart,
@@ -167,7 +167,8 @@ export default function WeekendStory() {
       <Link className="i70w-back" to="/2026/I70Widgets">
         ← All widgets
       </Link>
-      <h1>How the ski weekend outgrew the weekend</h1>
+      <h1>How ski trips outgrew the weekend</h1>
+      <p className="i70s-subtitle">30 years of traffic data at the Eisenhower Tunnel</p>
       {error && <p className="i70w-note">Couldn't load data: {error.message}</p>}
 
       <section className="i70s-scrolly" ref={sectionRef}>

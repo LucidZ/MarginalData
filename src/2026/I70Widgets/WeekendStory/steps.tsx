@@ -95,10 +95,10 @@ export const STEPS: Step[] = [
     chart: "sat",
     season: "first",
     hl: null,
-    text: (_, { first, label }) => (
+    text: () => (
       <>
-        This is a winter Saturday at the Eisenhower Tunnel, the way into Colorado's ski country, back in {label(first)}:
-        traffic toward the mountains above the line, toward Denver below it.
+        This was the average winter Saturday at the Eisenhower Tunnel, the primary gateway into Colorado's ski country,
+        back in the mid-90s. Traffic toward the mountains is in the top half. Traffic toward Denver in the bottom half.
       </>
     ),
   },

@@ -5,7 +5,7 @@ import "./widgets.css";
 const WIDGETS = [
   {
     path: "/2026/I70Widgets/WeekendStory",
-    title: "How the ski weekend outgrew the weekend (story)",
+    title: "How ski trips outgrew the weekend (story)",
     tag: "story",
     blurb:
       "Scrollyteller draft built around the hero chart: one Saturday today, rewind to 1996 and scroll forward, the dawn start and the earlier trip home, then the longer weekend.",
