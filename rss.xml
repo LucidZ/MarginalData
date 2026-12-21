@@ -5,13 +5,20 @@
     <link>https://marginaldata.com/</link>
     <description>Small interactive experiments in data and visualization.</description>
     <language>en-us</language>
-    <lastBuildDate>Sun, 20 Dec 2026 06:07:27 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 21 Dec 2026 19:29:08 GMT</lastBuildDate>
     <item>
       <title>Do Colors Gravitate to Certain Parts of a Flag? — Marginal Data</title>
       <link>https://marginaldata.com/2026/FlagColorPropensity</link>
       <guid>https://marginaldata.com/2026/FlagColorPropensity</guid>
       <pubDate>Wed, 09 Dec 2026 00:00:00 GMT</pubDate>
       <description>If you stretch 194 national flags to the same 240x160 grid and count the pixels... Does blue appear more often at the top like sky? Does green appear more often near the bottom like land?</description>
+    </item>
+    <item>
+      <title>How Ski Trips Outgrew the Weekend — Marginal Data</title>
+      <link>https://marginaldata.com/2026/SkiWeekends</link>
+      <guid>https://marginaldata.com/2026/SkiWeekends</guid>
+      <pubDate>Mon, 09 Nov 2026 00:00:00 GMT</pubDate>
+      <description>Thirty years of hourly traffic counts at the Eisenhower Tunnel show the Colorado ski weekend starting earlier, running longer, and single-day trips giving way to multi-day ones.</description>
     </item>
     <item>
       <title>The Shape of the Electorate — Marginal Data</title>

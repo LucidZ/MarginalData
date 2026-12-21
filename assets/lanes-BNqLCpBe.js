@@ -1,0 +1,1 @@
+const s=[70,60,50,40,30,20,10],e=.44704,o=3.28084,n=1609.344,t=4.5,c=.15,a=()=>typeof window<"u"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;export{t as C,o as F,e as M,s as S,c as a,n as b,a as p};
