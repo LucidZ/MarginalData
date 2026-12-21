@@ -21,7 +21,7 @@ import { usePins, useRouteLayers, useVias, type Slots, type ViaEdit } from "./ro
 import { PlaceIndex, type Place, type PlacesData } from "./search";
 import { CLASS_COLOR, CLASS_LABEL, DEFAULT_TOOL, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
 import NetworkPanel, { growMax } from "./NetworkPanel";
-import RoutePanel, { EXAMPLES, RouteOptions, type GraphStatus, type PlanInfo } from "./RoutePanel";
+import RoutePanel, { RouteOptions, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
 import Notes, { type NoteId } from "./Notes";
 import About from "./About";
@@ -319,9 +319,16 @@ export default function App() {
   useVias(map, vias, viaEdit, routeShown && !!ride);
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, shownView).map((p) => data.geoms[p.g]) : null), [mask, data, view, growMi]); // eslint-disable-line react-hooks/exhaustive-deps
   useRouteLayers(map, graph, routes, profile, planOn ? showToday : showStyles, pins, routeShown, mask, mask ? today : null, planGeoms, viaOk ? viaEdit : null);
-  // Tests read the ride's lines here (the map draws to canvas)
+  // Tests plot rides and read their lines here (the map draws to canvas)
   if (import.meta.env.DEV)
     (window as unknown as { __bbn: unknown }).__bbn = {
+      ready: !!graph,
+      ride: (la: LatLng, lb: LatLng, a?: string, b?: string) => {
+        setVias([]);
+        setSlot(0, la, a);
+        setSlot(1, lb, b);
+        frame(la, lb);
+      },
       vias,
       line: (which: "today" | "plan") => (which === "today" ? today : planned)?.byProfile[profile]?.steps.flatMap((r) => graph!.edgeCoords(r)) ?? [],
       px: ([lat, lng]: LatLng) => {
@@ -389,15 +396,6 @@ export default function App() {
   const pickPlace = (i: number, p: Place | null) => {
     setSlot(i, p ? p.ll : null, p?.label);
     if (p) frame(i ? pins[0] : p.ll, i ? p.ll : pins[1]);
-  };
-  // "Try an example" steps through the example rides
-  const exampleN = useRef(0);
-  const example = () => {
-    const x = EXAMPLES[exampleN.current++ % EXAMPLES.length];
-    setVias([]);
-    setSlot(0, x.la, x.a);
-    setSlot(1, x.lb, x.b);
-    frame(x.la, x.lb);
   };
   const swap = () => {
     setPins([pins[1], pins[0]]);
@@ -746,7 +744,6 @@ export default function App() {
                 swap={swap}
                 locate={locate}
                 locateMsg={locateMsg}
-                example={example}
                 profile={profile}
                 fromRef={fromRef}
                 plan={{

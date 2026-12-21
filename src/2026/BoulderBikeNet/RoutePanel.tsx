@@ -1,4 +1,4 @@
-import type { LatLng, RouteResult, Routes } from "./routing";
+import type { RouteResult, Routes } from "./routing";
 import type { BikeClass, NetworkData, ProfileId, SidewalkPref, ToolProps } from "./types";
 import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
@@ -7,15 +7,6 @@ import { isGrow, type NetworkView } from "./networkLayers";
 import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, SIDEWALK_PREFS, NEW_LINK_LABEL, TOOL_PKG, fmtLen, planName, fmtMi, rideMin } from "./style";
 import { useState, type Ref } from "react";
 import SearchBox from "./SearchBox";
-
-// Rides the plan changes a lot, school trips first. Notes = protected share today -> with the plan
-// (balanced, 20 mi). Home ends are OSM addresses; school ends are the schools' points in places.json.
-export const EXAMPLES: { a: string; b: string; la: LatLng; lb: LatLng }[] = [
-  { a: "Near 2755 15th Street", b: "Boulder High School", la: [40.02638, -105.27693], lb: [40.01344, -105.27581] }, // 6% -> 73%
-  { a: "Near 2170 Floral Drive", b: "Centennial Middle School", la: [40.03026, -105.26853], lb: [40.04522, -105.26705] }, // 0% -> 72%
-  { a: "Near 1645 Conestoga Street", b: "Manhattan Middle School", la: [40.01568, -105.22876], lb: [39.99435, -105.22912] }, // 16% -> 85%
-  { a: "North Boulder", b: "CU campus", la: [40.045, -105.283], lb: [40.0089, -105.2706] }, // 60% -> 96%
-];
 
 export type GraphStatus = "loading" | "error" | "ready";
 
@@ -49,7 +40,6 @@ interface Props {
   swap: () => void;
   locate: () => void;
   locateMsg: string;
-  example: () => void; // the next example ride
   profile: ProfileId;
   plan: PlanInfo;
   fromRef?: Ref<HTMLDivElement>; // the From/To box (the phone sheet's peek height ends below it)
@@ -232,7 +222,7 @@ function Headline({ plan, T, gains }: { plan: PlanInfo; T?: RouteResult; gains: 
 }
 
 export default function RoutePanel(props: Props) {
-  const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, example, profile, plan, fromRef } = props;
+  const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, profile, plan, fromRef } = props;
   const R = routes?.byProfile[profile];
   const T = plan.today?.byProfile[profile];
   const P = plan.planned?.byProfile[profile];
@@ -255,9 +245,6 @@ export default function RoutePanel(props: Props) {
           onPick={(p) => setPin(1, p)} onClear={() => setPin(1, null)} />
         <div className="bbn-fromto-ctl">
           {!pins[0] && <button className="bbn-link" onClick={locate}>Use my location</button>}
-          {!any && (
-            <button className="bbn-link" onClick={example} disabled={status !== "ready"}>Try an example</button>
-          )}
           {any && <button className="bbn-link" onClick={swap}>⇅ Swap</button>}
           {any && <button className="bbn-link" onClick={() => { setPin(0, null); setPin(1, null); }}>Clear</button>}
         </div>

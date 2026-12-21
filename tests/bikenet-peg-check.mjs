@@ -4,6 +4,7 @@
 // and click the route line and an empty spot: neither may open Street View (only the person does).
 // Phone run uses real touch events. Exits 1 on a failed check. node tests/bikenet-peg-check.mjs [base] [outDir]
 import { chromium } from "playwright";
+import { graphReady, loadRide } from "./bikenet-rides.mjs";
 
 const base = process.argv[2] ?? "http://localhost:5173";
 const out = process.argv[3] ?? ".";
@@ -60,7 +61,8 @@ async function run(name, vp, touch) {
   await drag(await centre(".bbn-peg-btn"), at(0.08, 0.45));
   await state("dropped in foothills (should be unchanged)");
 
-  await page.getByText("Try an example").click();
+  await graphReady(page);
+  await loadRide(page, 0);
   await page.waitForTimeout(1500);
   // A point on the plotted route: protected-path blue on the overlay canvas, inside a white casing
   const pinBox = async (t) => page.locator(".leaflet-marker-pane .bbn-pin").filter({ hasText: t }).first().boundingBox();

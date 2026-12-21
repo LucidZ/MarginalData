@@ -4,6 +4,7 @@
 //   node tests/bikenet-page-check.mjs <base_url> <shot_dir>
 // e.g. node tests/bikenet-page-check.mjs http://localhost:5191 tests/screenshots/bikenet
 import { chromium } from "playwright";
+import { graphReady, loadRide } from "./bikenet-rides.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.argv[2] ?? "http://localhost:5173";
@@ -32,7 +33,7 @@ async function open(viewport) {
   });
   await page.goto(`${base}/2026/BoulderBikeNet`);
   const t0 = Date.now();
-  await page.getByRole("button", { name: "Try an example" }).and(page.locator(":not([disabled])")).waitFor({ timeout: 20000 });
+  await graphReady(page);
   console.log(`graph ready ${Date.now() - t0} ms after load`);
   return page;
 }
@@ -61,7 +62,7 @@ console.log(`card ${Math.round(card.width)}x${Math.round(card.height)} at ${Math
 await page.screenshot({ path: `${out}/1-route-empty.png` });
 
 const clear = () => page.getByRole("button", { name: "Clear", exact: true }).click();
-await page.getByRole("button", { name: "Try an example" }).click();
+await loadRide(page, 0);
 await page.waitForSelector(".bbn-big");
 await page.waitForTimeout(1200);
 console.log("example route:", (await page.locator(".bbn-ride").innerText()).replace(/\s+/g, " "));
@@ -167,7 +168,7 @@ const phone = await open({ width: 390, height: 844 });
 await phone.waitForTimeout(1500);
 console.log("phone sheet (peek):", JSON.stringify(await phone.locator(".bbn-panel").boundingBox()));
 await phone.screenshot({ path: `${out}/9-phone-peek.png` });
-await phone.getByRole("button", { name: "Try an example" }).click();
+await loadRide(phone, 0);
 await phone.waitForSelector(".bbn-big");
 await phone.waitForTimeout(1200);
 await phone.screenshot({ path: `${out}/10-phone-route.png`, fullPage: true });

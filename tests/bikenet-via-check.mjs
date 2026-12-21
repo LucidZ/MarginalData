@@ -4,6 +4,7 @@
 //   node tests/bikenet-via-check.mjs <base_url> <shot_dir>
 // Reads the ride's lines from window.__bbn (dev builds only: the map draws to canvas).
 import { chromium } from "playwright";
+import { graphReady, loadRide } from "./bikenet-rides.mjs";
 import { mkdirSync } from "node:fs";
 const base = process.argv[2] ?? "http://localhost:5173";
 const out = process.argv[3] ?? "tests/screenshots/bikenet";
@@ -38,8 +39,8 @@ async function dragLine(share, d = 140) {
 }
 
 await page.goto(`${base}/2026/BoulderBikeNet`);
-await page.getByRole("button", { name: "Try an example" }).and(page.locator(":not([disabled])")).waitFor({ timeout: 20000 });
-await page.getByRole("button", { name: "Try an example" }).click();
+await graphReady(page);
+await loadRide(page, 0);
 await page.waitForTimeout(1500);
 const plan0 = await line("plan"), today0 = await line("today");
 const pins = () => page.locator(".leaflet-marker-icon .bbn-pin").count();
@@ -118,8 +119,8 @@ console.log("errors:", errors.length ? errors : "none");
 // Phone: dragging the line pans the map, adds no via
 const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 await phone.goto(`${base}/2026/BoulderBikeNet`);
-await phone.getByRole("button", { name: "Try an example" }).and(phone.locator(":not([disabled])")).waitFor({ timeout: 20000 });
-await phone.getByRole("button", { name: "Try an example" }).click();
+await graphReady(phone);
+await loadRide(phone, 0);
 await phone.waitForTimeout(1500);
 {
   const b = (f, a) => phone.evaluate(([src, x]) => new Function("b", "a", `return (${src})(b, a)`)(window.__bbn, x), [f.toString(), a]);

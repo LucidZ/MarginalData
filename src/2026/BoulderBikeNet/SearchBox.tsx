@@ -17,7 +17,7 @@ export default function SearchBox({ index, badge, color, placeholder, value, onP
   const [hi, setHi] = useState(0);
   const listId = useId();
 
-  // Follow the pin when it's set elsewhere (map click, drag, example)
+  // Follow the pin when it's set elsewhere (map click, drag)
   useEffect(() => setText(value), [value]);
 
   const results = useMemo(() => (index && open && text.trim().length >= 2 ? index.search(text) : []), [index, open, text]);

@@ -2,6 +2,7 @@
 // map should re-frame so both pins stay above the sheet, but not after the user has moved the map.
 //   node tests/bikenet-phone-frame-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
+import { graphReady, loadRide } from "./bikenet-rides.mjs";
 import { mkdirSync } from "node:fs";
 const base = process.argv[2] ?? "http://localhost:5173";
 const out = process.argv[3] ?? "tests/screenshots/bikenet";
@@ -11,7 +12,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 await page.goto(`${base}/2026/BoulderBikeNet`);
-await page.getByRole("button", { name: "Try an example" }).and(page.locator(":not([disabled])")).waitFor({ timeout: 20000 });
+await graphReady(page);
 const check = async (tag) => {
   await page.waitForTimeout(1200);
   const sheetTop = (await page.locator(".bbn-panel").boundingBox()).y;
@@ -22,7 +23,7 @@ const check = async (tag) => {
 for (let i = 0; i < 4; i++) {
   const c = page.getByRole("button", { name: "Clear", exact: true });
   if (await c.count()) await c.click();
-  await page.getByRole("button", { name: "Try an example" }).click();
+  await loadRide(page, i);
   await check(`example${i}`);
 }
 // User zooms out with the buttons, then the switch changes the card: no re-frame (the page opens on the plan)

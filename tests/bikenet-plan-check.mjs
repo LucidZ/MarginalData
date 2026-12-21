@@ -4,6 +4,7 @@
 // "show that" jump, and the plan on a phone.
 //   node tests/bikenet-plan-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
+import { graphReady, loadRide, RIDES } from "./bikenet-rides.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.argv[2] ?? "http://localhost:5173";
@@ -13,14 +14,13 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
 const errors = [];
 const flat = (s) => s.replace(/\s+/g, " ").trim();
-const N_EXAMPLES = 4; // EXAMPLES in RoutePanel.tsx; "Try an example" steps through them
 
 async function open(viewport) {
   const page = await browser.newPage({ viewport });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
-  await page.getByRole("button", { name: "Try an example" }).and(page.locator(":not([disabled])")).waitFor({ timeout: 20000 });
+  await graphReady(page);
   return page;
 }
 
@@ -83,9 +83,9 @@ const clear = async () => {
 };
 
 // ---- Route: each example, today vs plan, per method ----
-for (let i = 0; i < N_EXAMPLES; i++) {
+for (let i = 0; i < RIDES.length; i++) {
   await clear();
-  await page.getByRole("button", { name: "Try an example" }).click();
+  await loadRide(page, i);
   await page.waitForSelector(".bbn-big");
   const name = (await page.locator(".bbn-search input").evaluateAll((els) => els.map((e) => e.value))).join(" → ");
   await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
@@ -113,11 +113,7 @@ for (let i = 0; i < N_EXAMPLES; i++) {
 
 // "show that": jump the slider to where a ride first improves
 await clear();
-for (let i = 0; i < 2; i++) {
-  // the counter carries on from the loop above (at 4): two clicks land on the second example
-  await clear();
-  await page.getByRole("button", { name: "Try an example" }).click();
-}
+await loadRide(page, 1);
 await page.waitForSelector(".bbn-big");
 await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
 await page.locator(".bbn-maplegend-range").fill("1");
@@ -133,7 +129,7 @@ await page.screenshot({ path: `${out}/p4-show-that.png` });
 
 // ---- Phone ----
 const phone = await open({ width: 390, height: 844 });
-await phone.getByRole("button", { name: "Try an example" }).click();
+await loadRide(phone, 0);
 await phone.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
 await phone.waitForSelector(".bbn-whose");
 await phone.waitForTimeout(1200);

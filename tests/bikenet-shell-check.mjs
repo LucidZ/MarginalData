@@ -3,6 +3,7 @@
 // The peek fits the title and the Today / plan switch; From/To is reachable at half.
 //   node tests/bikenet-shell-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
+import { graphReady, loadRide } from "./bikenet-rides.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.argv[2] ?? "http://localhost:5173";
@@ -21,13 +22,13 @@ async function open(viewport, opts = {}) {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
-  await page.getByRole("button", { name: "Try an example" }).and(page.locator(":not([disabled])")).waitFor({ timeout: 20000 });
+  await graphReady(page);
   return page;
 }
 
 // ---- Desktop: a ride makes the panel long; wheel the panel well past its end ----
 const page = await open({ width: 1350, height: 640 });
-await page.getByRole("button", { name: "Try an example" }).click();
+await loadRide(page, 0);
 await page.waitForSelector(".bbn-big");
 await page.waitForTimeout(800);
 const map0 = await rect(page, ".bbn-mapwrap");
@@ -73,7 +74,7 @@ await phone.waitForTimeout(400);
 console.log("dragged down -> sheet", await sheet());
 
 // A ride on the phone: the peek ends under the switch's ride rows, which show from the top
-await phone.getByRole("button", { name: "Try an example" }).click();
+await loadRide(phone, 0);
 await phone.waitForTimeout(1500);
 console.log("ride -> sheet", await sheet(), "| switch in sheet:", await inSheet(".bbn-pick"), "| panel scrollTop",
   await phone.evaluate(() => document.querySelector(".bbn-panel-body").scrollTop));
