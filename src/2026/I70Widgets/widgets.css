@@ -950,10 +950,6 @@
   stroke: var(--baseline);
   stroke-opacity: 0.5;
 }
-.i70s-xf-max {
-  stroke: var(--text-secondary);
-  stroke-opacity: 0.6;
-}
 .i70s-xf-baseline {
   stroke: var(--text-secondary);
 }

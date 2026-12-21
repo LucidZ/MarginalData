@@ -152,7 +152,12 @@ interface BarsProps {
 }
 
 const BAR_H = 120;
-const BM = { top: 10, right: 4, bottom: 20, left: 36 };
+const BM = { top: 8, right: 4, bottom: 20, left: 36 };
+/** The smallest round step (1, 1.5, 2, 2.5, 3, 5 x a power of ten) at least `v`. */
+const niceStep = (v: number) => {
+  const p = 10 ** Math.floor(Math.log10(v));
+  return ([1, 1.5, 2, 2.5, 3, 5, 10].find((m) => m * p >= v) ?? 10) * p;
+};
 
 function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax, tick, onTap, onRange, head }: BarsProps) {
   const [ref, width] = useContainerWidth<HTMLDivElement>(300);
@@ -162,11 +167,11 @@ function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax,
   const innerH = BAR_H - BM.top - BM.bottom;
   const keys = useMemo(() => labels.map((_, k) => k), [labels]);
   const x = useMemo(() => scaleBand<number>().domain(keys).range([0, innerW]).paddingInner(0.18).paddingOuter(0.05), [keys, innerW]);
-  // The top is the busiest month-year on record, not a rounded tick, so the bars fill the height and
-  // the scale stays put as the filters change; the top line is labelled with it.
-  const max = Math.max(1, domainMax, ...values.map((v) => v ?? 0));
-  const y = useMemo(() => scaleLinear().domain([0, max]).range([innerH, 0]), [max, innerH]);
-  const ticks = y.ticks(3).filter((t) => t < domainMax * 0.85);
+  // Three even gridlines whose top just clears the busiest month-year on record (44.1K -> 15K, 30K,
+  // 45K): the bars fill the height and the scale stays put as the filters change.
+  const tickStep = niceStep(Math.max(1, domainMax, ...values.map((v) => v ?? 0)) / 3);
+  const y = useMemo(() => scaleLinear().domain([0, tickStep * 3]).range([innerH, 0]), [tickStep, innerH]);
+  const ticks = [0, 1, 2, 3].map((k) => k * tickStep);
   const step = x.step();
   const barW = Math.min(x.bandwidth(), 26);
   const barPath = (cx: number, h: number) => {
@@ -226,12 +231,6 @@ function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax,
               </text>
             </g>
           ))}
-          <g transform={`translate(0,${y(domainMax)})`}>
-            <line x2={innerW} className="i70s-xf-max" />
-            <text x={-6} dy="0.32em" textAnchor="end" className="i70s-xf-tick">
-              {fmtCompact(domainMax)}
-            </text>
-          </g>
           {keys.map((k) => {
             const val = values[k];
             const h = val == null ? 0 : innerH - y(val);
