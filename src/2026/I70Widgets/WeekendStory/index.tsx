@@ -5,7 +5,7 @@ import { fmtInt } from "../../I70Crossfilter/format";
 import { useContainerWidth } from "../../I70Crossfilter/useContainerWidth";
 import { useData } from "../../I70Crossfilter/useData";
 import "../widgets.css";
-import { buildProfiles, DRIFT_WB, type Prof, type Profiles } from "../HeroCurve/heroData";
+import { buildProfiles, type Prof, type Profiles } from "../HeroCurve/heroData";
 import CountLanes, { LANE_FLOW, type LanesFocus } from "./CountLanes";
 import LensChart, { chartYMax } from "./LensChart";
 import { buildFacts, buildHolidayProfiles, CHARTS, lensSeries, poolLabel, POOL, withoutHolidayWeekends } from "./lensData";
@@ -240,24 +240,10 @@ export default function WeekendStory() {
       {ds && <WeekExplorer ds={ds} />}
 
       <p className="i70w-note">
-        Eisenhower Tunnel (Colorado Department of Transportation counter 000106), cars per hour averaged over the January–March days of {POOL} winters at
-        a time, so one big or thin snow year doesn't decide the picture: "today" is {poolLabel(last)}, set against{" "}
-        {poolLabel(first)}, and the seasons played in between are rolling {POOL}-winter windows. Days missing any hour
-        and flagged closures are left out. Each chart runs 3am to 3am, so the night's last cars count with the day they
-        belong to, and multi-day charts lay each weekday's average end to end: a typical weekend, not a real one.
-        Holiday weekends (Thursday through Monday around MLK and Presidents' Day) are averaged over the same{" "}
-        {POOL} winters; the ordinary averages include them, except from the day-off beats on, where they're left out. Counts are cars through the tunnel each hour, not travel time:
-        when traffic backs up, the count stops at what the road can pass. The storm weekend ({storm ? `MLK ${storm.yr}` : "MLK 2024"})
-        is drawn as recorded over the same pooled holiday average, which leaves out its closure Monday; snow is
-        the {storm?.station ?? "Dillon"} co-op station's (NOAA GHCN-Daily), Friday 8am to Tuesday 8am. In the
-        comparison, each average pools every complete day without a flagged closure over {POOL} years: ski season is
-        January–March, summer June–August, fall September–November, each leaving out any Thursday-to-Wednesday with a
-        holiday in it; the MLK and Presidents' Day average takes only those weeks. Westbound February 1–April 20, 2017
-        is left out, when the counter read about 13% high. A real weekend is drawn as recorded; snow is what fell from
-        8am that day to 8am the next. Population: City and County of Denver,
-        Census Bureau estimates via FRED, {first}–{popGrowth(first).latest}. *Westbound {DRIFT_WB.from}–{DRIFT_WB.to} is
-        shown as recorded, but the counter's clock appears to have run up to 1¼ hours early until it was serviced in
-        May 2010.
+        Sources: hourly traffic counts from the Colorado Department of Transportation's Eisenhower Tunnel counter
+        (000106), {years[0] ?? 1996}–{years[years.length - 1] ?? 2026}; snowfall from NOAA GHCN-Daily, {storm?.station ?? "Dillon"} co-op
+        station; Denver population from Census Bureau estimates via FRED, {first}–{popGrowth(first).latest}. Westbound
+        February 1–April 20, 2017 is left out: the counter read about 13% high.
       </p>
     </div>
   );
