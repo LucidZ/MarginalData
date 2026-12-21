@@ -109,7 +109,7 @@ export interface Jump {
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-/** Weekends worth a look: the record busiest and snowiest, the story's storm, the latest New Year's and Fourth of July, the latest closure. */
+/** Weekends worth a look: the record busiest and snowiest, the story's storm, the latest New Year's and Fourth of July, and the latest closure, named by its date. */
 export const buildJumps = (ds: Dataset): Jump[] => {
   const out: Jump[] = [];
   const thus: number[] = [];
@@ -160,7 +160,8 @@ export const buildJumps = (ds: Dataset): Jump[] => {
     if (!ds.days.closure[i] || dow === 2 || dow === 3) continue;
     const thu = thursdayOf(ds, i);
     if (!inRange(ds, thu)) continue;
-    out.push({ label: `Latest closure (${ds.dates[i].getUTCFullYear()})`, phrase: `the latest closure (${ds.dates[i].getUTCFullYear()})`, thu });
+    const when = ds.dates[i].toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+    out.push({ label: `Closure (${when})`, phrase: `the closure of ${when}`, thu });
     break;
   }
   return out;

@@ -492,8 +492,17 @@ export default function WeekExplorer({ ds }: { ds: Dataset }) {
   };
   const goldName = wed == null ? "" : `Week of ${fmtDay(ds.dates[wed], { month: "short", day: "numeric", year: "numeric" })}`;
   const eventLine = useMemo(
-    () => (wed == null ? null : { wb: realSeries(wed, ds.wb), eb: realSeries(wed, ds.eb), reveal: 1, name: goldName }),
-    [ds, wed, goldName],
+    () =>
+      wed == null
+        ? null
+        : {
+            wb: realSeries(wed, ds.wb),
+            eb: realSeries(wed, ds.eb),
+            reveal: 1,
+            // The tooltip names the hovered hour's own date (an hour past midnight is the next day's).
+            name: (i: number) => fmtDay(ds.dates[Math.floor((wed * 24 + OFFSET + i) / 24)], { month: "short", day: "numeric", year: "numeric" }),
+          },
+    [ds, wed],
   );
 
   // One fixed hourly scale for every choice (the counter's busiest hours bar a handful of faulty
@@ -547,8 +556,8 @@ export default function WeekExplorer({ ds }: { ds: Dataset }) {
 
   return (
     <section className="i70s-finder" ref={wrapRef}>
-      <h2>Compare weeks</h2>
-      <p className="i70s-finder-sub">Pick months and years under the chart to set the green average, and drag the shaded window to slide it through the years or round the calendar. Pin it to keep it as the dashed line, and add any real week in gold.</p>
+      <h2>Explore on your own</h2>
+      <p className="i70s-finder-sub">Choose months and years under the chart for the green average, and drag their shaded windows to slide them. Pin a choice to keep it as the dashed line, and highlight any real week in gold.</p>
 
       <div className="i70w-controls i70s-xf-controls">
         <button className="i70w-btn" onClick={() => setPin(sel)} disabled={sameSel(sel, pin)}>
@@ -560,16 +569,16 @@ export default function WeekExplorer({ ds }: { ds: Dataset }) {
           </button>
         )}
         <label className="i70s-xf-gold">
-          <span>Gold</span>
-          <select value={goldValue} onChange={(e) => onGold(e.target.value)} aria-label="Real week">
-            <option value="none">no real week</option>
+          <span>Highlight a week:</span>
+          <select value={goldValue} onChange={(e) => onGold(e.target.value)} aria-label="Highlight a week in gold">
+            <option value="none">None</option>
             {jumps.map((j) => (
               <option key={j.label} value={`j:${j.thu}`}>
                 {j.label}
               </option>
             ))}
             {goldValue === "custom" && <option value="custom">{goldName}</option>}
-            <option value="pick">a week you pick…</option>
+            <option value="pick">Pick any week…</option>
           </select>
         </label>
         {wed != null && (

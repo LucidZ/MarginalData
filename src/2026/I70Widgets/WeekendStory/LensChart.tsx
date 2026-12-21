@@ -29,8 +29,9 @@ interface Props {
   seasonName?: (yr: number) => string;
   /** Fixes the vehicle scale (per direction, every chart incl. mid-zoom), so switching profiles doesn't rescale it. */
   yMax?: number;
-  /** One real weekend over the averages: a gold line both ways, drawn in left to right as `reveal` goes 0 → 1. */
-  eventLine?: { wb: number[] | null; eb: number[] | null; reveal: number; name: string } | null;
+  /** One real weekend over the averages: a gold line both ways, drawn in left to right as `reveal` goes 0 → 1.
+   *  `name` may take the hovered series index, to name that hour's own date. */
+  eventLine?: { wb: number[] | null; eb: number[] | null; reveal: number; name: string | ((i: number) => string) } | null;
   /** What the counts are, for the axis ("Avg. vehicles per hour" by default; a real weekend's aren't averages). */
   valueLabel?: string;
 }
@@ -559,7 +560,7 @@ export default function LensChart({
           })}
           {eventLine && eventLine.reveal >= 1 && (
             <span style={{ color: "var(--gold-ink)" }}>
-              {eventLine.name}: {fmtNum(eventLine.wb?.[hoverI])} west · {fmtNum(eventLine.eb?.[hoverI])} east
+              {typeof eventLine.name === "function" ? eventLine.name(hoverI) : eventLine.name}: {fmtNum(eventLine.wb?.[hoverI])} west · {fmtNum(eventLine.eb?.[hoverI])} east
             </span>
           )}
         </div>
