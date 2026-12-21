@@ -63,6 +63,21 @@
 
 .home-card-thumb-link {
   display: block;
+  position: relative;
+}
+
+/* Hover preview: sits on top of the still, fades in once frames are playing. */
+.home-card-video {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.home-card-video.is-playing {
+  opacity: 1;
 }
 
 .home-card-thumb {

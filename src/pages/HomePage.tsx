@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ROUTES, type RouteEntry } from "../routes";
 import "./HomePage.css";
@@ -66,34 +66,70 @@ export default function Home() {
 
       <ul className="home-feed">
         {visible.map((route) => (
-          <li key={route.path} className="home-card">
-            <Link to={route.path} className="home-card-thumb-link">
-              {route.image ? (
-                <img
-                  className="home-card-thumb"
-                  src={route.image}
-                  alt=""
-                  loading="lazy"
-                />
-              ) : (
-                <span className="home-card-thumb home-card-thumb-placeholder" aria-hidden="true">
-                  {route.title.charAt(0)}
-                </span>
-              )}
-            </Link>
-            <div className="home-card-body">
-              <div className="home-card-meta">
-                <time dateTime={route.date}>{formatDate(route.date)}</time>
-                <span className="home-card-group">{route.group}</span>
-              </div>
-              <h2 className="home-card-title">
-                <Link to={route.path}>{route.title.split(" — ")[0]}</Link>
-              </h2>
-              <p className="home-card-note">{route.note}</p>
-            </div>
-          </li>
+          <FeedCard key={route.path} route={route} />
         ))}
       </ul>
     </div>
+  );
+}
+
+// Cards with a `video` play it on hover (desktop only; phones keep the
+// still). The video starts on the same frame as the still and fades in over
+// it, so the only visible change is the title band lifting away.
+function FeedCard({ route }: { route: RouteEntry }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const play = () => {
+    const v = video.current;
+    if (!v || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    v.play().catch(() => {});
+  };
+  const stop = () => {
+    const v = video.current;
+    if (!v) return;
+    v.pause();
+    v.currentTime = 0;
+    setPlaying(false);
+  };
+
+  return (
+    <li
+      className="home-card"
+      onMouseEnter={route.video ? play : undefined}
+      onMouseLeave={route.video ? stop : undefined}
+    >
+      <Link to={route.path} className="home-card-thumb-link">
+        {route.image ? (
+          <img className="home-card-thumb" src={route.image} alt="" loading="lazy" />
+        ) : (
+          <span className="home-card-thumb home-card-thumb-placeholder" aria-hidden="true">
+            {route.title.charAt(0)}
+          </span>
+        )}
+        {route.video && (
+          <video
+            ref={video}
+            className={playing ? "home-card-thumb home-card-video is-playing" : "home-card-thumb home-card-video"}
+            src={route.video}
+            muted
+            loop
+            playsInline
+            preload="none"
+            aria-hidden="true"
+            onPlaying={() => setPlaying(true)}
+          />
+        )}
+      </Link>
+      <div className="home-card-body">
+        <div className="home-card-meta">
+          <time dateTime={route.date}>{formatDate(route.date)}</time>
+          <span className="home-card-group">{route.group}</span>
+        </div>
+        <h2 className="home-card-title">
+          <Link to={route.path}>{route.title.split(" — ")[0]}</Link>
+        </h2>
+        <p className="home-card-note">{route.note}</p>
+      </div>
+    </li>
   );
 }

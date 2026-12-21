@@ -4,7 +4,7 @@ import "./widgets.css";
 // Every I-70 sketch, newest first. Candidates for a scrollyteller later.
 const WIDGETS = [
   {
-    path: "/2026/I70Widgets/WeekendStory",
+    path: "/2026/SkiWeekends",
     title: "How ski trips outgrew the weekend (story)",
     tag: "story",
     blurb:

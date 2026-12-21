@@ -1,6 +1,5 @@
 import { easeCubicInOut } from "d3";
 import { useCallback, useMemo, useRef } from "react";
-import { Link } from "react-router-dom";
 import { fmtInt } from "../../I70Crossfilter/format";
 import { useContainerWidth } from "../../I70Crossfilter/useContainerWidth";
 import { useData } from "../../I70Crossfilter/useData";
@@ -164,9 +163,6 @@ export default function WeekendStory() {
 
   return (
     <div className="i70w-root i70s-root">
-      <Link className="i70w-back" to="/2026/I70Widgets">
-        ← All widgets
-      </Link>
       <h1>How ski trips outgrew the weekend</h1>
       <p className="i70s-subtitle">30 years of traffic data at the Eisenhower Tunnel</p>
       {error && <p className="i70w-note">Couldn't load data: {error.message}</p>}

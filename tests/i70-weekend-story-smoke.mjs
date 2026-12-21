@@ -90,7 +90,7 @@ for (const [name, viewport] of [
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
-  await page.goto(`${BASE}/2026/I70Widgets/WeekendStory`);
+  await page.goto(`${BASE}/2026/SkiWeekends`);
   await page.waitForSelector(".i70s-layer.is-on svg path");
   const state = () =>
     page.locator(".i70s-state").evaluate((el) => ({ ...el.dataset }));
@@ -319,7 +319,7 @@ for (const [name, viewport] of [
   check((await counts()) === "2/0/0" && (await pinBars(monthCard)) === 0 && (await dashed()) === "", "clear dashed: no dashed line or outlines");
   await box.getByRole("button", { name: "Pin green as dashed" }).click();
 
-  const gold = box.getByLabel("Real week");
+  const gold = box.getByLabel("Highlight a week in gold");
   await gold.selectOption({ label: "MLK 2024 storm" });
   await page.waitForTimeout(150);
   check(
@@ -334,7 +334,7 @@ for (const [name, viewport] of [
   await page.waitForTimeout(150);
   check(/Wed, Feb 27 – Tue, Mar 5, 2019/.test(await range()) && (await box.locator(".i70s-day-note", { hasText: name === "desktop" ? "Missing hours" : "Gaps" }).count()) > 0 && (await noNaN()), `date snaps to its Wednesday, gaps drawn (${await range()})`);
   await box.screenshot({ path: `${OUT}/i70-weekend-story-explorer-gap-${name}.png` });
-  const jumps = (await gold.locator("option").allTextContents()).filter((t) => !/^(no real week|a week you pick|Week of)/.test(t));
+  const jumps = (await gold.locator("option").allTextContents()).filter((t) => !/^(None|Pick any week…|Week of)/.test(t));
   check(jumps.length >= 5, `week menu: ${jumps.join(" | ")}`);
   for (const j of jumps) {
     await gold.selectOption({ label: j });
