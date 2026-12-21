@@ -142,6 +142,7 @@ interface BarsProps {
   weeks: number[];
   on: (k: number) => boolean;
   pinned: ((k: number) => boolean) | null;
+  /** The busiest month-year cell: the fixed top of the scale. */
   domainMax: number;
   /** Shorter labels when the bars are narrow ("J" for "Jan"); keys to label when thinned. */
   tick: (k: number, step: number) => string | null;
@@ -151,7 +152,7 @@ interface BarsProps {
 }
 
 const BAR_H = 120;
-const BM = { top: 6, right: 4, bottom: 20, left: 36 };
+const BM = { top: 10, right: 4, bottom: 20, left: 36 };
 
 function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax, tick, onTap, onRange, head }: BarsProps) {
   const [ref, width] = useContainerWidth<HTMLDivElement>(300);
@@ -161,8 +162,11 @@ function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax,
   const innerH = BAR_H - BM.top - BM.bottom;
   const keys = useMemo(() => labels.map((_, k) => k), [labels]);
   const x = useMemo(() => scaleBand<number>().domain(keys).range([0, innerW]).paddingInner(0.18).paddingOuter(0.05), [keys, innerW]);
+  // The top is the busiest month-year on record, not a rounded tick, so the bars fill the height and
+  // the scale stays put as the filters change; the top line is labelled with it.
   const max = Math.max(1, domainMax, ...values.map((v) => v ?? 0));
-  const y = useMemo(() => scaleLinear().domain([0, max]).nice(3).range([innerH, 0]), [max, innerH]);
+  const y = useMemo(() => scaleLinear().domain([0, max]).range([innerH, 0]), [max, innerH]);
+  const ticks = y.ticks(3).filter((t) => t < domainMax * 0.85);
   const step = x.step();
   const barW = Math.min(x.bandwidth(), 26);
   const barPath = (cx: number, h: number) => {
@@ -214,7 +218,7 @@ function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax,
         aria-label={`${title}: average vehicles a day. Tap or drag to filter.`}
       >
         <g transform={`translate(${BM.left},${BM.top})`}>
-          {y.ticks(3).map((t) => (
+          {ticks.map((t) => (
             <g key={t} transform={`translate(0,${y(t)})`}>
               <line x2={innerW} className="i70s-xf-grid" />
               <text x={-6} dy="0.32em" textAnchor="end" className="i70s-xf-tick">
@@ -222,6 +226,12 @@ function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax,
               </text>
             </g>
           ))}
+          <g transform={`translate(0,${y(domainMax)})`}>
+            <line x2={innerW} className="i70s-xf-max" />
+            <text x={-6} dy="0.32em" textAnchor="end" className="i70s-xf-tick">
+              {fmtCompact(domainMax)}
+            </text>
+          </g>
           {keys.map((k) => {
             const val = values[k];
             const h = val == null ? 0 : innerH - y(val);
@@ -288,7 +298,7 @@ export default function WeekExplorer({ ds }: { ds: Dataset }) {
       }
       if (any) nWeeks[c]++;
     }
-    // A fixed scale: a bar averages cells, so it can't pass the busiest cell (cells of a week or more).
+    // One fixed scale for both charts: a bar averages cells, so it can't pass the busiest cell (cells of a week or more).
     let max = 0;
     for (let c = 0; c < sum.length; c++) if (days[c] >= 7) max = Math.max(max, sum[c] / days[c]);
     return { sum, days, nWeeks, max };
