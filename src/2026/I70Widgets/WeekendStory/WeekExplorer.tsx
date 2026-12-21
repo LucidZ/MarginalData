@@ -35,12 +35,6 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const ALL_MONTHS = (1 << 12) - 1;
 const maskOf = (...ms: number[]) => ms.reduce((a, m) => a | (1 << m), 0);
 const has = (mask: number, m: number) => (mask >> m) & 1;
-const MONTH_PRESETS = [
-  { label: "Jan–Mar", mask: maskOf(0, 1, 2) },
-  { label: "Jun–Aug", mask: maskOf(5, 6, 7) },
-  { label: "Sep–Nov", mask: maskOf(8, 9, 10) },
-  { label: "All", mask: ALL_MONTHS },
-];
 
 /** Profiles keys of the two averages. */
 const GREEN = 1;
@@ -146,23 +140,43 @@ interface BarsProps {
   domainMax: number;
   /** Shorter labels when the bars are narrow ("J" for "Jan"); keys to label when thinned. */
   tick: (k: number, step: number) => string | null;
-  onTap: (k: number) => void;
-  onRange: (a: number, b: number) => void;
-  head?: React.ReactNode;
+  /**
+   * A tap on a bar. Without it the chart is window-only: the window is the
+   * only control, and presses outside it do nothing.
+   */
+  onTap?: (k: number) => void;
+  /**
+   * The selection as one run of bars, drawn as a shaded window you can slide
+   * (drag inside) or stretch (drag an edge); null when it isn't one run.
+   * `start` + `len` bars; on a cyclic chart the run can wrap round the end.
+   */
+  win: Win | null;
+  cyclic?: boolean;
+  /** A new run: from a drag outside the window, a slide or a stretch. */
+  onWindow: (start: number, len: number) => void;
 }
 
+interface Win {
+  start: number;
+  len: number;
+}
+type DragMode = "new" | "move" | "left" | "right";
+
 const BAR_H = 120;
-const BM = { top: 8, right: 4, bottom: 20, left: 36 };
+const BM = { top: 8, right: 8, bottom: 20, left: 36 };
 /** The smallest round step (1, 1.5, 2, 2.5, 3, 5 x a power of ten) at least `v`. */
 const niceStep = (v: number) => {
   const p = 10 ** Math.floor(Math.log10(v));
   return ([1, 1.5, 2, 2.5, 3, 5, 10].find((m) => m * p >= v) ?? 10) * p;
 };
 
-function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax, tick, onTap, onRange, head }: BarsProps) {
+function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax, tick, onTap, win, cyclic = false, onWindow }: BarsProps) {
   const [ref, width] = useContainerWidth<HTMLDivElement>(300);
   const [hover, setHover] = useState<number | null>(null);
-  const drag = useRef<{ anchor: number; moved: boolean } | null>(null);
+  const [zone, setZone] = useState<DragMode>("new");
+  const drag = useRef<{ mode: DragMode; anchor: number; px0: number; win0: Win | null; last: string; moved: boolean } | null>(null);
+  const [dragMode, setDragMode] = useState<DragMode | null>(null);
+  const n = labels.length;
   const innerW = Math.max(width - BM.left - BM.right, 50);
   const innerH = BAR_H - BM.top - BM.bottom;
   const keys = useMemo(() => labels.map((_, k) => k), [labels]);
@@ -178,27 +192,103 @@ function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax,
     const r = Math.min(3, barW / 2, h);
     return `M${cx - barW / 2},${innerH}V${innerH - h + r}q0,${-r} ${r},${-r}h${barW - 2 * r}q${r},0 ${r},${r}V${innerH}Z`;
   };
-  const keyAt = (clientX: number, el: SVGSVGElement) => {
-    const px = clientX - el.getBoundingClientRect().left - BM.left;
-    return Math.max(0, Math.min(keys.length - 1, Math.floor(px / step)));
+  // A bar's slot runs halfway into the gaps either side: the window's edges sit in the gaps.
+  const slotL = (k: number) => x(k)! - (step - x.bandwidth()) / 2;
+  const slotR = (k: number) => slotL(k) + step;
+  const mod = (k: number) => ((k % n) + n) % n;
+  const inWin = (k: number) => !!win && mod(k - win.start) < win.len;
+  const winEnd = win ? mod(win.start + win.len - 1) : 0;
+  const localX = (clientX: number, el: SVGSVGElement) => clientX - el.getBoundingClientRect().left - BM.left;
+  const keyAt = (px: number) => Math.max(0, Math.min(n - 1, Math.floor((px - slotL(0)) / step)));
+  /** What a press here would do: grab an edge, slide the window, or start a new run. */
+  const zoneAt = (px: number): DragMode => {
+    if (!win) return "new";
+    const tol = Math.min(8, step * 0.3);
+    if (Math.abs(px - slotL(win.start)) <= tol) return "left";
+    if (Math.abs(px - slotR(winEnd)) <= tol) return "right";
+    return inWin(keyAt(px)) ? "move" : "new";
+  };
+  const emit = (start: number, len: number) => {
+    const d = drag.current!;
+    const key = `${start}:${len}`;
+    if (key === d.last) return;
+    d.last = key;
+    d.moved = true;
+    onWindow(start, len);
   };
   const onDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    drag.current = { anchor: keyAt(e.clientX, e.currentTarget), moved: false };
+    const px = localX(e.clientX, e.currentTarget);
+    const mode = zoneAt(px);
+    if (mode === "new" && !onTap) return;
+    drag.current = { mode, anchor: keyAt(px), px0: px, win0: win, last: win ? `${win.start}:${win.len}` : "", moved: false };
+    setDragMode(mode);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    const k = keyAt(e.clientX, e.currentTarget);
+    const px = localX(e.clientX, e.currentTarget);
+    const k = keyAt(px);
     setHover(k);
     const d = drag.current;
-    if (!d || (k === d.anchor && !d.moved)) return;
-    d.moved = true;
-    onRange(Math.min(d.anchor, k), Math.max(d.anchor, k));
+    if (!d) {
+      setZone(zoneAt(px));
+      return;
+    }
+    const w0 = d.win0;
+    // Slides and stretches go by whole bars, counted from where the press began.
+    const dk = Math.round((px - d.px0) / step);
+    if (d.mode === "new" || !w0) {
+      if (k === d.anchor && !d.moved) return;
+      emit(Math.min(d.anchor, k), Math.abs(k - d.anchor) + 1);
+    } else if (d.mode === "move") {
+      if (cyclic) emit(mod(w0.start + dk), w0.len);
+      else emit(Math.max(0, Math.min(n - w0.len, w0.start + dk)), w0.len);
+    } else if (d.mode === "left") {
+      // The far edge stays put; the near one can't cross it.
+      const lo = cyclic ? w0.len - n : -w0.start;
+      const t = Math.max(lo, Math.min(w0.len - 1, dk));
+      emit(cyclic ? mod(w0.start + t) : w0.start + t, w0.len - t);
+    } else {
+      const hi = cyclic ? n - w0.len : n - w0.start - w0.len;
+      const t = Math.max(1 - w0.len, Math.min(hi, dk));
+      emit(w0.start, w0.len + t);
+    }
   };
   const onUp = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current;
     drag.current = null;
-    if (d && !d.moved) onTap(keyAt(e.clientX, e.currentTarget));
+    setDragMode(null);
+    if (d && !d.moved) onTap?.(keyAt(localX(e.clientX, e.currentTarget)));
   };
+  // Arrow keys slide the window a bar at a time; with Shift they stretch or shrink its far edge.
+  const onKey = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (!win || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    const dk = e.key === "ArrowLeft" ? -1 : 1;
+    if (e.shiftKey) {
+      const len = Math.max(1, Math.min(cyclic ? n : n - win.start, win.len + dk));
+      if (len !== win.len) onWindow(win.start, len);
+    } else if (cyclic) {
+      if (win.len < n) onWindow(mod(win.start + dk), win.len);
+    } else {
+      const start = Math.max(0, Math.min(n - win.len, win.start + dk));
+      if (start !== win.start) onWindow(start, win.len);
+    }
+  };
+  const cursor = (() => {
+    const m = dragMode ?? zone;
+    if (m === "move") return dragMode ? "grabbing" : win && win.len < n ? "grab" : "pointer";
+    if (m === "left" || m === "right") return "ew-resize";
+    return onTap ? "pointer" : "default";
+  })();
+  // The window's shading, split in two where a cyclic run wraps round the end.
+  const winRects: [number, number][] = !win
+    ? []
+    : win.start + win.len <= n
+      ? [[slotL(win.start), slotR(win.start + win.len - 1)]]
+      : [
+        [slotL(win.start), slotR(n - 1)],
+        [slotL(0), slotR(winEnd)],
+      ];
   const v = hover == null ? null : values[hover];
   const readout =
     hover == null ? hint : v == null ? `${labels[hover]}: no complete weeks` : `${labels[hover]}: ${fmtInt(v)} a day · ${weeks[hover]} week${weeks[hover] === 1 ? "" : "s"}`;
@@ -207,7 +297,6 @@ function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax,
     <div className="i70s-xf-card" ref={ref}>
       <div className="i70s-xf-head">
         <h3>{title}</h3>
-        {head}
       </div>
       <div className="i70s-xf-readout">{readout}</div>
       <svg
@@ -217,12 +306,24 @@ function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax,
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
-        onPointerCancel={() => (drag.current = null)}
-        onPointerLeave={() => setHover(null)}
+        onPointerCancel={() => {
+          drag.current = null;
+          setDragMode(null);
+        }}
+        onPointerLeave={() => {
+          setHover(null);
+          setZone("new");
+        }}
+        onKeyDown={onKey}
+        tabIndex={0}
+        style={{ cursor }}
         role="img"
-        aria-label={`${title}: average vehicles a day. Tap or drag to filter.`}
+        aria-label={`${title}: average vehicles a day. ${onTap ? "Tap or drag to filter; drag" : "Drag"} the shaded window or its edges, or use the arrow keys, to change it.`}
       >
         <g transform={`translate(${BM.left},${BM.top})`}>
+          {winRects.map(([a, b]) => (
+            <rect key={a} x={a} width={b - a} y={-BM.top} height={innerH + BM.top} className="i70s-xf-win" />
+          ))}
           {ticks.map((t) => (
             <g key={t} transform={`translate(0,${y(t)})`}>
               <line x2={innerW} className="i70s-xf-grid" />
@@ -250,6 +351,16 @@ function FilterBars({ title, hint, labels, values, weeks, on, pinned, domainMax,
             );
           })}
           <line x2={innerW} y1={innerH} y2={innerH} className="i70s-xf-baseline" />
+          {win && (
+            <g className="i70s-xf-handles">
+              {[slotL(win.start), slotR(winEnd)].map((hx, j) => (
+                <g key={j} transform={`translate(${hx},0)`} className={dragMode === (j ? "right" : "left") || zone === (j ? "right" : "left") ? "is-hot" : ""}>
+                  <line y1={-BM.top} y2={innerH} />
+                  <rect x={-2.5} y={innerH / 2 - 9} width={5} height={18} rx={2.5} />
+                </g>
+              ))}
+            </g>
+          )}
         </g>
       </svg>
     </div>
@@ -405,13 +516,20 @@ export default function WeekExplorer({ ds }: { ds: Dataset }) {
     return mx;
   }, [ds, wed, baseMax]);
 
-  // Months: tap toggles one (never the last), drag picks a run. Years: tap picks one, drag a range.
-  const toggleMonth = (m: number) => {
-    const next = sel.months ^ (1 << m);
-    if (next) setSel({ ...sel, months: next });
-  };
-  const monthRun = (a: number, b: number) => setSel({ ...sel, months: maskOf(...Array.from({ length: b - a + 1 }, (_, k) => a + k)) });
-  const yearRange = (a: number, b: number) => setSel({ ...sel, from: y0 + a, to: y0 + b });
+  // Months are always one run round the calendar, moved only by its window.
+  // Years: the window too, and a tap picks one year, a drag outside it a new range.
+  const monthRun = (start: number, len: number) =>
+    setSel((s) => ({ ...s, months: maskOf(...Array.from({ length: len }, (_, k) => (start + k) % 12)) }));
+  const yearRun = (start: number, len: number) => setSel((s) => ({ ...s, from: y0 + start, to: y0 + start + len - 1 }));
+  // The months as one run round the calendar ("Dec–Feb" wraps), or null if they're scattered.
+  const monthWin = useMemo((): Win | null => {
+    if (sel.months === ALL_MONTHS) return { start: 0, len: 12 };
+    const starts = MONTHS.map((_, m) => m).filter((m) => has(sel.months, m) && !has(sel.months, (m + 11) % 12));
+    if (starts.length !== 1) return null;
+    let len = 0;
+    while (has(sel.months, (starts[0] + len) % 12)) len++;
+    return { start: starts[0], len };
+  }, [sel.months]);
 
   const days = wed == null ? [] : Array.from({ length: 7 }, (_, k) => wed + k);
   const range =
@@ -430,7 +548,7 @@ export default function WeekExplorer({ ds }: { ds: Dataset }) {
   return (
     <section className="i70s-finder" ref={wrapRef}>
       <h2>Compare weeks</h2>
-      <p className="i70s-finder-sub">Pick months and years under the chart to set the green average, pin it to keep it as the dashed line, and add any real week in gold.</p>
+      <p className="i70s-finder-sub">Pick months and years under the chart to set the green average, and drag the shaded window to slide it through the years or round the calendar. Pin it to keep it as the dashed line, and add any real week in gold.</p>
 
       <div className="i70w-controls i70s-xf-controls">
         <button className="i70w-btn" onClick={() => setPin(sel)} disabled={sameSel(sel, pin)}>
@@ -535,17 +653,9 @@ export default function WeekExplorer({ ds }: { ds: Dataset }) {
           pinned={pin ? (m) => !!has(pin.months, m) : null}
           domainMax={cells.max}
           tick={(m, step) => (step < 24 ? MONTHS[m][0] : MONTHS[m])}
-          onTap={toggleMonth}
-          onRange={monthRun}
-          head={
-            <span className="i70s-xf-presets">
-              {MONTH_PRESETS.map((p) => (
-                <button key={p.label} aria-pressed={sel.months === p.mask} onClick={() => setSel({ ...sel, months: p.mask })}>
-                  {p.label}
-                </button>
-              ))}
-            </span>
-          }
+          win={monthWin}
+          cyclic
+          onWindow={monthRun}
         />
         <FilterBars
           title="Years"
@@ -557,8 +667,9 @@ export default function WeekExplorer({ ds }: { ds: Dataset }) {
           pinned={pin ? (k) => years[k] >= pin.from && years[k] <= pin.to : null}
           domainMax={cells.max}
           tick={(k, step) => (years[k] % yearEvery(step) === 0 ? String(years[k]) : null)}
-          onTap={(k) => yearRange(k, k)}
-          onRange={yearRange}
+          onTap={(k) => yearRun(k, 1)}
+          win={{ start: sel.from - y0, len: sel.to - sel.from + 1 }}
+          onWindow={yearRun}
         />
       </div>
 

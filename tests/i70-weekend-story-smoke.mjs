@@ -195,8 +195,8 @@ for (const [name, viewport] of [
   check(sawDrift, "drift seasons show the clock note during the scrub");
 
   // The closing explorer: a months x years crossfilter of Wed–Tue weeks. Opens on the story's comparison
-  // (green Jan–Mar 2024–26, dashed Jan–Mar 1996–98, no gold); month taps toggle (never the last one),
-  // presets set the months, a drag across years sets a range, Pin freezes the green as the dashed line
+  // (green Jan–Mar 2024–26, dashed Jan–Mar 1996–98, no gold); months move only by their window,
+  // stretching it sets how many, a drag across years sets a range, Pin freezes the green as the dashed line
   // (outlined dashed on the bars), and gold is any real week with a card a day; gaps never draw NaN.
   const box = page.locator(".i70s-finder");
   await box.scrollIntoViewIfNeeded();
@@ -215,7 +215,7 @@ for (const [name, viewport] of [
   // The centre of bar k in a card's svg (bars are evenly spaced from the left margin).
   const barAt = async (card, k, n) => {
     const r = await card.locator("svg").boundingBox();
-    return { x: r.x + 36 + ((r.width - 40) * (k + 0.5)) / n, y: r.y + r.height - 24 };
+    return { x: r.x + 36 + ((r.width - 44) * (k + 0.5)) / n, y: r.y + r.height - 24 };
   };
   const tap = async (card, k, n) => {
     const p = await barAt(card, k, n);
@@ -232,17 +232,36 @@ for (const [name, viewport] of [
   check((await onBars(monthCard)) === 3 && (await pinBars(monthCard)) === 3 && (await onBars(yearCard)) === 3 && (await pinBars(yearCard)) === 3, "bars: 3 months + 3 years green, dashed outlines on the pinned ones");
   await box.screenshot({ path: `${OUT}/i70-weekend-story-explorer-${name}.png` });
 
-  await tap(monthCard, 11, 12);
-  check(/^Dec–Mar, 2024–26/.test(await green()) && (await onBars(monthCard)) === 4, `tap December: winter wraps the year (${await green()})`);
-  await monthCard.getByRole("button", { name: "Jun–Aug" }).click();
-  await tap(monthCard, 6, 12);
-  await tap(monthCard, 5, 12);
-  check(/^Aug, 2024–26/.test(await green()), `untapping months (${await green()})`);
+  // Months are window-only: taps and drags outside the window, and taps inside it, change nothing.
   await tap(monthCard, 7, 12);
-  check(/^Aug, 2024–26/.test(await green()) && (await onBars(monthCard)) === 1, "the last month can't be untapped");
-  await monthCard.getByRole("button", { name: "All" }).click();
-  check(/^All year, 2024–26/.test(await green()) && (await onBars(monthCard)) === 12, `All preset (${await green()})`);
-  await monthCard.getByRole("button", { name: "Jan–Mar" }).click();
+  await tap(monthCard, 1, 12);
+  check(/^Jan–Mar, 2024–26/.test(await green()) && (await onBars(monthCard)) === 3, `month taps change nothing (${await green()})`);
+  {
+    const [a, b] = [await barAt(monthCard, 6, 12), await barAt(monthCard, 9, 12)];
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+  }
+  check(/^Jan–Mar, 2024–26/.test(await green()), `a drag outside the months window changes nothing (${await green()})`);
+  // Stretch the months window's right edge out to December (all year), then back to March.
+  {
+    const r = await monthCard.locator("svg").boundingBox();
+    const edge = (k) => ({ x: r.x + 36 + ((r.width - 44) * k) / 12, y: r.y + r.height - 60 });
+    const stretch = async (from, to) => {
+      await page.mouse.move(edge(from).x, edge(from).y);
+      await page.mouse.down();
+      await page.mouse.move(edge(to).x, edge(to).y, { steps: 8 });
+      await page.mouse.up();
+      await page.waitForTimeout(80);
+    };
+    await stretch(3, 12);
+    check(/^All year, 2024–26/.test(await green()) && (await onBars(monthCard)) === 12, `stretch months to all year (${await green()})`);
+    await stretch(12, 3);
+    check(/^Jan–Mar, 2024–26/.test(await green()) && (await onBars(monthCard)) === 3, `and back to Jan–Mar (${await green()})`);
+  }
+  check((await monthCard.locator("button").count()) === 0, "no month presets");
 
   // Drag across the years 2004 → 2008 (one press, moves, one release).
   const [p0, p1] = [await barAt(yearCard, 2004 - 1996, nYears), await barAt(yearCard, 2008 - 1996, nYears)];
@@ -254,6 +273,41 @@ for (const [name, viewport] of [
   await page.waitForTimeout(100);
   check(/^Jan–Mar, 2004–08/.test(await green()) && (await onBars(yearCard)) === 5, `year drag sets a range (${await green()})`);
   check(/clock likely ran/.test(await note()), "drift years flagged in the note");
+
+  // The selection is a shaded window: drag inside it to slide it, drag an edge to stretch it; the months
+  // window wraps round the calendar; arrow keys slide it a bar at a time.
+  const dragBy = async (from, to) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move((from.x + to.x) / 2, from.y, { steps: 4 });
+    await page.mouse.move(to.x, from.y, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+  };
+  const edgeAt = async (card, k, n) => {
+    const r = await card.locator("svg").boundingBox();
+    return { x: r.x + 36 + ((r.width - 44) * k) / n, y: r.y + r.height - 60 };
+  };
+  check((await yearCard.locator(".i70s-xf-win").count()) === 1 && (await yearCard.locator(".i70s-xf-handles rect").count()) === 2, "year window shaded with two edge handles");
+  await dragBy(await barAt(yearCard, 2006 - 1996, nYears), await barAt(yearCard, 2010 - 1996, nYears));
+  check(/^Jan–Mar, 2008–12/.test(await green()) && (await onBars(yearCard)) === 5, `drag inside the window slides it (${await green()})`);
+  await dragBy(await edgeAt(yearCard, 2013 - 1996, nYears), await edgeAt(yearCard, 2015 - 1996, nYears));
+  check(/^Jan–Mar, 2008–14/.test(await green()), `drag the right edge stretches it (${await green()})`);
+  await dragBy(await edgeAt(yearCard, 2008 - 1996, nYears), await edgeAt(yearCard, 2030 - 1996, nYears));
+  check(/^Jan–Mar, 2014 ·/.test(await green()), `the left edge can't cross the right (${await green()})`);
+  await dragBy(await barAt(yearCard, 2014 - 1996, nYears), await barAt(yearCard, 2040 - 1996, nYears));
+  check(/^Jan–Mar, 2026 ·/.test(await green()), `a slide stops at the last year (${await green()})`);
+  await dragBy(await barAt(monthCard, 1, 12), await barAt(monthCard, 3, 12));
+  check(/^Mar–May, 2026/.test(await green()), `months window slides (${await green()})`);
+  await dragBy(await barAt(monthCard, 3, 12), await barAt(monthCard, 0, 12));
+  check(/^Dec–Feb, 2026/.test(await green()) && (await monthCard.locator(".i70s-xf-win").count()) === 2, `months window wraps round the calendar (${await green()})`);
+  await monthCard.locator("svg").focus();
+  await page.keyboard.press("ArrowRight");
+  check(/^Jan–Mar, 2026/.test(await green()), `arrow key slides it a month (${await green()})`);
+  await yearCard.locator("svg").focus();
+  await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  check(/^Jan–Mar, 2025 ·/.test(await green()), `arrow keys on the years (${await green()})`);
   await tap(yearCard, 2019 - 1996, nYears);
   check(/^Jan–Mar, 2019 ·/.test(await green()) && (await onBars(yearCard)) === 1, `year tap picks one year (${await green()})`);
 
