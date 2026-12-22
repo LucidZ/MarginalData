@@ -81,25 +81,43 @@ console.log("split:", (await page.locator(".bbn-split").innerText()).replace(/\s
 await page.screenshot({ path: `${out}/4d-route-plan-details.png` });
 await page.getByRole("radio", { name: /^Today/ }).click();
 const split = async () => (await page.locator(".bbn-split").innerText()).replace(/\s+/g, " ");
-console.log("  split (balanced):", await split());
+console.log("  split (middle):", await split());
 
 check(await page.getByRole("button", { name: "Settings" }).count() === 0, "no Settings button left");
-await page.getByRole("button", { name: /^Options/ }).click(); // route style + compare table, in place
+// Comfort row on the card: five fixed stops, no per-ride markings
+check(await page.locator(".bbn-comfort-stop").count() === 5, "comfort row has 5 stops");
+check(await page.locator('.bbn-comfort-stop.on[data-p="middle"]').count() === 1, "comfort starts on the middle stop");
+await page.locator(".bbn-comfort").screenshot({ path: `${out}/4f-comfort-row.png` });
+await page.getByRole("button", { name: /^Options/ }).click(); // style description + compare table, in place
 console.log("compare:", (await page.locator(".bbn-table tbody").innerText()).replace(/\s+/g, " "));
 await page.screenshot({ path: `${out}/4e-settings.png` });
 check(await page.getByRole("button", { name: "The sidewalk" }).count() === 0, "sidewalk preference removed (folded into route style)");
-// Cautious takes sidewalks and paths open to bikes like bike paths; Balanced only to get through
-await page.getByRole("button", { name: /^Cautious/ }).click();
-await page.waitForTimeout(600);
+// Calmer stops take sidewalks open to bikes over painted lanes on big streets; Fastest stays on the street
 await page.getByRole("button", { name: "Done" }).click();
-console.log("  cautious:", (await page.locator(".bbn-big").textContent()).trim(), "|", await split());
+await page.locator('.bbn-comfort-stop[data-p="calmest"]').click();
+await page.waitForTimeout(600);
+console.log("  calmest:", (await page.locator(".bbn-big").textContent()).trim(), "|", await split());
 const sidewalkInfo = page.locator(".bbn-split tr", { hasText: "Sidewalk or path open to bikes" }).locator(".bbn-info");
 if (await sidewalkInfo.count()) await sidewalkInfo.click();
 console.log("  sidewalk note:", await page.locator(".bbn-split-note").first().textContent().catch(() => "(none)"));
-await page.screenshot({ path: `${out}/4a-route-cautious.png` });
-await page.getByRole("button", { name: /^Options/ }).click();
-await page.getByRole("button", { name: /^Balanced/ }).click();
-await page.getByRole("button", { name: /^Options/ }).click(); // closes them
+await page.screenshot({ path: `${out}/4a-route-calmest.png` });
+// Drag along the track snaps to stops: calmest at the left end, fastest at the right
+const track = await page.locator(".bbn-comfort-track").boundingBox();
+const order = await page.evaluate(() => [...document.querySelectorAll(".bbn-comfort-stop")].map((b) => b.dataset.p).join(" "));
+check(order === "calmest calmer middle faster fastest", `stops run calmest → fastest (${order})`);
+await page.mouse.move(track.x + 4, track.y + track.height / 2);
+await page.mouse.down();
+check(await page.locator('.bbn-comfort-stop.on[data-p="calmest"]').count() === 1, "press at the left end picks Calmest");
+await page.mouse.move(track.x + track.width * 0.62, track.y + track.height / 2, { steps: 6 });
+check(await page.locator('.bbn-comfort-stop.on[data-p="faster"]').count() === 1, "drag to 62% snaps to Faster");
+await page.mouse.up();
+await page.reload();
+await graphReady(page);
+check(await page.locator(".bbn-comfort").count() === 0, "no comfort row before a route");
+await loadRide(page, 0);
+await page.waitForSelector(".bbn-big");
+check(await page.locator('.bbn-comfort-stop.on[data-p="faster"]').count() === 1, "comfort level kept across reload");
+await page.locator('.bbn-comfort-stop[data-p="middle"]').click();
 
 // Search: address in From, place name in To
 await clear();

@@ -1,11 +1,11 @@
 import type { RouteResult, Routes } from "./routing";
-import type { BikeClass, NetworkData, ProfileId, ToolProps } from "./types";
+import { COMFORT, type BikeClass, type NetworkData, type ProfileId, type ToolProps } from "./types";
 import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { isGrow, type NetworkView } from "./networkLayers";
 import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, NEW_LINK_LABEL, TOOL_PKG, fmtLen, planName, fmtMi, rideMin } from "./style";
-import { useState, type Ref } from "react";
+import { useState, type KeyboardEvent, type Ref } from "react";
 import SearchBox from "./SearchBox";
 
 export type GraphStatus = "loading" | "error" | "ready";
@@ -69,7 +69,7 @@ export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] 
 
 /** Small print behind a row's ⓘ: only the classes that need explaining. */
 const NOTE: Partial<Record<BikeClass, string>> = {
-  "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot, so expect to slow down. Cautious routes use them freely; Balanced only to get through.",
+  "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot, so expect to slow down. Calmer settings take them over painted lanes on big streets; Fastest stays on the street.",
   "path/sidewalk (untagged)":
     "OpenStreetMap doesn't say whether bikes are allowed here.",
   dismount: "Dismount zones and no-bikes paths: walk your bike there.",
@@ -261,6 +261,7 @@ export default function RoutePanel(props: Props) {
         {status === "error" && <div className="bbn-empty">Couldn't load the street network. Reload to try again.</div>}
         {status === "ready" && both && !R && <div className="bbn-empty">No route found between these points.</div>}
       </div>
+      {R && <ComfortRow profile={profile} setProfile={props.setProfile} />}
       {both && opts && (
         <div className="bbn-opts">
           <RouteOptions routes={routes} profile={profile} setProfile={props.setProfile} />
@@ -291,25 +292,96 @@ interface OptionsProps {
   setProfile: (p: ProfileId) => void;
 }
 
+interface ComfortProps {
+  profile: ProfileId;
+  setProfile: (p: ProfileId) => void;
+}
+
+/** Displayed left to right: calmest first. */
+const COMFORT_LTR = [...COMFORT].reverse();
+
+/** Comfort: one row, shown once there's a route, set once and kept. Fixed stops from calmest to fastest;
+ * the route on the map shows what a stop does. Tap anywhere on the track, or drag along it, and the
+ * nearest stop is picked. Hovering a stop previews its label. */
+export function ComfortRow({ profile, setProfile }: ComfortProps) {
+  const [hover, setHover] = useState<ProfileId | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const i = COMFORT_LTR.indexOf(profile);
+  const n = COMFORT_LTR.length;
+  // Nearest stop to a pointer x: stops sit at the centres of n equal columns
+  const pick = (el: HTMLElement, x: number) => {
+    const r = el.getBoundingClientRect();
+    const k = Math.max(0, Math.min(n - 1, Math.floor(((x - r.left) / r.width) * n)));
+    if (COMFORT_LTR[k] !== profile) setProfile(COMFORT_LTR[k]);
+  };
+  const step = (e: KeyboardEvent<HTMLDivElement>) => {
+    const k = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!k) return;
+    e.preventDefault();
+    const p = COMFORT_LTR[Math.max(0, Math.min(n - 1, i + k))];
+    setProfile(p);
+    (e.currentTarget.querySelector(`[data-p="${p}"]`) as HTMLElement | null)?.focus();
+  };
+  return (
+    <div className="bbn-comfort">
+      <div className="bbn-comfort-head">
+        <span>Comfort</span>
+        <span className={"bbn-comfort-read" + (hover && hover !== profile && !dragging ? " peek" : "")}>
+          {PROFILES[(!dragging && hover) || profile].short}
+        </span>
+      </div>
+      <div className="bbn-comfort-row">
+        <span className="bbn-comfort-end">Calmest</span>
+        <div
+          className={"bbn-comfort-track" + (dragging ? " dragging" : "")}
+          role="radiogroup"
+          aria-label="Comfort"
+          onKeyDown={step}
+          onMouseLeave={() => setHover(null)}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setDragging(true);
+            pick(e.currentTarget, e.clientX);
+          }}
+          onPointerMove={(e) => dragging && pick(e.currentTarget, e.clientX)}
+          onPointerUp={() => setDragging(false)}
+          onPointerCancel={() => setDragging(false)}
+        >
+          <span className="bbn-comfort-line" />
+          {COMFORT_LTR.map((p) => (
+            <button
+              key={p}
+              data-p={p}
+              role="radio"
+              aria-checked={p === profile}
+              aria-label={PROFILES[p].short}
+              tabIndex={p === profile ? 0 : -1}
+              className={"bbn-comfort-stop" + (p === profile ? " on" : "")}
+              onClick={() => setProfile(p)}
+              onMouseEnter={() => setHover(p)}
+            >
+              <i />
+            </button>
+          ))}
+        </div>
+        <span className="bbn-comfort-end">Fastest</span>
+      </div>
+    </div>
+  );
+}
+
 /** Ride options: how the route is chosen (style, which also sets how sidewalks are used) and the styles side by side. */
 export function RouteOptions({ routes, profile, setProfile }: OptionsProps) {
   const R = routes?.byProfile[profile];
-  const direct = routes?.byProfile.direct;
+  const direct = routes?.byProfile.fastest;
   // Other styles that find exactly this route
   const same = R && routes
-    ? (Object.keys(PROFILES) as ProfileId[]).filter((p) => p !== profile && routes.byProfile[p]?.steps.join() === R.steps.join())
+    ? COMFORT.filter((p) => p !== profile && routes.byProfile[p]?.steps.join() === R.steps.join())
     : [];
   return (
     <>
-      <h2>Route style</h2>
-      <div className="bbn-seg bbn-seg-3">
-        {(Object.keys(PROFILES) as ProfileId[]).map((p) => (
-          <button key={p} className={p === profile ? "on" : ""} onClick={() => setProfile(p)}>
-            <b>{PROFILES[p].name}</b>
-            <span>{PROFILES[p].short}</span>
-          </button>
-        ))}
-      </div>
+      <h2>{PROFILES[profile].name}</h2>
       <p className="bbn-muted">
         {PROFILES[profile].desc}
         {same.length > 0 && ` On this ride, ${same.map((p) => PROFILES[p].name).join(" and ")} ${same.length > 1 ? "find" : "finds"} the same route.`}
@@ -320,7 +392,7 @@ export function RouteOptions({ routes, profile, setProfile }: OptionsProps) {
             <tr><th>Style</th><th>mi</th><th>extra</th><th>protected</th><th>busy st.</th></tr>
           </thead>
           <tbody>
-            {(Object.keys(PROFILES) as ProfileId[]).map((p) => {
+            {COMFORT.map((p) => {
               const x = routes.byProfile[p];
               if (!x) return null;
               const extra = direct ? 100 * (x.m / direct.m - 1) : 0;

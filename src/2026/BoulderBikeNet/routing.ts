@@ -94,8 +94,7 @@ export class BikeGraph {
       if (ow[k] !== 2) this.ADJ[fill[this.EA[k]]++] = k;
       if (ow[k] !== 1) this.ADJ[fill[this.EB[k]]++] = -k - 1;
     }
-    // Each route style prices sidewalks and paths shared with people walking itself (route_test.PROFILES):
-    // Cautious like a bike path, Balanced only to get through, Direct near length
+    // One cost table per comfort stop (route_test.PROFILES: friction + level × exposure to cars)
     for (const p of Object.keys(D.profiles)) {
       const m = D.profiles[p as ProfileId], c = new Float64Array(E);
       for (let k = 0; k < E; k++) {

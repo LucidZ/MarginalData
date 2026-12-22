@@ -25,7 +25,7 @@ longer exported.
 | 3. Link order | Authors' default `largest_to_closest`. |
 | 4. Motorways | In Fix's and Link's street networks (Fix: CARPBI filter; Link: osmnx `all_public`, steps included). |
 | 5. Class label | "Sidewalk or path open to bikes" (was "Sidewalk, bikes allowed"). |
-| Sidewalk route preference | Removed; folded into route styles: Cautious prices these like a bike path, Balanced 1.6× (only to get through), Direct 1.05×. |
+| Sidewalk route preference | Removed; folded into the comfort ladder (2026-12-22): sidewalks open to bikes cost 1.25× at every stop (friction), painted lanes get dearer toward Calmest, so a route moves lane → sidewalk once and never back. |
 
 Departures that remain, all forced or tiny:
 
@@ -131,7 +131,7 @@ its own streets. [code `run_bikenetkit.py:60-77`]
 | Today → plan "connected" (43% → 70%) | Protected class only, union-find on our routing graph | Same classes, but our own metric; Link's own number for today is 39.6% | [code `routing.ts:255`] |
 | Green plan on a ride | Tool picks matched to our edges: ≥70% of an edge within 8 m | Approximation; 8 of 783 picks match no edge | [code `export_site_data.py:268`, measured at export] |
 | Sidewalk preference (Road / Sidewalk) | Route cost only | Tools never see it | [code `routing.ts:97`] |
-| Route styles (direct / balanced / cautious) | Our own cost multipliers | BikeNetKit has no router: entirely ours | [code `route_test.py:66-75`] |
+| Comfort ladder (5 stops, fastest → calmest; replaced direct / balanced / cautious 2026-12-22) | Our own cost multipliers: friction + level × exposure to cars, LTS-ordered | BikeNetKit has no router: entirely ours | [code `route_test.py` FRICTION/EXPOSURE/LEVELS] |
 | Budgets: Grow 20 mi, Fix 50, Link all | Presentation choices | — | [code] |
 
 ---

@@ -79,21 +79,32 @@ export const NEW_LINK_LABEL = `New protected link (${PLAN_NAME})`;
 
 export const CRASH_COLOR = "#c2255c";
 
+// Comfort stops: `short` is the comfort row's readout. Costs: route_test.PROFILES
 export const PROFILES: Record<ProfileId, { name: string; short: string; desc: string }> = {
-  direct: {
-    name: "Direct",
-    short: "near-shortest",
-    desc: "Close to the shortest route, but takes a bike path or lane when one runs alongside for about the same distance.",
+  fastest: {
+    name: "Fastest",
+    short: "Near-shortest, any street",
+    desc: "Close to the shortest route: a busy street without a lane counts as 1.1× its length. Takes painted lanes over sidewalks.",
   },
-  balanced: {
-    name: "Balanced",
-    short: "avoids busy streets",
-    desc: "A busy street without a lane counts as 3× its length; painted lanes and quiet streets cost a little extra. Sidewalks only where they're the better way through.",
+  faster: {
+    name: "Faster",
+    short: "Busy streets if it saves a lot",
+    desc: "A busy street without a lane counts as 1.75× its length, a painted lane on a big street 1.2×.",
   },
-  cautious: {
-    name: "Cautious",
-    short: "away from cars",
-    desc: "A busy street without a lane counts as 6× its length; takes protected paths and sidewalks open to bikes even for longer detours.",
+  middle: {
+    name: "Middle",
+    short: "Avoids busy streets",
+    desc: "A busy street without a lane counts as 2.75× its length; a painted lane on a big street 1.5×, so sidewalks open to bikes (1.25×) win there.",
+  },
+  calmer: {
+    name: "Calmer",
+    short: "Paths and calm streets",
+    desc: "A busy street without a lane counts as 4.25× its length; sidewalks open to bikes beat painted lanes.",
+  },
+  calmest: {
+    name: "Calmest",
+    short: "Away from cars, even if longer",
+    desc: "A busy street without a lane counts as 6× its length; quiet streets and sidewalks open to bikes count the same.",
   },
 };
 

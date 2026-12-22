@@ -124,7 +124,7 @@ Routing runs in your browser; nothing you click is sent anywhere.</p>
   <div class="bar" id="bar"></div>
   <div class="legend" id="legend"></div>
   <h2>Compare styles</h2>
-  <table><thead><tr><th>Style</th><th>km</th><th>extra vs direct</th><th>protected</th><th>busy st.</th></tr></thead><tbody id="cmp"></tbody></table>
+  <table><thead><tr><th>Style</th><th>km</th><th>extra vs fastest</th><th>protected</th><th>busy st.</th></tr></thead><tbody id="cmp"></tbody></table>
   <label class="row" style="margin-top:8px"><input type="checkbox" id="ghost" checked> Show the other styles on the map</label>
 </div>
 <h2>Test routes</h2>
@@ -138,12 +138,8 @@ const D = __DATA__;
 const COL = {'protected': '#2f6fb3', 'shared path/sidewalk': '#7fb2e0', 'painted': '#e9a23b', 'quiet street': '#8a8f98', 'busy street': '#d62728', 'path/sidewalk (untagged)': '#9b59b6'};
 const LABEL = {'protected': 'Protected path / track', 'painted': 'Painted bike lane', 'quiet street': 'Quiet street, no lane',
   'busy street': 'Busy street, no lane', 'path/sidewalk (untagged)': 'Path or sidewalk (bike access untagged)'};
-const PROFS = {direct: ['Direct', 'near-shortest'], balanced: ['Balanced', 'avoids busy streets'], cautious: ['Cautious', 'protected first']};
-const PDESC = {
-  direct: 'Close to the shortest route, but takes a bike path or lane when one runs alongside for about the same distance.',
-  balanced: 'A busy street without a lane counts as 3× its length; painted lanes and quiet streets cost a little extra.',
-  cautious: 'A busy street without a lane counts as 6× its length; stays on protected paths even for longer detours.',
-};
+const PROFS = {fastest: ['Fastest', 'near-shortest'], faster: ['Faster', 'busy streets if it saves a lot'], middle: ['Middle', 'avoids busy streets'], calmer: ['Calmer', 'paths and calm streets'], calmest: ['Calmest', 'away from cars']};
+const PDESC = Object.fromEntries(Object.entries(PROFS).map(([k, v]) => [k, v[1]]));
 const SPEED_KMH = 16;
 
 // ---- Graph ----
@@ -252,7 +248,7 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_L
   L.polyline(lines, {color: COL.protected, weight: 1.5, opacity: .35, interactive: false}).addTo(map);
 })();
 
-let profile = 'balanced', pins = [], results = null;
+let profile = 'middle', pins = [], results = null;
 const routeLayer = L.layerGroup().addTo(map);
 const pinIcon = (txt, fill) => L.divIcon({className: '', iconSize: [26, 26], iconAnchor: [13, 13],
   html: `<div style="width:22px;height:22px;border-radius:50%;background:${fill};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);color:#fff;font:600 12px/22px system-ui;text-align:center">${txt}</div>`});
@@ -322,7 +318,7 @@ function draw() {
     L.polyline([pins[i].getLatLng(), nodeLL(n)], {color: '#111', weight: 1.5, dashArray: '3 4', interactive: false}).addTo(routeLayer);
   }
 
-  const km = R.m / 1000, short = results.direct ? results.direct.m : R.m;
+  const km = R.m / 1000, short = results.fastest ? results.fastest.m : R.m;
   document.getElementById('km').innerHTML = `${km.toFixed(1)} km <small>· about ${Math.round(km / SPEED_KMH * 60)} min at ${SPEED_KMH} km/h</small>`;
   document.getElementById('via').textContent = R.via.length ? 'Mostly via ' + R.via.join(', ') : '';
   document.getElementById('bar').innerHTML = D.classes.map(c => `<i style="width:${100 * R.by[c] / R.m}%;background:${COL[c]}" title="${LABEL[c]}"></i>`).join('');

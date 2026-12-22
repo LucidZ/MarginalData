@@ -54,24 +54,28 @@ CLASSES = ["protected", "shared path/sidewalk", "painted", "quiet street", "busy
            "dismount"]
 WALK_HW = {"footway", "pedestrian"}
 
-# Multipliers on length. "painted" on an arterial gets the arterial_painted value; a trunk road with
-# no bike lane signed 45 mph or more is shown as "busy street" but priced as "fast street" (without
-# it, "direct" sent rides along Diagonal Highway and Foothills Parkway).
-# "direct" is near-shortest: the small penalties only break near-ties, so a side path running
-# next to a busy road wins over the road (pure distance picked the road on a few meters of
-# mapping noise; the x1.1 weights add at most 70 m / 1.5% on the test pairs). A sidewalk or walking
-# path where bikes are allowed is protected by BikeNetKit's definition but slower and less visible, so
-# each style prices it (2026-12-22, replacing a separate road/sidewalk preference): Cautious like a bike
-# path (away from cars first), Balanced like an untagged path (only to get through), Direct near length. "dismount" (no riding, walk the
-# bike) costs about walking pace against riding, 5 vs 16 km/h: used to bridge a gap, not sought out.
-PROFILES = {
-    "direct": {"protected": 1, "shared path/sidewalk": 1.05, "painted": 1.02, "arterial_painted": 1.05, "quiet street": 1.03,
-               "busy street": 1.1, "path/sidewalk (untagged)": 1.05, "dismount": 3.5, "fast street": 2},
-    "balanced": {"protected": 1, "shared path/sidewalk": 1.6, "painted": 1.2, "arterial_painted": 1.5, "quiet street": 1.3,
-                 "busy street": 3, "path/sidewalk (untagged)": 1.6, "dismount": 3.5, "fast street": 4},
-    "cautious": {"protected": 1, "shared path/sidewalk": 1, "painted": 1.5, "arterial_painted": 2.2, "quiet street": 1.6,
-                 "busy street": 6, "path/sidewalk (untagged)": 2.2, "dismount": 3.5, "fast street": 8},
-}
+# Multipliers on length, one table per comfort stop, from one formula (2026-12-22, replacing three
+# hand-set styles Direct/Balanced/Cautious whose sidewalk prices went cheap, dear, cheap: Broadway
+# north of Norwood flipped sidewalk -> lane -> sidewalk along the ladder):
+#     multiplier = FRICTION + level * EXPOSURE
+# FRICTION is what every rider pays whatever their comfort: a sidewalk or walking path open to bikes is
+# slower (people on foot, driveways); a path of unknown bike access more so; "dismount" (walk the bike)
+# is walking pace against riding, 5 vs 16 km/h; even the fastest rider avoids a 45 mph+ trunk road.
+# EXPOSURE is riding beside cars, ordered as Level of Traffic Stress ranks streets: quiet street (LTS 1)
+# < painted lane on a local street (2) < painted lane on an arterial (3) < busy street, no lane (3-4)
+# < "fast street", a trunk road with no lane signed 45 mph+ (4). "painted" on an arterial gets the
+# arterial_painted value; a fast trunk road is shown as "busy street" but priced as "fast street".
+# Each edge's cost is a straight line in `level`, so a route's cost is too, and the cheapest route can
+# only be the cheapest over one unbroken run of levels: along the ladder a route never comes back once
+# left (0 of 400 random trips did, against 10 with the old styles blended to five stops).
+FRICTION = {"protected": 1, "shared path/sidewalk": 1.25, "painted": 1, "arterial_painted": 1, "quiet street": 1,
+            "busy street": 1, "path/sidewalk (untagged)": 1.5, "dismount": 3.5, "fast street": 1.5}
+EXPOSURE = {"protected": 0, "shared path/sidewalk": 0, "painted": 0.6, "arterial_painted": 1.5, "quiet street": 0.25,
+            "busy street": 5, "path/sidewalk (untagged)": 0, "dismount": 0, "fast street": 10.5}
+# Fastest takes painted lanes on Broadway and near-shortest streets; calmest keeps busy streets to
+# about 1.4% of a ride for about 6% extra length (random-trip averages).
+LEVELS = {"fastest": 0.02, "faster": 0.15, "middle": 0.35, "calmer": 0.65, "calmest": 1}
+PROFILES = {name: {c: round(FRICTION[c] + lv * EXPOSURE[c], 3) for c in FRICTION} for name, lv in LEVELS.items()}
 
 
 def first(v):
@@ -226,7 +230,7 @@ def main(work, out):
                 feats += json.loads(gdf.to_json(drop_id=True))["features"]
 
     df = pd.DataFrame(rows)
-    short = df[df.profile == "direct"].set_index(["from", "to"]).km
+    short = df[df.profile == "fastest"].set_index(["from", "to"]).km
     df["detour %"] = [round(100 * (r.km / short[(r["from"], r["to"])] - 1), 1) for _, r in df.iterrows()]
     df.to_csv(out / "route-test.csv", index=False)
     with pd.option_context("display.width", 200, "display.max_columns", 20):
@@ -282,7 +286,7 @@ for (const [n, [lat, lon]] of Object.entries(D.dests))
   L.circleMarker([lat, lon], {radius: 7, color: '#111', weight: 2.5, fillColor: '#fff', fillOpacity: 1}).bindTooltip(n, {permanent: true, direction: 'right'}).addTo(map);
 document.getElementById('key').innerHTML = D.classes.map(c => `<span><i class="sw" style="background:${COL[c]}"></i>${c}</span>`).join('');
 
-let profile = 'balanced', sel = null, layer = null;
+let profile = 'middle', sel = null, layer = null;
 const pb = document.getElementById('pbtns');
 for (const p of D.profiles) {
   const b = document.createElement('button'); b.textContent = p; b.dataset.p = p;

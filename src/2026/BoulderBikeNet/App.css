@@ -1250,3 +1250,112 @@ b.bbn-green {
 .bbn-maplegend.beside {
   left: calc(12px + 340px + 12px);
 }
+
+/* Comfort: one row on the route card once a route is plotted, fixed stops calmest → fastest */
+.bbn-comfort {
+  margin: 12px 0 4px;
+  padding-left: 30px;
+}
+
+.bbn-comfort-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bbn-comfort-read {
+  font-weight: 400;
+  color: var(--bbn-ink);
+}
+
+.bbn-comfort-read.peek {
+  color: var(--bbn-muted);
+}
+
+.bbn-comfort-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.bbn-comfort-end {
+  font-size: 11px;
+  color: var(--bbn-muted);
+}
+
+.bbn-comfort-track {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  height: 36px;
+  cursor: pointer;
+  touch-action: none; /* a drag along the track picks stops; it doesn't scroll the sheet */
+  user-select: none;
+}
+
+.bbn-comfort-track.dragging {
+  cursor: grabbing;
+}
+
+/* Line from the first stop's centre to the last's: n equal columns, so inset half a column */
+.bbn-comfort-line {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: var(--bbn-line);
+  pointer-events: none;
+}
+
+/* Each stop owns an equal column of the track: the whole track is a hit area */
+.bbn-comfort-stop {
+  position: relative;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+/* Stop: hollow dot; .on: the thumb */
+.bbn-comfort-stop i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #b4b4ba;
+  box-sizing: border-box;
+  transition: transform 0.12s;
+}
+
+.bbn-comfort-stop.on i {
+  width: 20px;
+  height: 20px;
+  background: var(--bbn-ink);
+  border: 4px solid #fff;
+  box-shadow: 0 0 0 1.5px var(--bbn-ink), 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.bbn-comfort-track:not(.dragging) .bbn-comfort-stop:hover:not(.on) i {
+  transform: scale(1.4);
+  border-color: var(--bbn-muted);
+}
+
+.bbn-comfort-stop:focus-visible {
+  outline: 2px solid var(--bbn-link);
+  outline-offset: -2px;
+  border-radius: 6px;
+}

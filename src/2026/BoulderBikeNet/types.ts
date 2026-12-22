@@ -36,7 +36,9 @@ export interface NetworkData {
 }
 
 export type BikeClass = "protected" | "shared path/sidewalk" | "painted" | "quiet street" | "busy street" | "path/sidewalk (untagged)" | "dismount";
-export type ProfileId = "direct" | "balanced" | "cautious";
+/** Comfort stops, fastest to calmest; each has its cost table in graph.json (route_test.PROFILES). */
+export type ProfileId = "fastest" | "faster" | "middle" | "calmer" | "calmest";
+export const COMFORT: ProfileId[] = ["fastest", "faster", "middle", "calmer", "calmest"];
 
 export interface GraphData {
   xy: number[]; // node x,y in micro-degrees
