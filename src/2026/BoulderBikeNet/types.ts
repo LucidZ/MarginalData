@@ -36,13 +36,13 @@ export interface NetworkData {
 }
 
 export type BikeClass = "protected" | "shared path/sidewalk" | "painted" | "quiet street" | "busy street" | "path/sidewalk (untagged)" | "dismount";
-/** Comfort stops, fastest to calmest; each has its cost table in graph.json (route_test.PROFILES). */
+/** Rider preference stops, fastest to calmest; each has its cost table in graph.json (route_test.LADDER). */
 export type ProfileId = "fastest" | "faster" | "middle" | "calmer" | "calmest";
-export const COMFORT: ProfileId[] = ["fastest", "faster", "middle", "calmer", "calmest"];
+export const PREFERENCES: ProfileId[] = ["fastest", "faster", "middle", "calmer", "calmest"];
 
 export interface GraphData {
   xy: number[]; // node x,y in micro-degrees
-  e: number[]; // 5 per edge: a, b, length*10, flags (class | arterial<<3 | oneway<<4 | mixed<<6), name index
+  e: number[]; // 5 per edge: a, b, length*10, flags (class | arterial<<3 | oneway<<4 | mixed<<6 | fast<<7 | shared<<8), name index
   so: number[]; // shape offsets per edge
   sp: number[]; // interior shape points, micro-degrees, oriented a -> b
   names: string[];

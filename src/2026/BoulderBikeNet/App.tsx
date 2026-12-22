@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useJsonData } from "../../hooks/useJsonData";
-import { COMFORT, DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type ToolId } from "./types";
+import { PREFERENCES, DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type ToolId } from "./types";
 import { BikeGraph, type LatLng } from "./routing";
 import { type PegSnap, useStreetViewPeg } from "./streetViewPeg";
 import {
@@ -62,7 +62,7 @@ const PHONE = "(max-width: 760px)";
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Today's route has to leave the planned one for about a block before the legend names its dashed line
 const TODAY_OFF_MIN_M = 200;
-const COMFORT_KEY = "bbn-comfort";
+const PREF_KEY = "bbn-comfort";
 function useMedia(q: string) {
   const [on, setOn] = useState(() => window.matchMedia(q).matches);
   useEffect(() => {
@@ -191,14 +191,14 @@ export default function App() {
   const [vias, setVias] = useState<LatLng[]>([]);
   const [labels, setLabels] = useState<[string, string]>(["", ""]);
   const [locateMsg, setLocateMsg] = useState("");
-  // Comfort level: a setting, kept between visits
+  // Rider preference: a setting, kept between visits (key predates the rename)
   const [profile, setProfile] = useState<ProfileId>(() => {
-    const v = typeof localStorage !== "undefined" ? localStorage.getItem(COMFORT_KEY) : null;
-    return COMFORT.includes(v as ProfileId) ? (v as ProfileId) : "middle";
+    const v = typeof localStorage !== "undefined" ? localStorage.getItem(PREF_KEY) : null;
+    return PREFERENCES.includes(v as ProfileId) ? (v as ProfileId) : "middle";
   });
   useEffect(() => {
     try {
-      localStorage.setItem(COMFORT_KEY, profile);
+      localStorage.setItem(PREF_KEY, profile);
     } catch {
       /* private mode: the level just isn't remembered */
     }

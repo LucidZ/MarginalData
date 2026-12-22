@@ -1251,13 +1251,13 @@ b.bbn-green {
   left: calc(12px + 340px + 12px);
 }
 
-/* Comfort: one row on the route card once a route is plotted, fixed stops calmest → fastest */
-.bbn-comfort {
+/* Rider preference: one row on the route card once a route is plotted, fixed stops calmest → fastest */
+.bbn-pref {
   margin: 12px 0 4px;
   padding-left: 30px;
 }
 
-.bbn-comfort-head {
+.bbn-pref-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -1266,28 +1266,28 @@ b.bbn-green {
   font-weight: 600;
 }
 
-.bbn-comfort-read {
+.bbn-pref-read {
   font-weight: 400;
   color: var(--bbn-ink);
 }
 
-.bbn-comfort-read.peek {
+.bbn-pref-read.peek {
   color: var(--bbn-muted);
 }
 
-.bbn-comfort-row {
+.bbn-pref-row {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-top: 4px;
 }
 
-.bbn-comfort-end {
+.bbn-pref-end {
   font-size: 11px;
   color: var(--bbn-muted);
 }
 
-.bbn-comfort-track {
+.bbn-pref-track {
   position: relative;
   flex: 1;
   display: flex;
@@ -1298,12 +1298,12 @@ b.bbn-green {
   user-select: none;
 }
 
-.bbn-comfort-track.dragging {
+.bbn-pref-track.dragging {
   cursor: grabbing;
 }
 
 /* Line from the first stop's centre to the last's: n equal columns, so inset half a column */
-.bbn-comfort-line {
+.bbn-pref-line {
   position: absolute;
   left: 10%;
   right: 10%;
@@ -1316,7 +1316,7 @@ b.bbn-green {
 }
 
 /* Each stop owns an equal column of the track: the whole track is a hit area */
-.bbn-comfort-stop {
+.bbn-pref-stop {
   position: relative;
   flex: 1;
   padding: 0;
@@ -1330,7 +1330,7 @@ b.bbn-green {
 }
 
 /* Stop: hollow dot; .on: the thumb */
-.bbn-comfort-stop i {
+.bbn-pref-stop i {
   display: block;
   width: 10px;
   height: 10px;
@@ -1341,7 +1341,7 @@ b.bbn-green {
   transition: transform 0.12s;
 }
 
-.bbn-comfort-stop.on i {
+.bbn-pref-stop.on i {
   width: 20px;
   height: 20px;
   background: var(--bbn-ink);
@@ -1349,12 +1349,12 @@ b.bbn-green {
   box-shadow: 0 0 0 1.5px var(--bbn-ink), 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
-.bbn-comfort-track:not(.dragging) .bbn-comfort-stop:hover:not(.on) i {
+.bbn-pref-track:not(.dragging) .bbn-pref-stop:hover:not(.on) i {
   transform: scale(1.4);
   border-color: var(--bbn-muted);
 }
 
-.bbn-comfort-stop:focus-visible {
+.bbn-pref-stop:focus-visible {
   outline: 2px solid var(--bbn-link);
   outline-offset: -2px;
   border-radius: 6px;

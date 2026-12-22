@@ -42,6 +42,7 @@ export class BikeGraph {
   private EART: Uint8Array;
   readonly EMIXED: Uint8Array;
   private EFAST: Uint8Array; // trunk road, no lane, 45 mph+: drawn as busy street, priced as "fast street"
+  private ESHARED: Uint8Array; // protected path shared with people on foot: drawn as protected, priced as "multi-use path"
   private ENAME: Int32Array;
   private deg: Int32Array;
   private ADJ: Int32Array;
@@ -70,6 +71,7 @@ export class BikeGraph {
     this.EART = new Uint8Array(E);
     this.EMIXED = new Uint8Array(E);
     this.EFAST = new Uint8Array(E);
+    this.ESHARED = new Uint8Array(E);
     this.ENAME = new Int32Array(E);
     const deg = (this.deg = new Int32Array(N + 1));
     const ow = new Uint8Array(E);
@@ -82,6 +84,7 @@ export class BikeGraph {
       this.EART[k] = (f >> 3) & 1;
       this.EMIXED[k] = (f >> 6) & 1;
       this.EFAST[k] = (f >> 7) & 1;
+      this.ESHARED[k] = (f >> 8) & 1;
       this.ENAME[k] = D.e[5 * k + 4];
       ow[k] = (f >> 4) & 3; // 1: a->b only, 2: b->a only
       if (ow[k] !== 2) deg[a + 1]++;
@@ -94,12 +97,13 @@ export class BikeGraph {
       if (ow[k] !== 2) this.ADJ[fill[this.EA[k]]++] = k;
       if (ow[k] !== 1) this.ADJ[fill[this.EB[k]]++] = -k - 1;
     }
-    // One cost table per comfort stop (route_test.PROFILES: friction + level × exposure to cars)
+    // One cost table per rider preference stop (route_test.LADDER)
     for (const p of Object.keys(D.profiles)) {
       const m = D.profiles[p as ProfileId], c = new Float64Array(E);
       for (let k = 0; k < E; k++) {
         let cls: string = D.classes[this.ECLS[k]];
-        if (cls === "painted" && this.EART[k]) cls = "arterial_painted";
+        if (cls === "protected" && this.ESHARED[k]) cls = "multi-use path";
+        else if (cls === "painted" && this.EART[k]) cls = "arterial_painted";
         else if (this.EFAST[k]) cls = "fast street";
         c[k] = this.ELEN[k] * m[cls];
       }

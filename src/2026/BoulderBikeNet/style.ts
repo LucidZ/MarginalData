@@ -79,32 +79,28 @@ export const NEW_LINK_LABEL = `New protected link (${PLAN_NAME})`;
 
 export const CRASH_COLOR = "#c2255c";
 
-// Comfort stops: `short` is the comfort row's readout. Costs: route_test.PROFILES
-export const PROFILES: Record<ProfileId, { name: string; short: string; desc: string }> = {
+// Rider preference stops: `name` is the row's readout, `desc` the Options sentence. Costs: route_test.LADDER
+export const PREFERENCE_LABEL = "Rider preference";
+export const PROFILES: Record<ProfileId, { name: string; desc: string }> = {
   fastest: {
-    name: "Fastest",
-    short: "Near-shortest, any street",
-    desc: "Close to the shortest route: a busy street without a lane counts as 1.1× its length. Takes painted lanes over sidewalks.",
+    name: "Any street",
+    desc: "The most direct route, on busy streets without a bike lane if that's shorter.",
   },
   faster: {
-    name: "Faster",
-    short: "Busy streets if it saves a lot",
-    desc: "A busy street without a lane counts as 1.75× its length, a painted lane on a big street 1.2×.",
+    name: "Bike lanes",
+    desc: "Any street with a bike lane, big or small; busy streets without one only when there's no other way.",
   },
   middle: {
-    name: "Middle",
-    short: "Avoids busy streets",
-    desc: "A busy street without a lane counts as 2.75× its length; a painted lane on a big street 1.5×, so sidewalks open to bikes (1.25×) win there.",
+    name: "Quiet streets",
+    desc: "Quiet streets and paths; skips busy roads even where they have a painted lane.",
   },
   calmer: {
-    name: "Calmer",
-    short: "Paths and calm streets",
-    desc: "A busy street without a lane counts as 4.25× its length; sidewalks open to bikes beat painted lanes.",
+    name: "Paths first",
+    desc: "Bike paths wherever they reach, with quiet streets only to connect them.",
   },
   calmest: {
-    name: "Calmest",
-    short: "Away from cars, even if longer",
-    desc: "A busy street without a lane counts as 6× its length; quiet streets and sidewalks open to bikes count the same.",
+    name: "Paths at all costs",
+    desc: "Stays on paths even when that means a much longer ride, as you might with kids.",
   },
 };
 

@@ -25,7 +25,8 @@ longer exported.
 | 3. Link order | Authors' default `largest_to_closest`. |
 | 4. Motorways | In Fix's and Link's street networks (Fix: CARPBI filter; Link: osmnx `all_public`, steps included). |
 | 5. Class label | "Sidewalk or path open to bikes" (was "Sidewalk, bikes allowed"). |
-| Sidewalk route preference | Removed; folded into the comfort ladder (2026-12-22): sidewalks open to bikes cost 1.25× at every stop (friction), painted lanes get dearer toward Calmest, so a route moves lane → sidewalk once and never back. |
+| Sidewalk route preference | Removed; folded into the rider preference ladder (2026-12-22): sidewalks open to bikes cost 1.3× at Any street falling to 1.0× at Paths at all costs, while painted lanes get dearer, so a route moves lane → sidewalk once and never back. |
+| Multi-use paths (routing only) | Protected paths shared with people on foot (any cycleway/path unless OSM says foot=no or segregated=yes: 87% of protected length) stay protected on the map and in every count, but cost 1.1× at Any street falling to 1.0× at Paths first, so quick riders take a painted lane running beside one (30th St). Flag = bit 8 of graph.json edge flags (`route_test.shared_with_foot`). A cycleway with no foot tag counts as shared. |
 
 Departures that remain, all forced or tiny:
 
@@ -131,7 +132,7 @@ its own streets. [code `run_bikenetkit.py:60-77`]
 | Today → plan "connected" (43% → 70%) | Protected class only, union-find on our routing graph | Same classes, but our own metric; Link's own number for today is 39.6% | [code `routing.ts:255`] |
 | Green plan on a ride | Tool picks matched to our edges: ≥70% of an edge within 8 m | Approximation; 8 of 783 picks match no edge | [code `export_site_data.py:268`, measured at export] |
 | Sidewalk preference (Road / Sidewalk) | Route cost only | Tools never see it | [code `routing.ts:97`] |
-| Comfort ladder (5 stops, fastest → calmest; replaced direct / balanced / cautious 2026-12-22) | Our own cost multipliers: friction + level × exposure to cars, LTS-ordered | BikeNetKit has no router: entirely ours | [code `route_test.py` FRICTION/EXPOSURE/LEVELS] |
+| Rider preference (5 stops: Any street, Bike lanes, Quiet streets, Paths first, Paths at all costs; replaced direct / balanced / cautious, then a one-dial formula, 2026-12-22) | Our own cost multipliers, one column per stop from a rule of thumb; more stressful classes rise at least as much as calmer ones each step (asserted) | BikeNetKit has no router: entirely ours. "Big street" (primary–tertiary, trunk) stands in for busy/fast: OSM rarely has speed limits | [code `route_test.py` LADDER/STRESS] |
 | Budgets: Grow 20 mi, Fix 50, Link all | Presentation choices | — | [code] |
 
 ---

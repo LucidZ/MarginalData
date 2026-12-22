@@ -1,6 +1,6 @@
 // Fixture rides for the BikeNet checks. The page has no example rides: these are plotted through
 // window.__bbn (dev builds only). Rides the plan changes a lot; notes = protected share today -> plan
-// (middle comfort, 20 mi).
+// (middle rider preference, 20 mi).
 export const RIDES = [
   { a: "Near 2755 15th Street", b: "Boulder High School", la: [40.02638, -105.27693], lb: [40.01344, -105.27581] }, // 6% -> 73%
   { a: "Near 2170 Floral Drive", b: "Centennial Middle School", la: [40.03026, -105.26853], lb: [40.04522, -105.26705] }, // 0% -> 72%
