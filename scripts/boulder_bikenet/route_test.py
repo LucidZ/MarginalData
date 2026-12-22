@@ -60,13 +60,14 @@ WALK_HW = {"footway", "pedestrian"}
 # "direct" is near-shortest: the small penalties only break near-ties, so a side path running
 # next to a busy road wins over the road (pure distance picked the road on a few meters of
 # mapping noise; the x1.1 weights add at most 70 m / 1.5% on the test pairs). A sidewalk or walking
-# path where bikes are allowed costs the same as a bike path (Lucas: protected, if a little funky);
-# it is its own class so the route breakdown can tell them apart. "dismount" (no riding, walk the
+# path where bikes are allowed is protected by BikeNetKit's definition but slower and less visible, so
+# each style prices it (2026-12-22, replacing a separate road/sidewalk preference): Cautious like a bike
+# path (away from cars first), Balanced like an untagged path (only to get through), Direct near length. "dismount" (no riding, walk the
 # bike) costs about walking pace against riding, 5 vs 16 km/h: used to bridge a gap, not sought out.
 PROFILES = {
-    "direct": {"protected": 1, "shared path/sidewalk": 1, "painted": 1.02, "arterial_painted": 1.05, "quiet street": 1.03,
+    "direct": {"protected": 1, "shared path/sidewalk": 1.05, "painted": 1.02, "arterial_painted": 1.05, "quiet street": 1.03,
                "busy street": 1.1, "path/sidewalk (untagged)": 1.05, "dismount": 3.5, "fast street": 2},
-    "balanced": {"protected": 1, "shared path/sidewalk": 1, "painted": 1.2, "arterial_painted": 1.5, "quiet street": 1.3,
+    "balanced": {"protected": 1, "shared path/sidewalk": 1.6, "painted": 1.2, "arterial_painted": 1.5, "quiet street": 1.3,
                  "busy street": 3, "path/sidewalk (untagged)": 1.6, "dismount": 3.5, "fast street": 4},
     "cautious": {"protected": 1, "shared path/sidewalk": 1, "painted": 1.5, "arterial_painted": 2.2, "quiet street": 1.6,
                  "busy street": 6, "path/sidewalk (untagged)": 2.2, "dismount": 3.5, "fast street": 8},

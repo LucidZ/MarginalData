@@ -32,7 +32,7 @@ DIFFERS = {  # which tools actually differ from v1 in each version
 }
 FILES = {
     "fix": ("boulder-fixbikenet-gaps.gpkg", "Identified gaps"),
-    "link": ("boulder-linkbikenet-largest_to_second.gpkg", "Identified links"),
+    "link": ("boulder-linkbikenet-*.gpkg", "Identified links"),  # one strategy per run dir
     "grow": ("boulder-growbikenet-*-from_scratch.gpkg", "Grown bike network"),
     "grow_existing": ("boulder-growbikenet-*-from_bikenw.gpkg", "Grown bike network"),
 }

@@ -1,4 +1,4 @@
-import type { BikeClass, ProfileId, SidewalkPref, ToolId, ToolProps } from "./types";
+import type { BikeClass, ProfileId, ToolId, ToolProps } from "./types";
 
 export const CLASS_COLOR: Record<BikeClass, string> = {
   protected: "#1f4e9c", // darker than the green so the two separate by lightness, not hue alone
@@ -12,7 +12,7 @@ export const CLASS_COLOR: Record<BikeClass, string> = {
 
 export const CLASS_LABEL: Record<BikeClass, string> = {
   protected: "Protected path / track",
-  "shared path/sidewalk": "Sidewalk, bikes allowed",
+  "shared path/sidewalk": "Sidewalk or path open to bikes",
   painted: "Painted bike lane",
   "quiet street": "Quiet street, no lane",
   "busy street": "Busy street, no lane",
@@ -77,7 +77,6 @@ const PLAN_VARIANT: Partial<Record<ToolId, string>> = { grow: "From scratch", fi
 export const planName = (tool: ToolId) => (PLAN_VARIANT[tool] ? `${PLAN_NAME} (${PLAN_VARIANT[tool]})` : PLAN_NAME);
 export const NEW_LINK_LABEL = `New protected link (${PLAN_NAME})`;
 
-export const ACCENT = "#e8590c"; // "new vs default"
 export const CRASH_COLOR = "#c2255c";
 
 export const PROFILES: Record<ProfileId, { name: string; short: string; desc: string }> = {
@@ -89,23 +88,12 @@ export const PROFILES: Record<ProfileId, { name: string; short: string; desc: st
   balanced: {
     name: "Balanced",
     short: "avoids busy streets",
-    desc: "A busy street without a lane counts as 3× its length; painted lanes and quiet streets cost a little extra.",
+    desc: "A busy street without a lane counts as 3× its length; painted lanes and quiet streets cost a little extra. Sidewalks only where they're the better way through.",
   },
   cautious: {
     name: "Cautious",
-    short: "protected first",
-    desc: "A busy street without a lane counts as 6× its length; stays on protected paths even for longer detours.",
-  },
-};
-
-export const SIDEWALK_PREFS: Record<SidewalkPref, { name: string; desc: string }> = {
-  road: {
-    name: "The road",
-    desc: "Bike lanes and quiet streets first. Sidewalks are used only where they're the better way through.",
-  },
-  sidewalk: {
-    name: "The sidewalk",
-    desc: "Sidewalks and walking paths where bikes are allowed count like a bike path: off the road, but slower, with people on foot.",
+    short: "away from cars",
+    desc: "A busy street without a lane counts as 6× its length; takes protected paths and sidewalks open to bikes even for longer detours.",
   },
 };
 

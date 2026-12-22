@@ -1,7 +1,7 @@
 // Client-side bike routing on the packed street graph (graph.json). Ported from the
 // commute prototype in scripts/boulder_bikenet/build_commute_proto.py; results match
 // route_test.py. Nothing leaves the browser.
-import type { BikeClass, GraphData, ProfileId, SidewalkPref } from "./types";
+import type { BikeClass, GraphData, ProfileId } from "./types";
 
 const LAT0 = 40.015;
 const MX = 111320 * Math.cos((LAT0 * Math.PI) / 180);
@@ -94,20 +94,17 @@ export class BikeGraph {
       if (ow[k] !== 2) this.ADJ[fill[this.EA[k]]++] = k;
       if (ow[k] !== 1) this.ADJ[fill[this.EB[k]]++] = -k - 1;
     }
-    // Sidewalks / walking paths where bikes are allowed: a rider preference. "road" prices them
-    // like an untagged path (used to get through, not sought out); "sidewalk" like a bike path.
+    // Each route style prices sidewalks and paths shared with people walking itself (route_test.PROFILES):
+    // Cautious like a bike path, Balanced only to get through, Direct near length
     for (const p of Object.keys(D.profiles)) {
-      for (const pref of ["road", "sidewalk"] as SidewalkPref[]) {
-        const m = D.profiles[p as ProfileId], c = new Float64Array(E);
-        for (let k = 0; k < E; k++) {
-          let cls: string = D.classes[this.ECLS[k]];
-          if (cls === "painted" && this.EART[k]) cls = "arterial_painted";
-          else if (this.EFAST[k]) cls = "fast street";
-          else if (cls === "shared path/sidewalk" && pref === "road") cls = "path/sidewalk (untagged)";
-          c[k] = this.ELEN[k] * m[cls];
-        }
-        this.costs[`${p}|${pref}`] = c;
+      const m = D.profiles[p as ProfileId], c = new Float64Array(E);
+      for (let k = 0; k < E; k++) {
+        let cls: string = D.classes[this.ECLS[k]];
+        if (cls === "painted" && this.EART[k]) cls = "arterial_painted";
+        else if (this.EFAST[k]) cls = "fast street";
+        c[k] = this.ELEN[k] * m[cls];
       }
+      this.costs[p] = c;
     }
     for (let i = 0; i < N; i++) {
       const key = this.cellKey(Math.floor(this.X[i] / CELL), Math.floor(this.Y[i] / CELL));
@@ -234,8 +231,8 @@ export class BikeGraph {
 
   /** Edge costs for a profile, with the plan's edges priced as protected (never dearer than today,
    * so adding to a plan can only lower a route's cost). */
-  private costFor(p: ProfileId, pref: SidewalkPref, plan?: PlanMask): Float64Array {
-    const base = this.costs[`${p}|${pref}`];
+  private costFor(p: ProfileId, plan?: PlanMask): Float64Array {
+    const base = this.costs[p];
     if (!plan) return base;
     const c = base.slice(), mult = this.D.profiles[p].protected;
     for (let k = 0; k < this.E; k++) if (plan[k]) c[k] = Math.min(c[k], this.ELEN[k] * mult);
@@ -253,13 +250,14 @@ export class BikeGraph {
    * network number. Union-find over the street graph's edges, so today and the plan use one method.
    * (On this graph today is ~43%; network.json's link_base 39.6% comes from LinkBikeNet's own network.) */
   connectedShare(plan?: PlanMask): number {
-    const P = this.D.classes.indexOf("protected"), parent = new Int32Array(this.N);
+    // Protected as BikeNetKit counts it: bike paths plus sidewalks and paths open to bikes
+    const P = this.D.classes.indexOf("protected"), S = this.D.classes.indexOf("shared path/sidewalk"), parent = new Int32Array(this.N);
     for (let i = 0; i < this.N; i++) parent[i] = i;
     const find = (x: number) => {
       while (parent[x] !== x) x = parent[x] = parent[parent[x]];
       return x;
     };
-    const on = (k: number) => this.ECLS[k] === P || !!plan?.[k];
+    const on = (k: number) => this.ECLS[k] === P || this.ECLS[k] === S || !!plan?.[k];
     let total = 0;
     for (let k = 0; k < this.E; k++) if (on(k)) parent[find(this.EA[k])] = find(this.EB[k]);
     const size = new Map<number, number>();
@@ -272,21 +270,21 @@ export class BikeGraph {
     return total ? Math.max(...size.values()) / total : 0;
   }
 
-  route(a: LatLng, b: LatLng, pref: SidewalkPref, plan?: PlanMask): Routes | null {
-    return this.routeVia([a, b], pref, plan);
+  route(a: LatLng, b: LatLng, plan?: PlanMask): Routes | null {
+    return this.routeVia([a, b], plan);
   }
 
   /** A ride through every point in order: each leg routed on its own, joined per profile (steps
    * concatenated, metres and cost summed). Today and the plan go through the same points, so their
    * comparison stays fair leg by leg. A profile that can't make every leg is left out. */
-  routeVia(points: LatLng[], pref: SidewalkPref, plan?: PlanMask): Routes | null {
+  routeVia(points: LatLng[], plan?: PlanMask): Routes | null {
     const stops = points.map((p) => this.snap(p));
     if (stops.some((n) => n < 0)) return null;
     const s = stops[0], t = stops[stops.length - 1];
     if (stops.every((n) => n === s)) return null;
     const byProfile: Routes["byProfile"] = {};
     for (const p of Object.keys(this.D.profiles) as ProfileId[]) {
-      const cost = this.costFor(p, pref, plan), steps: number[] = [], legs: number[] = [];
+      const cost = this.costFor(p, plan), steps: number[] = [], legs: number[] = [];
       let total = 0, ok = true;
       for (let i = 0; i + 1 < stops.length && ok; i++) {
         legs.push(steps.length);
@@ -327,12 +325,12 @@ export class BikeGraph {
   /** Smallest k such that building the first k recommendations lowers the route's cost (every leg) by
    * more than `minGain` (fraction), or null if even all of them don't. Route cost only falls as
    * recommendations are added, so a binary search over k is enough. */
-  improvesAt(routes: Routes, p: ProfileId, pref: SidewalkPref, recs: number[][], minGain = 0.005): number | null {
+  improvesAt(routes: Routes, p: ProfileId, recs: number[][], minGain = 0.005): number | null {
     const today = routes.byProfile[p];
     if (!today || !recs.length) return null;
     const target = today.cost * (1 - minGain);
     const costWith = (k: number) => {
-      const cost = this.costFor(p, pref, this.planMask(recs.slice(0, k))), S = routes.stops;
+      const cost = this.costFor(p, this.planMask(recs.slice(0, k))), S = routes.stops;
       let sum = 0;
       for (let i = 0; i + 1 < S.length; i++) if (S[i] !== S[i + 1]) sum += this.astar(S[i], S[i + 1], cost)?.cost ?? Infinity;
       return sum;

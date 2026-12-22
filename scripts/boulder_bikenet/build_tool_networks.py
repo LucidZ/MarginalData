@@ -3,6 +3,7 @@ tags. Built from the routing graph's classes (OSM only), so the tools, the map a
 agree on what counts.
 
 Baselines:
+    authors BikeNetKit's own definitions, from raw OSM (see authors()); the page default since 2026-12-22
     bike    bike facilities only: protected class (OSM cycleways, designated paths, protected lanes)
     shared  bike + sidewalks / walking paths where bikes are allowed ("shared path/sidewalk")
 
@@ -33,8 +34,9 @@ from shapely.geometry import LineString
 
 sys.path.insert(0, str(Path(__file__).parent))
 import route_test as rt  # noqa: E402
+from audit_osm_tagging import CYCLEWAY_COLS, categorize  # noqa: E402
 
-BASELINES = {"bike": {"protected"}, "shared": {"protected", "shared path/sidewalk"}}
+BASELINES = {"bike": {"protected"}, "shared": {"protected", "shared path/sidewalk"}, "authors": {"protected"}}
 # bikenetlib's CARPBI_NETWORK_CUSTOM_FILTER, car part
 CAR_HW = {"motorway", "trunk", "primary", "secondary", "tertiary", "residential", "motorway_link", "trunk_link",
           "primary_link", "secondary_link", "tertiary_link", "service", "unclassified", "living_street"}
@@ -95,7 +97,7 @@ def main(work, data_dir):
     boundary = gpd.read_file(fix, layer="City boundary").to_crs(4326).union_all()
     h = undirected(g, boundary)
     h = h.subgraph(max(nx.connected_components(h), key=len)).copy()
-    for base in BASELINES:
+    for base in ("bike", "shared"):
         out = data_dir / "networks" / base
         edges = lambda keep: h.edge_subgraph([e for e in h.edges(keys=True) if keep(h.edges[e])]).copy()  # noqa: E731
         save(edges(lambda d: d["city"] and in_baseline(d, base)), out / "bike_network.gpkg")
@@ -105,6 +107,50 @@ def main(work, data_dir):
         for i, (_, _, d) in enumerate(link.edges(data=True)):
             d["cycleway"] = f"e{i}"
         save(link, out / "link_streets.gpkg")
+    authors(work, data_dir, boundary)
+
+
+# osmnx network_type="all_public" (LinkBikeNet's own download), on top of what osm_extract's "all" drops
+NOT_PUBLIC_HW = {"bus_guideway", "corridor", "elevator", "escalator"}
+
+
+def authors(work, data_dir, boundary):
+    """The "authors" baseline (page default since 2026-12-22): the tools' inputs as BikeNetKit's own
+    downloads would make them, from the raw OSM graph, with none of our routing rules.
+        protected     bikenetlib's PBI filter, tested per way (audit_osm_tagging.categorize mirrors it)
+        Fix streets   bikenetlib's CARPBI filter (car roads incl. motorways, plus protected), largest piece
+        Link streets  osmnx "all_public" (every public way, steps and motorways included), every piece
+        Grow          protected ways in the Fix graph's piece (Grow's download is CARPBI, retain_all=False)
+        Link protected  every protected way in the city (Link's download keeps every piece), minus pieces
+                      no street in the city reaches (they crash Link's default order)
+    Not reproduced: CARPBI's motor_vehicle/motorcar!=no (the graph cache doesn't keep those tags)."""
+    raw = rt.load_graph(work, work / "routing")
+    for _, _, d in raw.edges(data=True):
+        row = {k: rt.first(d.get(k)) for k in ["highway", "bicycle", "access", "cyclestreet", "bicycle_road"] + CYCLEWAY_COLS}
+        d["cls"] = "protected" if categorize(row) == "protected (counted)" else "other"
+    h = undirected(raw, boundary)
+    city = lambda keep: h.edge_subgraph([e for e in h.edges(keys=True) if h.edges[e]["city"] and keep(h.edges[e])]).copy()  # noqa: E731
+    out = data_dir / "networks" / "authors"
+    fix = city(lambda d: d["car"] or in_baseline(d, "authors"))
+    fix = fix.subgraph(max(nx.connected_components(fix), key=len)).copy()
+    save(fix.edge_subgraph([e for e in fix.edges(keys=True) if in_baseline(fix.edges[e], "authors")]), out / "bike_network.gpkg")
+    save(tagged(fix, "authors"), out / "fix_streets.gpkg")
+    save(city(lambda d: in_baseline(d, "authors")), out / "protected_map.gpkg")  # every piece, for the page's map
+    link = city(lambda d: rt.first(d.get("highway")) not in NOT_PUBLIC_HW and d.get("service") != "private"
+                and d.get("access") != "private")
+    # Link keeps every piece, except pieces no street inside the city reaches: on those its default
+    # order crashes (linkbikenet utils.get_underway_connections, path None) instead of dropping them
+    # as its "Completely disconnected - remove it" branch does for pieces with no candidates
+    main = max(nx.connected_components(link), key=len)
+    lb = link.edge_subgraph([e for e in link.edges(keys=True) if in_baseline(link.edges[e], "authors")])
+    km = lambda g: sum(d["length"] for _, _, d in g.edges(data=True)) / 1000  # noqa: E731
+    reach = lb.edge_subgraph([e for e in lb.edges(keys=True) if e[0] in main])
+    print(f"authors: Link drops {km(lb) - km(reach):.1f} km of protected path no street in the city reaches")
+    save(reach, out / "link_bike_network.gpkg")
+    link = tagged(link, "authors")
+    for i, (_, _, d) in enumerate(link.edges(data=True)):
+        d["cycleway"] = f"e{i}"
+    save(link, out / "link_streets.gpkg")
 
 
 def tagged(streets, base):

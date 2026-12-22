@@ -1,10 +1,10 @@
 import type { RouteResult, Routes } from "./routing";
-import type { BikeClass, NetworkData, ProfileId, SidewalkPref, ToolProps } from "./types";
+import type { BikeClass, NetworkData, ProfileId, ToolProps } from "./types";
 import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { isGrow, type NetworkView } from "./networkLayers";
-import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, SIDEWALK_PREFS, NEW_LINK_LABEL, TOOL_PKG, fmtLen, planName, fmtMi, rideMin } from "./style";
+import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PROFILES, REC_COLOR, NEW_LINK_LABEL, TOOL_PKG, fmtLen, planName, fmtMi, rideMin } from "./style";
 import { useState, type Ref } from "react";
 import SearchBox from "./SearchBox";
 
@@ -43,8 +43,6 @@ interface Props {
   profile: ProfileId;
   plan: PlanInfo;
   setProfile: (p: ProfileId) => void;
-  sidewalkPref: SidewalkPref;
-  setSidewalkPref: (p: SidewalkPref) => void;
   fromRef?: Ref<HTMLDivElement>; // the From/To box (the phone sheet's peek height ends below it)
 }
 
@@ -71,7 +69,7 @@ export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] 
 
 /** Small print behind a row's ⓘ: only the classes that need explaining. */
 const NOTE: Partial<Record<BikeClass, string>> = {
-  "shared path/sidewalk": "Usually short bits: crosswalks, driveway crossings and sidewalk links between paths. Shared with people on foot, so expect to slow down.",
+  "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot, so expect to slow down. Cautious routes use them freely; Balanced only to get through.",
   "path/sidewalk (untagged)":
     "OpenStreetMap doesn't say whether bikes are allowed here.",
   dismount: "Dismount zones and no-bikes paths: walk your bike there.",
@@ -226,7 +224,7 @@ function Headline({ plan, T, gains }: { plan: PlanInfo; T?: RouteResult; gains: 
 
 export default function RoutePanel(props: Props) {
   const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, profile, plan, fromRef } = props;
-  // Ride options (route style, sidewalks), opened in place from the From/To row once there's a ride
+  // Ride options (route style), opened in place from the From/To row once there's a ride
   const [opts, setOpts] = useState(false);
   const R = routes?.byProfile[profile];
   const T = plan.today?.byProfile[profile];
@@ -265,7 +263,7 @@ export default function RoutePanel(props: Props) {
       </div>
       {both && opts && (
         <div className="bbn-opts">
-          <RouteOptions routes={routes} profile={profile} setProfile={props.setProfile} sidewalkPref={props.sidewalkPref} setSidewalkPref={props.setSidewalkPref} />
+          <RouteOptions routes={routes} profile={profile} setProfile={props.setProfile} />
           <button className="bbn-link bbn-small" onClick={() => setOpts(false)}>Done</button>
         </div>
       )}
@@ -291,12 +289,10 @@ interface OptionsProps {
   routes: Routes | null;
   profile: ProfileId;
   setProfile: (p: ProfileId) => void;
-  sidewalkPref: SidewalkPref;
-  setSidewalkPref: (p: SidewalkPref) => void;
 }
 
-/** Ride options: how the route is chosen (style, sidewalks) and the styles side by side. */
-export function RouteOptions({ routes, profile, setProfile, sidewalkPref, setSidewalkPref }: OptionsProps) {
+/** Ride options: how the route is chosen (style, which also sets how sidewalks are used) and the styles side by side. */
+export function RouteOptions({ routes, profile, setProfile }: OptionsProps) {
   const R = routes?.byProfile[profile];
   const direct = routes?.byProfile.direct;
   // Other styles that find exactly this route
@@ -341,15 +337,6 @@ export function RouteOptions({ routes, profile, setProfile, sidewalkPref, setSid
           </tbody>
         </table>
       )}
-      <h2>Where bikes may use the sidewalk, prefer</h2>
-      <div className="bbn-seg">
-        {(Object.keys(SIDEWALK_PREFS) as SidewalkPref[]).map((p) => (
-          <button key={p} className={p === sidewalkPref ? "on" : ""} onClick={() => setSidewalkPref(p)}>
-            {SIDEWALK_PREFS[p].name}
-          </button>
-        ))}
-      </div>
-      <p className="bbn-muted">{SIDEWALK_PREFS[sidewalkPref].desc}</p>
     </>
   );
 }

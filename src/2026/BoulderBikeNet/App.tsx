@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useJsonData } from "../../hooks/useJsonData";
-import { DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type SidewalkPref, type ToolId } from "./types";
+import { DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type ToolId } from "./types";
 import { BikeGraph, type LatLng } from "./routing";
 import { type PegSnap, useStreetViewPeg } from "./streetViewPeg";
 import {
@@ -76,7 +76,6 @@ function useMedia(q: string) {
 const INITIAL_VIEW: NetworkView = {
   version: DEFAULT_VERSION,
   tool: DEFAULT_TOOL,
-  diff: true,
   mi: EXPLAIN_MI,
   layers: { protected: true, painted: false, crashes: false },
 };
@@ -193,7 +192,6 @@ export default function App() {
   const [locateMsg, setLocateMsg] = useState("");
   const [profile, setProfile] = useState<ProfileId>("balanced");
   // Dashed line on the map: with the plan, today's route where it differs; on today's network, none
-  const [sidewalkPref, setSidewalkPref] = useState<SidewalkPref>("road");
   // The Today / plan switch, page-wide: Today hides the green suggestions and routes on today's network
   const [planOn, setPlanOn] = useState(true);
   const [explaining, setExplaining] = useState<ExplainStep | null>(null); // a method's "how it works" card
@@ -232,7 +230,7 @@ export default function App() {
     };
   }, [graph]);
   const ride = useMemo(() => (pins[0] && pins[1] ? [pins[0], ...vias, pins[1]] : null), [pins, vias]);
-  const today = useMemo(() => (graph && ride ? graph.routeVia(ride, sidewalkPref) : null), [graph, ride, sidewalkPref]);
+  const today = useMemo(() => (graph && ride ? graph.routeVia(ride) : null), [graph, ride]);
 
   // "With BikeNetKit's plan": the network view's recommendations become protected edges
   const planOnRoute = planOn && !!graph && !!data;
@@ -241,15 +239,15 @@ export default function App() {
   const recEdges = useMemo(() => (graph ? allRecs.map((p) => graph.D.plan?.[p.g] ?? []) : []), [graph, allRecs]);
   // The planned ride is routed even while the map shows today's, so the ride card can show both
   const planMask = useMemo(() => (graph && data ? graph.planMask(recEdges.slice(0, inPlan)) : undefined), [graph, data, recEdges, inPlan]);
-  const planned = useMemo(() => (graph && planMask && ride ? graph.routeVia(ride, sidewalkPref, planMask) : null), [graph, planMask, ride, sidewalkPref]);
+  const planned = useMemo(() => (graph && planMask && ride ? graph.routeVia(ride, planMask) : null), [graph, planMask, ride]);
   const mask = planOnRoute ? planMask : undefined;
   // The switch's network number: how much of the protected network joins up, today and with the plan
   const todayShare = useMemo(() => (graph ? graph.connectedShare() : null), [graph]);
   const planShare = useMemo(() => (graph && planMask ? graph.connectedShare(planMask) : null), [graph, planMask]);
   const routes = mask ? planned : today;
   const firstK = useMemo(
-    () => (planOnRoute && graph && today ? graph.improvesAt(today, profile, sidewalkPref, recEdges) : null),
-    [planOnRoute, graph, today, profile, sidewalkPref, recEdges],
+    () => (planOnRoute && graph && today ? graph.improvesAt(today, profile, recEdges) : null),
+    [planOnRoute, graph, today, profile, recEdges],
   );
   // How far today's route strays from the planned one: the dashed line only shows where it does
   const todayOff = useMemo(() => {
@@ -612,6 +610,11 @@ export default function App() {
         <i className="bbn-sw" style={{ background: CLASS_COLOR.protected }} />
         Protected paths today
       </label>
+      {/* BikeNetKit counts these as protected too; the lighter shade says they're shared with people walking */}
+      <div className={`bbn-check bbn-maplegend-sub${view.layers.protected ? "" : " off"}`}>
+        <i className="bbn-sw" style={{ background: CLASS_COLOR["shared path/sidewalk"] }} />
+        <span>{CLASS_LABEL["shared path/sidewalk"]}</span>
+      </div>
       <label className="bbn-check">
         <input type="checkbox" checked={view.layers.painted} onChange={(e) => setLayer("painted", e.target.checked)} />
         <i className="bbn-sw bbn-sw-thin" style={{ background: CLASS_COLOR.painted }} />
@@ -736,8 +739,6 @@ export default function App() {
                 locateMsg={locateMsg}
                 profile={profile}
                 setProfile={setProfile}
-                sidewalkPref={sidewalkPref}
-                setSidewalkPref={setSidewalkPref}
                 fromRef={fromRef}
                 plan={{
                   on: planOn,

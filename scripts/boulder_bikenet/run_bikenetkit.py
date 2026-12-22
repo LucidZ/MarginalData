@@ -2,6 +2,8 @@
 Outputs land in ./results of the working directory.
 
 Runs (2026-11-19, see .claude/boulder-bikenet-spec.md) = what counts as protected x data:
+    authors         BikeNetKit's own definitions and defaults (page default since 2026-12-22;
+                    .claude/boulder-bikenet-assumptions-audit.md)
     bike            bike facilities only, no data
     bike_crashes    bike facilities only, bike crashes as point_data (Grow, Fix)
     shared          + sidewalks where bikes are allowed, no data
@@ -46,6 +48,8 @@ CRASH_RUNS = {"bike_crashes", "shared_crashes"}
 BIKE_NETWORK = f"networks/{BASELINE}/bike_network.gpkg"
 FIX_STREETS = f"networks/{BASELINE}/fix_streets.gpkg"
 LINK_STREETS = f"networks/{BASELINE}/link_streets.gpkg"
+# "authors": Link's own download keeps every piece of the protected network, Grow's only the main one
+LINK_BIKE = f"networks/{BASELINE}/link_bike_network.gpkg" if BASELINE == "authors" else BIKE_NETWORK
 
 for settings in (gbn.settings, fbn.settings, lbn.settings):
     settings.import_path = DATA_DIR
@@ -66,10 +70,10 @@ def run_grow_existing():
 
 def run_link():
     # 'largest_to_closest' (the default) crashed on the old OSM-tag networks (v0-v4) when a component
-    # had no street route to the main network; on these imported networks it runs (checked
-    # 2026-12-08: 80% after 138 links / 6.4 mi vs 17 / 8.5 mi here), but the page shows this one
-    return lbn.linkbikenet(CITY, city_id=CITY_ID, link_strategy="largest_to_second",
-                           import_files={"bike_network": BIKE_NETWORK, "street_network": LINK_STREETS})
+    # had no street route to the main network; on these imported networks it runs. The "authors" run
+    # (page default since 2026-12-22) uses it; the older runs keep 'largest_to_second'.
+    return lbn.linkbikenet(CITY, city_id=CITY_ID, link_strategy="largest_to_closest" if BASELINE == "authors" else "largest_to_second",
+                           import_files={"bike_network": LINK_BIKE, "street_network": LINK_STREETS})
 
 
 def run_fix():
@@ -82,6 +86,7 @@ TOOLS_BY_RUN = {
     "bike_crashes": ["fix", "grow_existing"],
     "shared": ["link", "grow_existing"],
     "shared_crashes": ["grow_existing"],
+    "authors": ["fix", "link", "grow_existing"],
 }
 TOOLS = {"grow_existing": run_grow_existing, "link": run_link, "fix": run_fix}
 

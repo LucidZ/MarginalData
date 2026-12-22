@@ -458,6 +458,23 @@ html.bbn-shell .site-footer {
   margin: 0;
 }
 
+/* Under "Protected paths today": the lighter shade of it (no checkbox of its own), indented one step further */
+.bbn-maplegend-sub {
+  display: flex;
+  align-items: center;
+  padding-left: 34px;
+  font-size: 0.92em;
+  cursor: default;
+}
+
+.bbn-maplegend-sub.off {
+  color: var(--bbn-muted);
+}
+
+.bbn-maplegend-sub.off .bbn-sw {
+  opacity: 0.4;
+}
+
 /* The plan row has no checkbox (the Today/Plan switch decides): indent it to line up with the swatches */
 .bbn-maplegend-plan {
   display: flex;

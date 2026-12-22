@@ -81,22 +81,24 @@ console.log("split:", (await page.locator(".bbn-split").innerText()).replace(/\s
 await page.screenshot({ path: `${out}/4d-route-plan-details.png` });
 await page.getByRole("radio", { name: /^Today/ }).click();
 const split = async () => (await page.locator(".bbn-split").innerText()).replace(/\s+/g, " ");
-console.log("  split (prefer road):", await split());
+console.log("  split (balanced):", await split());
 
 check(await page.getByRole("button", { name: "Settings" }).count() === 0, "no Settings button left");
-await page.getByRole("button", { name: /^Options/ }).click(); // route style, compare table and sidewalks, in place
+await page.getByRole("button", { name: /^Options/ }).click(); // route style + compare table, in place
 console.log("compare:", (await page.locator(".bbn-table tbody").innerText()).replace(/\s+/g, " "));
 await page.screenshot({ path: `${out}/4e-settings.png` });
-await page.getByRole("button", { name: "The sidewalk" }).click();
+check(await page.getByRole("button", { name: "The sidewalk" }).count() === 0, "sidewalk preference removed (folded into route style)");
+// Cautious takes sidewalks and paths open to bikes like bike paths; Balanced only to get through
+await page.getByRole("button", { name: /^Cautious/ }).click();
 await page.waitForTimeout(600);
 await page.getByRole("button", { name: "Done" }).click();
-console.log("  prefer sidewalk:", (await page.locator(".bbn-big").textContent()).trim(), "|", await split());
-const sidewalkInfo = page.locator(".bbn-split tr", { hasText: "Sidewalk or walking path" }).locator(".bbn-info");
+console.log("  cautious:", (await page.locator(".bbn-big").textContent()).trim(), "|", await split());
+const sidewalkInfo = page.locator(".bbn-split tr", { hasText: "Sidewalk or path open to bikes" }).locator(".bbn-info");
 if (await sidewalkInfo.count()) await sidewalkInfo.click();
 console.log("  sidewalk note:", await page.locator(".bbn-split-note").first().textContent().catch(() => "(none)"));
-await page.screenshot({ path: `${out}/4a-route-prefer-sidewalk.png` });
+await page.screenshot({ path: `${out}/4a-route-cautious.png` });
 await page.getByRole("button", { name: /^Options/ }).click();
-await page.getByRole("button", { name: "The road" }).click();
+await page.getByRole("button", { name: /^Balanced/ }).click();
 await page.getByRole("button", { name: /^Options/ }).click(); // closes them
 
 // Search: address in From, place name in To

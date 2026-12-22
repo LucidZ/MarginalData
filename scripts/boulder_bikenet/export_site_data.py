@@ -33,33 +33,23 @@ import build_commute_proto as proto  # noqa: E402
 import build_preview_map as bpm  # noqa: E402
 import route_test as rt  # noqa: E402
 
-# Advanced choices on the page: what counts as protected x data fed to the tools (run_bikenetkit.py)
-VERSIONS = {"bike": "Bike facilities only, no data", "bike_crashes": "Bike facilities only, crashes",
-            "shared": "+ shared sidewalks, no data", "shared_crashes": "+ shared sidewalks, crashes"}
-DEFAULT = "bike"
+# One version since 2026-12-22: BikeNetKit's own definitions and defaults (run_bikenetkit.py "authors",
+# .claude/boulder-bikenet-assumptions-audit.md). The older runs (bike, bike_crashes, shared, shared_crashes)
+# are no longer exported.
+VERSIONS = {"authors": "BikeNetKit's own definitions"}
+DEFAULT = "authors"
 NOTES = {
-    "bike": "Protected = bike paths, multi-use paths and protected bike lanes, as mapped in OpenStreetMap. "
-            "Painted lanes and sidewalks don't count.",
-    "bike_crashes": "Same network; bike crashes (Boulder PD, 2018–24) reweight Grow ordering and Fix gap ranking. "
-                    "Link unchanged.",
-    "shared": "Sidewalks and walking paths that OpenStreetMap marks as open to bikes also count "
-              "as protected, so streets with one look covered. Fix isn't run: with most streets covered, its "
-              "gaps mean little.",
-    "shared_crashes": "Sidewalks count as protected, and bike crashes reweight Grow. Link unchanged; Fix not run.",
+    "authors": "Protected = bike paths, plus sidewalks and paths that OpenStreetMap marks as open to bikes, "
+               "as BikeNetKit defines it. Painted lanes don't count.",
 }
+# Ways the authors count as protected that are shared with people walking (drawn lighter on the map):
+# the footway/path rule of route_test.bike_class
+WALK_HW = {"footway", "pedestrian"}
 
 
 def tool_source(run, tool):
-    """Run directory holding a run's results for one tool. Grow from scratch ignores the existing
-    network (old v1 / v2 runs); Link ignores crashes; Fix isn't run with shared sidewalks (None)."""
-    crashes = run.endswith("_crashes")
-    if tool == "fix" and run.startswith("shared"):
-        return None
-    if tool == "grow":
-        return "v2" if crashes else "v1"
-    if tool == "link":
-        return run.split("_")[0]
-    return run
+    """Run directory holding a run's results for one tool (None: not shown)."""
+    return None if tool == "grow" else run
 
 
 def edges_layer(path):
@@ -104,7 +94,6 @@ def fix_stages(work, version=DEFAULT, simplify_deg=1.5e-5):
     import networkx as nx
     from fixbikenet import constants as fc, settings as fs, utils as fu
 
-    assert not version.startswith("shared"), "Fix isn't run with shared sidewalks"
     fs.import_path, fs.silent = str(work / "data") + "/", True
     fu._validate_settings()
     g = fu.import_network(f"networks/{version.split('_')[0]}/fix_streets.gpkg")
@@ -150,10 +139,11 @@ def link_steps(work, bike, version=DEFAULT):
 
     path = bpm.find(work / tool_source(version, "link") / "results", bpm.FILES["link"][0])
     step = {(min(u, v), max(u, v)): int(s) for u, v, s in gpd.read_file(path, layer="Existing bike network")[["u", "v", "lcc_step"]].itertuples(index=False)}
+    # None: a piece Link was never given (no street in the city reaches it; build_tool_networks.authors)
     steps = [step.get((min(u, v), max(u, v))) for u, v in zip(bike["u"], bike["v"])]
-    assert all(s is not None for s in steps), "protected edge missing from Link's output"
     links = gpd.read_file(path, layer="Identified links")
-    pieces = nx.number_connected_components(nx.Graph(list(zip(bike["u"], bike["v"]))))
+    given = [(u, v) for (u, v), st in zip(zip(bike["u"], bike["v"]), steps) if st is not None]
+    pieces = nx.number_connected_components(nx.Graph(given))
     return steps, {"share": round(100 * float(links.loc[links.ordering == 0, "lcc_share"].iloc[0]), 1), "pieces": pieces}
 
 
@@ -199,15 +189,13 @@ def network(work, g):
     boundary = gpd.read_file(fix_v1, layer="City boundary").to_crs(4326).union_all()
     out["painted"] = compact(bpm.to_geojson(painted_lanes(g, boundary), ["name"]))
     nets = work / "data" / "networks"  # build_tool_networks.py: what the tools were told is protected
-    bike, shared = edges_layer(nets / "bike" / "bike_network.gpkg"), edges_layer(nets / "shared" / "bike_network.gpkg")
-    # s: the Connect link after which this edge is in the biggest piece (tour's Link step)
-    steps, out["link_base"] = link_steps(work, bike)
-    out["protected"] = compact(bpm.to_geojson(bike.assign(s=steps), ["s"]))
-    in_bike = set(zip(bike["u"], bike["v"], bike["key"]))
-    extra = shared[[e not in in_bike for e in zip(shared["u"], shared["v"], shared["key"])]]
-    out["protected_shared"] = compact(bpm.to_geojson(extra, []))  # added on top in the "shared" runs
-    # Protected length today (m) behind each baseline, for the build-order slider's context
-    out["protected_m"] = {b: round(n.to_crs(26913).length.sum()) for b, n in (("bike", bike), ("shared", shared))}
+    prot = edges_layer(nets / DEFAULT / "protected_map.gpkg")
+    # s: the Connect link after which this edge is in the biggest piece (Link's "how it works")
+    steps, out["link_base"] = link_steps(work, prot)
+    hw = prot["highway"].map(rt.first)
+    walk = hw.isin(WALK_HW) | ((hw == "path") & (prot["bicycle"].map(rt.first) != "designated"))
+    # w: 1 = shared with people walking (sidewalk or path open to bikes), drawn lighter
+    out["protected"] = compact(bpm.to_geojson(prot.assign(s=steps, w=walk.astype(int)), ["s", "w"]))
     out["boundary"] = compact(bpm.to_geojson(gpd.read_file(fix_v1, layer="City boundary"), [], 5))
     streets = gpd.read_file(fix_v1, layer="Existing street network")
 

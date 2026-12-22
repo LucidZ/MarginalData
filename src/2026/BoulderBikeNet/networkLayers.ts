@@ -4,13 +4,12 @@ import { useEffect, useRef } from "react";
 import L from "leaflet";
 import type { Feature, Geometry } from "geojson";
 import { DEFAULT_VERSION, type NetworkData, type ToolId, type ToolProps, type VersionId } from "./types";
-import { ACCENT, CRASH_COLOR, CLASS_COLOR, M_PER_MI, REC_DARK, TOOLS, toolTooltip } from "./style";
+import { CRASH_COLOR, CLASS_COLOR, M_PER_MI, REC_DARK, TOOLS, toolTooltip } from "./style";
 import { midpoint } from "./streetview";
 
 export interface NetworkView {
   version: VersionId;
   tool: ToolId;
-  diff: boolean; // highlight changes vs the default version (other versions only)
   mi: number; // Grow: first N miles of build order
   layers: { protected: boolean; painted: boolean; crashes: boolean };
 }
@@ -200,11 +199,13 @@ const PIECE = { joined: { color: CLASS_COLOR.protected, weight: 2.6, opacity: 0.
  * (the regular protected layer shows instead).
  */
 export function useLinkPieces(map: L.Map | null, data: NetworkData | null, n: number | null) {
-  const layer = useRef<L.GeoJSON<{ s: number }> | null>(null);
+  const layer = useRef<L.GeoJSON<{ s: number | null }> | null>(null);
   const nNow = useRef(n);
   nNow.current = n;
   const on = n !== null;
-  const style = (f?: Feature<Geometry, { s: number }>) => (f && f.properties.s <= (nNow.current ?? Infinity) ? PIECE.joined : PIECE.apart);
+  // s null: a piece Link never sees (no street in the city reaches it), so it never joins
+  const style = (f?: Feature<Geometry, { s: number | null }>) =>
+    f && f.properties.s != null && f.properties.s <= (nNow.current ?? Infinity) ? PIECE.joined : PIECE.apart;
 
   useEffect(() => {
     if (!map || !data || !on) return;
@@ -222,16 +223,19 @@ export function useLinkPieces(map: L.Map | null, data: NetworkData | null, n: nu
   }, [n]);
 }
 
+/** Protected paths: bike paths in the protected blue, sidewalks and paths shared with people walking (w = 1) in the
+ * lighter blue. Both count as protected (BikeNetKit's definition); the shade says which is slower and less visible. */
+const protectedStyle = (opacity: number, weight: number) => (f?: Feature<Geometry, { w?: 0 | 1 }>) => ({
+  color: f?.properties.w ? CLASS_COLOR["shared path/sidewalk"] : CLASS_COLOR.protected,
+  opacity,
+  weight,
+});
+
 /** Number badge for the top-10 recommendations, matching the panel list. */
 const rankIcon = (n: number, on: boolean) =>
   L.divIcon({ className: "", iconSize: [18, 18], iconAnchor: [9, 9], html: `<div class="bbn-rank${on ? " on" : ""}">${n}</div>` });
 
 export const featureKey = (p: ToolProps) => ("key" in p ? p.key : `g${p.g}`);
-
-/** Is this version's output compared against the default on the map? */
-export function showsDiff(data: NetworkData, view: NetworkView) {
-  return view.diff && view.version !== DEFAULT_VERSION && view.tool !== "link" && data.differs[view.version].includes(view.tool);
-}
 
 export function useNetworkLayers(
   map: L.Map | null,
@@ -252,11 +256,7 @@ export function useNetworkLayers(
   useEffect(() => {
     if (!map || !data) return;
     const built: Record<string, L.GeoJSON> = {
-      protected: L.geoJSON(data.protected, { style: { color: CLASS_COLOR.protected, weight: 2.2, opacity: 0.7 }, interactive: false }),
-      protected_shared: L.geoJSON(data.protected_shared, {
-        style: { color: CLASS_COLOR["shared path/sidewalk"], weight: 2.2, opacity: 0.7 },
-        interactive: false,
-      }),
+      protected: L.geoJSON(data.protected, { style: protectedStyle(0.7, 2.2), interactive: false }),
       painted: L.geoJSON(data.painted, {
         style: { color: CLASS_COLOR.painted, weight: 1.5, opacity: 0.85 }, // thinner than protected: less protection, and not color alone
         onEachFeature: (f, l) => {
@@ -288,8 +288,6 @@ export function useNetworkLayers(
       const t = view.tool;
       const all = toolFeatures(data, view.version, t);
       const feats = all.filter((p) => inBudget(t, p, view.mi)).slice(0, limit ?? undefined);
-      const changed = showsDiff(data, view);
-      const base = changed ? new Set(toolFeatures(data, DEFAULT_VERSION, t).filter((p) => inBudget(t, p, view.mi)).map(featureKey)) : null;
       const n = Math.max(1, feats.length);
       const dim = selected !== null;
       const of = data.tools[view.version][t]?.of ?? 3;
@@ -297,7 +295,6 @@ export function useNetworkLayers(
       const order = t === "agree" ? [...feats.keys()].reverse() : [...feats.keys()];
       for (const i of order) {
         const p = feats[i];
-        const isNew = !!base && !base.has(featureKey(p));
         const isSel = p.g === selected;
         const all3 = "n" in p && p.n >= of;
         const geom = data.geoms[p.g];
@@ -305,13 +302,13 @@ export function useNetworkLayers(
         const line = L.geoJSON(geom, {
           interactive: !quiet,
           style: {
-            color: isNew ? ACCENT : all3 ? REC_DARK : TOOLS[t].color,
-            weight: under ? 2.2 : isSel ? 6 : t === "agree" ? (all3 ? 7 : 4.5) : (isNew ? 6 : 5) - (3 * i) / n,
-            opacity: isSel ? 1 : dim ? 0.3 : changed && !isNew ? 0.45 : 0.95,
+            color: all3 ? REC_DARK : TOOLS[t].color,
+            weight: under ? 2.2 : isSel ? 6 : t === "agree" ? (all3 ? 7 : 4.5) : 5 - (3 * i) / n,
+            opacity: isSel ? 1 : dim ? 0.3 : 0.95,
           },
         });
         if (!quiet) {
-          line.bindTooltip((isNew ? "<b>New vs default</b><br>" : "") + toolTooltip(t, p, i + 1, of), { sticky: true });
+          line.bindTooltip(toolTooltip(t, p, i + 1, of), { sticky: true });
           line.on("click", (e: L.LeafletMouseEvent) => {
             L.DomEvent.stopPropagation(e);
             cb.current.onSelect({ tool: t, p, rank: i + 1 });
@@ -330,16 +327,6 @@ export function useNetworkLayers(
         });
         group.addLayer(m);
       });
-      if (changed) {
-        // In the default but not in this version: dashed gray
-        const cur = new Set(feats.map(featureKey));
-        toolFeatures(data, DEFAULT_VERSION, t).forEach((p, i) => {
-          if (!inBudget(t, p, view.mi) || cur.has(featureKey(p))) return;
-          const line = L.geoJSON(data.geoms[p.g], { style: { color: "#555", weight: 2.5, dashArray: "3 5", opacity: 0.9 } });
-          line.bindTooltip("<b>Dropped vs default</b><br>" + toolTooltip(t, p, i + 1), { sticky: true });
-          group.addLayer(line);
-        });
-      }
     }
     const show = (l: L.Layer, on: boolean) => (on ? l.addTo(map) : l.remove());
     ins.painted.setStyle({ weight: under ? 1 : 1.5 });
@@ -347,11 +334,8 @@ export function useNetworkLayers(
     show(ins.crashes, view.layers.crashes);
     // The protected network stays on in route mode, as faint context under the route
     show(ins.protected, view.layers.protected);
-    show(ins.protected_shared, view.layers.protected && active && view.version.startsWith("shared"));
-    for (const p of [ins.protected, ins.protected_shared]) {
-      p.setStyle({ opacity: active ? 0.7 : 0.35, weight: under ? 1.2 : quiet ? 1.5 : active ? 2.2 : 1.6 });
-      if (map.hasLayer(p)) p.bringToBack();
-    }
+    ins.protected.setStyle(protectedStyle(active ? 0.7 : 0.35, under ? 1.2 : quiet ? 1.5 : active ? 2.2 : 1.6));
+    if (map.hasLayer(ins.protected)) ins.protected.bringToBack();
     return () => {
       group.remove();
     };

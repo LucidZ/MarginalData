@@ -2,9 +2,9 @@
 // scripts/boulder_bikenet/export_site_data.py.
 import type { FeatureCollection, Geometry, LineString, MultiLineString, Point } from "geojson";
 
-// What counts as protected (bike facilities only / + shared sidewalks) x data fed to the tools
-export type VersionId = "bike" | "bike_crashes" | "shared" | "shared_crashes";
-export const DEFAULT_VERSION: VersionId = "bike";
+// One version since 2026-12-22: BikeNetKit's own definitions and defaults (.claude/boulder-bikenet-assumptions-audit.md)
+export type VersionId = "authors";
+export const DEFAULT_VERSION: VersionId = "authors";
 // "agree": stretches picked by at least two of grow_existing / fix / link (export_site_data.agreement)
 export type ToolId = "fix" | "link" | "grow" | "grow_existing" | "agree";
 
@@ -21,11 +21,11 @@ export interface NetworkData {
   tools: Record<VersionId, Partial<Record<ToolId, { src: VersionId; features: ToolProps[]; of?: number }>>>; // of: methods compared (agree)
   geoms: (LineString | MultiLineString)[];
   painted: FeatureCollection<LineString | MultiLineString, { name: string }>;
-  // s: the Connect (Link) link after which this edge is in the biggest piece, 0 = already is
-  protected: FeatureCollection<LineString | MultiLineString, { s: number }>;
+  // Every way BikeNetKit counts as protected. s: the Link connection after which this edge is in the biggest
+  // piece, 0 = already is, null = a piece Link never sees (no street in the city reaches it). w: 1 = shared with
+  // people walking (a sidewalk or path open to bikes), drawn lighter
+  protected: FeatureCollection<LineString | MultiLineString, { s: number | null; w: 0 | 1 }>;
   link_base: { share: number; pieces: number }; // Connect, before any link: % of path in the biggest piece, piece count
-  protected_shared: FeatureCollection<LineString | MultiLineString>; // added in the "shared" versions
-  protected_m: { bike: number; shared: number }; // protected length today behind each baseline
   boundary: FeatureCollection<Geometry>;
   crashes: FeatureCollection<Point, { year: number; severity: string }>;
   seeds: Record<string, [number, number]>; // Extend's seed points (default version) by OSM node id, [lng, lat]
@@ -37,7 +37,6 @@ export interface NetworkData {
 
 export type BikeClass = "protected" | "shared path/sidewalk" | "painted" | "quiet street" | "busy street" | "path/sidewalk (untagged)" | "dismount";
 export type ProfileId = "direct" | "balanced" | "cautious";
-export type SidewalkPref = "road" | "sidewalk";
 
 export interface GraphData {
   xy: number[]; // node x,y in micro-degrees

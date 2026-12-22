@@ -19,9 +19,10 @@ export default function About({ notes }: { notes: () => void }) {
       </ul>
       <h2>Terms</h2>
       <p className="bbn-small">
-        <b>Protected</b> = separated paths and cycle tracks. <b>Painted</b> = on-street bike lanes. <b>Busy street</b> =
+        <b>Protected</b> = separated paths and cycle tracks, plus sidewalks and paths OpenStreetMap marks as open to bikes
+        (lighter blue), as BikeNetKit defines it. <b>Painted</b> = on-street bike lanes. <b>Busy street</b> =
         arterial with no bike lane. <b>Connected</b> = the share of protected paths that join up into one network, so you can
-        ride between any two of them without leaving it. <b>Off the road</b> = protected paths plus sidewalks where bikes are allowed. Lanes count
+        ride between any two of them without leaving it. Lanes count
         per direction of travel. The plan treats each recommended link as a protected path; one-way streets stay one-way.
         Ride times assume {SPEED_MPH} mph.
       </p>

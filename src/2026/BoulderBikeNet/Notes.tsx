@@ -1,9 +1,8 @@
 // Notes: where each BikeNetKit tool's picks go wrong on Boulder, and what might fix them. Opened from the
 // network panel or a tool card's "Where it falls short" link (which jumps to that tool's section).
 import { useEffect, useRef } from "react";
-import type { LinkProps, NetworkData } from "./types";
+import { DEFAULT_VERSION, type LinkProps, type NetworkData } from "./types";
 import { toolFeatures } from "./networkLayers";
-import { fmtLen, fmtMi } from "./style";
 
 export type NoteId = "grow" | "fix" | "link";
 
@@ -26,10 +25,8 @@ export default function Notes({ data, focus, close }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [close]);
 
-  const f = toolFeatures(data, "bike", "link") as LinkProps[];
-  const p = f[0];
-  const k = f.findIndex((q) => q.share_after >= 80);
-  const km = f.slice(0, k + 1).reduce((m, q) => m + q.link_length, 0);
+  const f = toolFeatures(data, DEFAULT_VERSION, "link") as LinkProps[];
+  const tiny = f.filter((q) => q.link_length < 10).length; // under 33 ft
 
   return (
     <section ref={root} className="bbn-tour bbn-notes" aria-label="Notes">
@@ -54,25 +51,20 @@ export default function Notes({ data, focus, close }: Props) {
       <h3 id="bbn-note-fix">FixBikeNet: streets only</h3>
       <p>
         FixBikeNet only upgrades streets cars can drive, so it never suggests a new crossing like the tunnel under
-        Broadway north of Table Mesa, and it can't see crosswalks, which are mapped as sidewalks.
+        Broadway north of Table Mesa. A crosswalk joins two paths only if OpenStreetMap marks it as open to bikes.
       </p>
       <p>
         Like GrowBikeNet's grid, the simulated rides start anywhere, a busy corner or a quiet cul-de-sac. Starting them
-        where people actually go would rank the gaps by real trips. FixBikeNet can also rank gaps by crash reports, one
-        of the Advanced options on this page.
+        where people actually go would rank the gaps by real trips. FixBikeNet can also rank gaps by crash reports; this
+        page doesn't try that.
       </p>
 
-      <h3 id="bbn-note-link">LinkBikeNet: joins by size, not by trips</h3>
+      <h3 id="bbn-note-link">LinkBikeNet: joins by distance, not by trips</h3>
       <p>
-        Pieces join in order of size, and a connection's only cost is its length. So the first one runs{" "}
-        {p ? fmtLen(p.link_length) : "a long way"} to reach the second-biggest piece, whether or not people would ride it.
-        Weighing connections by the trips they'd serve, as the other two tools do, would put the most useful ones first.
-      </p>
-      {/* largest_to_closest run 2026-12-08 on the same networks, not exported: 80% after 138 links, 6.4 mi */}
-      <p>
-        LinkBikeNet can also join whichever piece is closest to the network next. On Boulder that reaches 80% with less
-        new path (6.4 mi instead of {fmtMi(km)}), but in 138 small steps instead of {k + 1}. Neither order asks where
-        people ride.
+        Pieces join closest first, and a connection's only cost is its length. So {tiny} of its {f.length} connections are
+        under 33 ft: places where two mapped paths almost touch, which can be a seam in the map rather than a gap on the
+        ground. Weighing connections by the trips they'd serve, as the other two tools do, would put the most useful ones
+        first.
       </p>
 
       <div className="bbn-tour-nav">

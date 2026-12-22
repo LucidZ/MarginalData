@@ -3,7 +3,7 @@
 // Back jumps). App.tsx sets the map from explainSteps(), this renders the card. (The guided tour these came from was dropped
 // 2026-12-11: Lucas found it a crutch for a page that should explain itself.)
 import { useEffect, type ReactNode } from "react";
-import type { FixProps, GrowProps, LinkProps, NetworkData, ToolId } from "./types";
+import { DEFAULT_VERSION, type FixProps, type GrowProps, type LinkProps, type NetworkData, type ToolId } from "./types";
 import { toolFeatures, type FixStage } from "./networkLayers";
 import { TOOLS, fmtLen, fmtMi, toolName } from "./style";
 import type { NoteId } from "./Notes";
@@ -115,7 +115,7 @@ export default function Explainer({ id, step, steps, go, n, close, notes, data }
     return () => window.removeEventListener("keydown", onKey);
   }, [close, go, step, last]);
 
-  const feats = (t: "grow_existing" | "fix" | "link") => toolFeatures(data, "bike", t);
+  const feats = (t: "grow_existing" | "fix" | "link") => toolFeatures(data, DEFAULT_VERSION, t);
   const sid = steps[step]?.id ?? "";
   const byStep = (o: Record<string, ReactNode>) => o[sid];
   let title = "";
@@ -147,8 +147,8 @@ export default function Explainer({ id, step, steps, go, n, close, notes, data }
           <>
             {p && (
               <p>
-                {/* Written for link #1: its data name (Apache Road / Apache Court) is side streets it touches */}
-                <b>For example:</b> the first link it would build is {fmtLen(p.length)} of new protected path along US-36.
+                {/* The data name is the streets the link touches */}
+                <b>For example:</b> the first link it would build is {fmtLen(p.length)} of new protected path ({toolName(p)}).
               </p>
             )}
             <p className="bbn-muted bbn-small">
@@ -212,8 +212,8 @@ export default function Explainer({ id, step, steps, go, n, close, notes, data }
         first: (
           <>
             <p>
-              LinkBikeNet joins the biggest piece to the next-biggest by the shortest street route between them, busy or quiet.
-              {p && ` Its first connection is ${toolName(p)} (${fmtLen(p.link_length)}).`}
+              LinkBikeNet joins the biggest piece to whichever piece is closest, by the shortest street route, busy or quiet.
+              {p && ` Its first connection is ${toolName(p)} (${fmtLen(p.link_length)}): many early ones are places where two mapped paths almost touch.`}
             </p>
             {delta}
           </>
@@ -221,7 +221,7 @@ export default function Explainer({ id, step, steps, go, n, close, notes, data }
         repeat: (
           <>
             <p>
-              Then it repeats with the new biggest piece and the next one in line. Any piece a connection crosses joins too.
+              Then it repeats with the new biggest piece and the next closest. Any piece a connection crosses joins too.
               {k >= 0 && ` ${k + 1} connections (${fmtMi(km)} mi) get it to 80%.`}
             </p>
             {delta}

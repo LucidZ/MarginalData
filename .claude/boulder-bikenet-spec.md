@@ -606,3 +606,14 @@ Plan items 5 and 6. Desktop only.
   on a phone, dragging the line adds no via. ghost/plan/peg/photo/shell/page/phone-frame checks still pass with no
   console errors.
 - **Acceptance (not done):** a new no-context user test of the whole network-first rework.
+
+### Authors' definitions (2026-12-22)
+Lucas: default to BikeNetKit's own definitions, no switch (variations reviewed, not handed to readers). New run
+`authors` built from raw OSM with the authors' filters (`build_tool_networks.authors()`): PBI tag rule for
+protected (256 km in city), Fix streets = CARPBI (motorways in), Link streets = osmnx all_public (steps and
+motorways in), Link order = largest_to_closest (their default). Link skips 25.2 km of pieces no street in the
+city reaches (their default crashes on them). Export ships only `authors`; old runs stay on disk. Page:
+protected layer carries w (1 = sidewalk/path open to bikes, lighter blue) and s (Link step, null = never seen);
+connectedness counts protected + sidewalk classes (61% -> 80%); sidewalk preference removed, folded into route
+styles (shared path/sidewalk: direct 1.05, balanced 1.6, cautious 1). Diff-vs-default view code removed.
+Full record and remaining departures: `.claude/boulder-bikenet-assumptions-audit.md`.
