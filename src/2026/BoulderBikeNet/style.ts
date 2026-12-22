@@ -82,25 +82,21 @@ export const CRASH_COLOR = "#c2255c";
 // Rider preference stops: `name` is the row's readout, `desc` the Options sentence. Costs: route_test.LADDER
 export const PREFERENCE_LABEL = "Rider preference";
 export const PROFILES: Record<ProfileId, { name: string; desc: string }> = {
-  fastest: {
-    name: "Any street",
-    desc: "The most direct route, on busy streets without a bike lane if that's shorter.",
+  direct: {
+    name: "Most Direct",
+    desc: "The shortest ride, on busy streets without a bike lane if that's shorter.",
   },
-  faster: {
-    name: "Bike lanes",
-    desc: "Any street with a bike lane, big or small; busy streets without one only when there's no other way.",
+  lanes: {
+    name: "Painted Lanes",
+    desc: "Any street with a bike lane, plus quiet streets; busy streets without a lane only when there's no other way.",
   },
-  middle: {
-    name: "Quiet streets",
-    desc: "Quiet streets and paths; skips busy roads even where they have a painted lane.",
+  paths: {
+    name: "Protected Paths",
+    desc: "Protected paths wherever they reach, including ones shared with people walking, with lanes and quiet streets only to connect them.",
   },
-  calmer: {
-    name: "Paths first",
-    desc: "Bike paths wherever they reach, with quiet streets only to connect them.",
-  },
-  calmest: {
-    name: "Paths at all costs",
-    desc: "Stays on paths even when that means a much longer ride, as you might with kids.",
+  most_protected: {
+    name: "Most Protected",
+    desc: "Stays on protected paths even when that means a much longer ride, as you might with kids.",
   },
 };
 

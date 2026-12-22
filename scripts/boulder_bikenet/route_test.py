@@ -54,50 +54,54 @@ CLASSES = ["protected", "shared path/sidewalk", "painted", "quiet street", "busy
            "dismount"]
 WALK_HW = {"footway", "pedestrian"}
 
-# Rider preferences: multipliers on length, one column per stop (2026-12-22). Each stop is a rule of
-# thumb for which streets are fine and which are avoided, fastest to calmest:
-#   fastest  "Any street"          rides anywhere, busy streets without a lane included
-#   faster   "Bike lanes"          any street with a bike lane; avoids busy streets without one
-#   middle   "Quiet streets"       avoids big streets even with a painted lane ("big" = primary to
-#                                  tertiary or trunk: OSM rarely has speed limits, so road class
-#                                  stands in for "busy or fast"; in Boulder painted lanes on small
-#                                  streets are ~2% of rides, so this stop is quiet streets and paths)
-#   calmer   "Paths first"         protected paths wherever they reach, quiet streets to connect
-#   calmest  "Paths at all costs"  goes well out of its way for paths (riding with kids)
+# Rider preferences: multipliers on length, one column per stop (2026-12-22). Each stop is the least a
+# rider will ride on; anything below it is only for connecting. Most direct to most protected:
+#   direct          "Most Direct"      shortest ride; only 45 mph+ roads with no lane are avoided
+#   lanes           "Painted Lanes"    any street with a lane, big roads included, and quiet streets;
+#                                      avoids busy streets with no lane
+#   paths           "Protected Paths"  protected paths wherever they reach (shared with people on foot
+#                                      or not), lanes and quiet streets only to connect them
+#   most_protected  "Most Protected"   stays on paths even when the ride gets much longer (kids)
 # "Avoid" is a price, not a ban: a mis-tagged block or an unavoidable 30 m of busy street costs extra
 # instead of making a trip impossible or wildly long.
-# Replaces a one-dial formula (friction + level x exposure), whose fixed ratios between classes only
-# scaled every penalty: the calm end kept pricing streets it already avoided (Calmer = Middle on 30%
-# of 400 random trips, Calmest = Calmer on 45%; now 3% and 17%), and quiet streets topped out at 1.25x.
+# Four stops replaced five (Any street, Bike lanes, Quiet streets, Paths first, Paths at all costs):
+# the columns are the old 1st, 2nd, 4th and 5th. The old middle stop ("Quiet streets": no painted lanes
+# on big roads) is covered by Protected Paths, whose rides are ~1% big-road lanes. A "bike-only
+# protected" stop was tried and dropped: bike-only path (foot=no, segregated, on-street track) is 13%
+# of Boulder's protected length, so even with every other class at 3x it reached only 20% of those
+# rides on 400 random trips; and because shared paths got dearer there and cheaper at the next stop,
+# routes left and came back along the ladder. Earlier, a one-dial formula (friction + level x
+# exposure) was dropped because its fixed ratios only scaled every penalty, so neighbouring stops kept
+# finding the same route.
 # Raise together: from one stop to the next, a more stressful class rises at least as much as a calmer
 # one (STRESS order, checked below; it runs from the ways whose price falls most toward calm to the
-# ones that rise most). Otherwise a route can leave and come back along the ladder, e.g.
-# a big-street lane priced out at "Quiet streets" wins again at "Paths first" when only quiet streets
-# get dearer. 0 of 400 random trips come back (2 with the one-dial formula).
+# ones that rise most). Otherwise a route can leave and come back along the ladder, e.g. a big-road
+# lane priced out at one stop wins again at the next when only quiet streets get dearer.
 # Off-street ways shared with people on foot get cheaper toward calm: slow for a quick rider, as good as
 # anything with kids. "multi-use path" is a protected path shared with pedestrians (shared_with_foot:
-# 87% of Boulder's protected length; the rest is bike-only, segregated or on-street track); it is drawn and counted as
-# protected but priced on its own, so Any street and Bike lanes take the painted lane on 30th St over
-# the path beside it. Kept small (1.1x at most) because the router doesn't count stops: a stop-free
-# path like Boulder Creek is quick, and a big price would send quick riders onto parallel streets.
-# Sidewalks open to bikes stay dearer than multi-use paths at every stop. Untagged paths (bike access
-# unknown) cost the same as quiet streets at the two calmest stops, so they connect, rather than
-# replace, side streets (they were ~20% of those rides at 1.3x). "dismount" (walk the bike) is walking
-# pace against riding, 5 vs 16 km/h, and stays dearer than quiet streets: Paths at all costs doesn't
-# walk no-bikes footways to dodge a side street. A trunk road with no lane signed 45 mph+ is shown as
-# "busy street" but priced as "fast street"; "painted" on an arterial takes the arterial_painted price.
-STOPS = ["fastest", "faster", "middle", "calmer", "calmest"]
+# 87% of Boulder's protected length; the rest is bike-only, segregated or on-street track); it is drawn
+# and counted as protected but priced on its own, so Most Direct and Painted Lanes take the painted
+# lane on 30th St over the path beside it. Kept small (1.1x at most) because the router doesn't count
+# stops: a stop-free path like Boulder Creek is quick, and a big price would send quick riders onto
+# parallel streets. Sidewalks open to bikes stay dearer than multi-use paths at every stop. Untagged
+# paths (bike access unknown) cost the same as quiet streets at the two protected stops, so they
+# connect, rather than replace, side streets (they were ~20% of those rides at 1.3x). "dismount" (walk
+# the bike) is walking pace against riding, 5 vs 16 km/h, and stays dearer than quiet streets: Most
+# Protected doesn't walk no-bikes footways to dodge a side street. A trunk road with no lane signed
+# 45 mph+ is shown as "busy street" but priced as "fast street"; "painted" on an arterial takes the
+# arterial_painted price.
+STOPS = ["direct", "lanes", "paths", "most_protected"]
 LADDER = {
-    "protected":                [1.0, 1.0, 1.0, 1.0, 1.0],
-    "multi-use path":           [1.1, 1.08, 1.05, 1.0, 1.0],
-    "shared path/sidewalk":     [1.3, 1.25, 1.15, 1.05, 1.0],
-    "painted":                  [1.0, 1.02, 1.08, 1.7, 5.3],
-    "arterial_painted":         [1.02, 1.05, 3.0, 4.0, 15.0],
-    "quiet street":             [1.0, 1.02, 1.05, 1.6, 5.0],
-    "busy street":              [1.1, 3.5, 5.5, 7.0, 30.0],
-    "path/sidewalk (untagged)": [1.5, 1.5, 1.5, 1.6, 5.0],
-    "dismount":                 [3.5, 3.5, 3.5, 3.5, 6.0],
-    "fast street":              [1.7, 6.0, 8.0, 10.0, 40.0],
+    "protected":                [1.0, 1.0, 1.0, 1.0],
+    "multi-use path":           [1.1, 1.08, 1.0, 1.0],
+    "shared path/sidewalk":     [1.3, 1.25, 1.05, 1.0],
+    "painted":                  [1.0, 1.02, 1.7, 5.3],
+    "arterial_painted":         [1.02, 1.05, 4.0, 15.0],
+    "quiet street":             [1.0, 1.02, 1.6, 5.0],
+    "busy street":              [1.1, 3.5, 7.0, 30.0],
+    "path/sidewalk (untagged)": [1.5, 1.5, 1.6, 5.0],
+    "dismount":                 [3.5, 3.5, 3.5, 6.0],
+    "fast street":              [1.7, 6.0, 10.0, 40.0],
 }
 STRESS = ["shared path/sidewalk", "multi-use path", "protected", "dismount", "path/sidewalk (untagged)",
           "quiet street", "painted", "arterial_painted", "busy street", "fast street"]
@@ -274,7 +278,7 @@ def main(work, out):
                 feats += json.loads(gdf.to_json(drop_id=True))["features"]
 
     df = pd.DataFrame(rows)
-    short = df[df.profile == "fastest"].set_index(["from", "to"]).km
+    short = df[df.profile == "direct"].set_index(["from", "to"]).km
     df["detour %"] = [round(100 * (r.km / short[(r["from"], r["to"])] - 1), 1) for _, r in df.iterrows()]
     df.to_csv(out / "route-test.csv", index=False)
     with pd.option_context("display.width", 200, "display.max_columns", 20):
@@ -330,7 +334,7 @@ for (const [n, [lat, lon]] of Object.entries(D.dests))
   L.circleMarker([lat, lon], {radius: 7, color: '#111', weight: 2.5, fillColor: '#fff', fillOpacity: 1}).bindTooltip(n, {permanent: true, direction: 'right'}).addTo(map);
 document.getElementById('key').innerHTML = D.classes.map(c => `<span><i class="sw" style="background:${COL[c]}"></i>${c}</span>`).join('');
 
-let profile = 'middle', sel = null, layer = null;
+let profile = 'paths', sel = null, layer = null;
 const pb = document.getElementById('pbtns');
 for (const p of D.profiles) {
   const b = document.createElement('button'); b.textContent = p; b.dataset.p = p;

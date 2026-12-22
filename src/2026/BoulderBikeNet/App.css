@@ -1251,7 +1251,7 @@ b.bbn-green {
   left: calc(12px + 340px + 12px);
 }
 
-/* Rider preference: one row on the route card once a route is plotted, fixed stops calmest → fastest */
+/* Rider preference: one row on the route card once a route is plotted, fixed stops most protected → most direct */
 .bbn-pref {
   margin: 12px 0 4px;
   padding-left: 30px;

@@ -194,7 +194,7 @@ export default function App() {
   // Rider preference: a setting, kept between visits (key predates the rename)
   const [profile, setProfile] = useState<ProfileId>(() => {
     const v = typeof localStorage !== "undefined" ? localStorage.getItem(PREF_KEY) : null;
-    return PREFERENCES.includes(v as ProfileId) ? (v as ProfileId) : "middle";
+    return PREFERENCES.includes(v as ProfileId) ? (v as ProfileId) : "paths";
   });
   useEffect(() => {
     try {

@@ -69,7 +69,7 @@ export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] 
 
 /** Small print behind a row's ⓘ: only the classes that need explaining. */
 const NOTE: Partial<Record<BikeClass, string>> = {
-  "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot, so expect to slow down. Any street and Bike lanes stay on the road; the calmer preferences take these over painted lanes on big streets.",
+  "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot, so expect to slow down. Most Direct and Painted Lanes stay on the road; the two protected preferences take these over painted lanes on big streets.",
   "path/sidewalk (untagged)":
     "OpenStreetMap doesn't say whether bikes are allowed here.",
   dismount: "Dismount zones and no-bikes paths: walk your bike there.",
@@ -297,10 +297,10 @@ interface PreferenceProps {
   setProfile: (p: ProfileId) => void;
 }
 
-/** Rider preference stops, displayed left to right: calmest first. */
+/** Rider preference stops, displayed left to right: most protected first. */
 const PREFS_LTR = [...PREFERENCES].reverse();
 
-/** Rider preference: one row, shown once there's a route, set once and kept. Fixed stops from calmest to fastest;
+/** Rider preference: one row, shown once there's a route, set once and kept. Fixed stops from most protected to most direct;
  * the route on the map shows what a stop does. Tap anywhere on the track, or drag along it, and the
  * nearest stop is picked. Hovering a stop previews its name. */
 export function PreferenceRow({ profile, setProfile }: PreferenceProps) {
@@ -331,7 +331,7 @@ export function PreferenceRow({ profile, setProfile }: PreferenceProps) {
         </span>
       </div>
       <div className="bbn-pref-row">
-        <span className="bbn-pref-end">Calmest</span>
+        <span className="bbn-pref-end">Protected</span>
         <div
           className={"bbn-pref-track" + (dragging ? " dragging" : "")}
           role="radiogroup"
@@ -365,7 +365,7 @@ export function PreferenceRow({ profile, setProfile }: PreferenceProps) {
             </button>
           ))}
         </div>
-        <span className="bbn-pref-end">Fastest</span>
+        <span className="bbn-pref-end">Direct</span>
       </div>
     </div>
   );
@@ -374,7 +374,7 @@ export function PreferenceRow({ profile, setProfile }: PreferenceProps) {
 /** Ride options: what the rider preference does, and every preference side by side on this ride. */
 export function RouteOptions({ routes, profile, setProfile }: OptionsProps) {
   const R = routes?.byProfile[profile];
-  const direct = routes?.byProfile.fastest;
+  const direct = routes?.byProfile.direct;
   // Other preferences that find exactly this route
   const same = R && routes
     ? PREFERENCES.filter((p) => p !== profile && routes.byProfile[p]?.steps.join() === R.steps.join())
