@@ -189,7 +189,11 @@ function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteR
           <span className="bbn-pick-ride">
             <ClassBar R={R} classes={classes} />
             <span className="bbn-pick-num">
-              Ride <b className={up ? "bbn-up" : undefined}>{pct(offRoad(R), R.m)}{up && " ↑"}</b> protected
+              {/* Fixed slot (a hidden "100%" sets its width), so both rows' bars come out the same length */}
+              Ride <b className={`bbn-pct-slot${up ? " bbn-up" : ""}`}>
+                <span aria-hidden="true">100%</span>
+                <span>{pct(offRoad(R), R.m)}</span>
+              </b> protected
             </span>
           </span>
         ) : (

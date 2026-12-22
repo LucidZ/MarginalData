@@ -769,6 +769,20 @@ html.bbn-shell .site-footer {
   color: #0f6b30;
 }
 
+/* Number and a hidden "100%" share one grid cell: the slot is always the widest value's width */
+.bbn-pct-slot {
+  display: inline-grid;
+  justify-items: end;
+}
+
+.bbn-pct-slot > span {
+  grid-area: 1 / 1;
+}
+
+.bbn-pct-slot > span[aria-hidden] {
+  visibility: hidden;
+}
+
 /* The network number: secondary to the ride's once there is one */
 .bbn-pick-net {
   white-space: nowrap;
