@@ -30,7 +30,7 @@ def export(g, index=None):
     merged, merged_key = {}, {}
     for u, v, k, d in g.edges(keys=True, data=True):
         a, b = idx[u], idx[v]
-        key = merged_key[(u, v, k)] = (min(a, b), max(a, b), round(d["length"], 1), d["cls"], d["arterial"])
+        key = merged_key[(u, v, k)] = (min(a, b), max(a, b), round(d["length"], 1), d["cls"], d["arterial"], bool(d.get("fast")))
         e = merged.get(key)
         if e is None:
             geom = d.get("geometry")
@@ -47,14 +47,14 @@ def export(g, index=None):
     # Streets whose class depends on direction of travel (e.g. climbing lane + downhill sharrow);
     # the context map shows these at the lesser class.
     seen = {}
-    for (a, b, length, cls, art) in merged:
+    for (a, b, length, cls, art, fast) in merged:
         seen.setdefault((a, b, length), set()).add(cls)
 
     E, SO, SP = [], [0], []
-    for (a, b, length, cls, art), e in merged.items():
+    for (a, b, length, cls, art, fast), e in merged.items():
         ow = 0 if len(e["dirs"]) == 2 else 1 if True in e["dirs"] else 2  # 1: a->b only, 2: b->a only
         mixed = len(seen[(a, b, length)]) > 1
-        E += [a, b, round(length * 10), cls_i[cls] | (int(art) << 3) | (ow << 4) | (int(mixed) << 6), e["name"]]
+        E += [a, b, round(length * 10), cls_i[cls] | (int(art) << 3) | (ow << 4) | (int(mixed) << 6) | (int(fast) << 7), e["name"]]
         for x, y in e["pts"]:
             SP += [round(x * COORD), round(y * COORD)]
         SO.append(len(SP) // 2)
@@ -171,7 +171,7 @@ for (const p in D.profiles) {
   const m = D.profiles[p], c = new Float64Array(E);
   for (let k = 0; k < E; k++) {
     const cls = D.classes[ECLS[k]];
-    c[k] = ELEN[k] * m[cls === 'painted' && EART[k] ? 'arterial_painted' : cls];
+    c[k] = ELEN[k] * m[cls === 'painted' && EART[k] ? 'arterial_painted' : (D.e[5 * k + 3] >> 7) & 1 ? 'fast street' : cls];
   }
   COSTS[p] = c;
 }

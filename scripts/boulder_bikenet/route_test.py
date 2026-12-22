@@ -13,6 +13,7 @@ footway tag).
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -42,14 +43,20 @@ DESTS = {
     "CU campus": (40.0089, -105.2706),       # Norlin Quad
 }
 
-EXCLUDE_HW = {"motorway", "motorway_link", "trunk", "trunk_link", "steps", "construction",
+EXCLUDE_HW = {"motorway", "motorway_link", "steps", "construction",
               "proposed", "raceway", "bridleway", "corridor", "elevator", "platform"}
-ARTERIAL = {"primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link"}
+# Trunk roads stay: in Boulder's OSM they include ordinary arterials with bike lanes (Table Mesa Dr,
+# 28th St, South Broadway), and GrowBikeNet places links on them. Where bikes are banned
+# (bicycle=no) they are dropped outright, not kept as "walk your bike" along a highway.
+TRUNK = {"trunk", "trunk_link"}
+ARTERIAL = {"primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link"} | TRUNK
 CLASSES = ["protected", "shared path/sidewalk", "painted", "quiet street", "busy street", "path/sidewalk (untagged)",
            "dismount"]
 WALK_HW = {"footway", "pedestrian"}
 
-# Multipliers on length. "painted" on an arterial gets the arterial_painted value.
+# Multipliers on length. "painted" on an arterial gets the arterial_painted value; a trunk road with
+# no bike lane signed 45 mph or more is shown as "busy street" but priced as "fast street" (without
+# it, "direct" sent rides along Diagonal Highway and Foothills Parkway).
 # "direct" is near-shortest: the small penalties only break near-ties, so a side path running
 # next to a busy road wins over the road (pure distance picked the road on a few meters of
 # mapping noise; the x1.1 weights add at most 70 m / 1.5% on the test pairs). A sidewalk or walking
@@ -58,16 +65,32 @@ WALK_HW = {"footway", "pedestrian"}
 # bike) costs about walking pace against riding, 5 vs 16 km/h: used to bridge a gap, not sought out.
 PROFILES = {
     "direct": {"protected": 1, "shared path/sidewalk": 1, "painted": 1.02, "arterial_painted": 1.05, "quiet street": 1.03,
-               "busy street": 1.1, "path/sidewalk (untagged)": 1.05, "dismount": 3.5},
+               "busy street": 1.1, "path/sidewalk (untagged)": 1.05, "dismount": 3.5, "fast street": 2},
     "balanced": {"protected": 1, "shared path/sidewalk": 1, "painted": 1.2, "arterial_painted": 1.5, "quiet street": 1.3,
-                 "busy street": 3, "path/sidewalk (untagged)": 1.6, "dismount": 3.5},
+                 "busy street": 3, "path/sidewalk (untagged)": 1.6, "dismount": 3.5, "fast street": 4},
     "cautious": {"protected": 1, "shared path/sidewalk": 1, "painted": 1.5, "arterial_painted": 2.2, "quiet street": 1.6,
-                 "busy street": 6, "path/sidewalk (untagged)": 2.2, "dismount": 3.5},
+                 "busy street": 6, "path/sidewalk (untagged)": 2.2, "dismount": 3.5, "fast street": 8},
 }
 
 
 def first(v):
     return v[0] if isinstance(v, list) else v
+
+
+FAST_MPH = 45
+
+
+def speed_mph(d):
+    """Signed speed limit in mph (OSM maxspeed, "55 mph" or km/h number), 0 when untagged."""
+    m = re.match(r"\s*(\d+)\s*(mph)?", str(first(d.get("maxspeed")) or ""))
+    return 0 if not m else int(m.group(1)) if m.group(2) else int(m.group(1)) / 1.609
+
+
+def cost_key(d):
+    """Which PROFILES multiplier an edge takes: its class, except painted arterials and fast trunk roads."""
+    if d["cls"] == "painted" and d["arterial"]:
+        return "arterial_painted"
+    return "fast street" if d.get("fast") and d["cls"] == "busy street" else d["cls"]
 
 
 def load_graph(work, out):
@@ -122,19 +145,20 @@ def prepare(g, city_dir=None):
     Riding against a one-way street is only allowed in a contraflow lane.
 
     OSM decides which edges exist; the city only relabels them. An edge is removed only where a
-    bike can't go at all, ridden or walked: excluded road types, private access, or no bikes and
-    no feet. Where riding isn't allowed but walking is (bicycle=no / dismount, or city no-bikes),
-    the edge stays as "dismount"."""
+    bike can't go at all, ridden or walked: excluded road types, private access, no bikes and
+    no feet, or a trunk road where bikes are banned. Where riding isn't allowed but walking is
+    (bicycle=no / dismount, or city no-bikes), the edge stays as "dismount"."""
     drop = []
     for u, v, k, d in g.edges(keys=True, data=True):
         hw, bike, access, foot = (first(d.get(t)) for t in ("highway", "bicycle", "access", "foot"))
         no_ride = bike in ("no", "dismount")
-        if (hw in EXCLUDE_HW or no_ride and foot == "no"
+        if (hw in EXCLUDE_HW or no_ride and (foot == "no" or hw in TRUNK)
                 or access in ("private", "no") and bike not in ("yes", "designated")):
             drop.append((u, v, k))
             continue
         d["cls"] = "dismount" if no_ride else bike_class(d)
         d["arterial"] = first(d.get("highway")) in ARTERIAL
+        d["fast"] = hw in TRUNK and d["cls"] == "busy street" and speed_mph(d) >= FAST_MPH
     g.remove_edges_from(drop)
     # Contraflow: oneway streets where bikes may ride both ways
     add = []
@@ -158,8 +182,7 @@ def prepare(g, city_dir=None):
     g = g.subgraph(max(nx.strongly_connected_components(g), key=len)).copy()
     for _, _, d in g.edges(data=True):
         for name, m in PROFILES.items():
-            key = "arterial_painted" if d["cls"] == "painted" and d["arterial"] else d["cls"]
-            d["cost_" + name] = d["length"] * m[key]
+            d["cost_" + name] = d["length"] * m[cost_key(d)]
     print(f"graph: {g.number_of_nodes()} nodes, {g.number_of_edges()} edges, {len(add)} contraflow edges added")
     return g
 

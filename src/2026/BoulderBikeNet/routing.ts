@@ -41,6 +41,7 @@ export class BikeGraph {
   readonly ECLS: Uint8Array;
   private EART: Uint8Array;
   readonly EMIXED: Uint8Array;
+  private EFAST: Uint8Array; // trunk road, no lane, 45 mph+: drawn as busy street, priced as "fast street"
   private ENAME: Int32Array;
   private deg: Int32Array;
   private ADJ: Int32Array;
@@ -68,6 +69,7 @@ export class BikeGraph {
     this.ECLS = new Uint8Array(E);
     this.EART = new Uint8Array(E);
     this.EMIXED = new Uint8Array(E);
+    this.EFAST = new Uint8Array(E);
     this.ENAME = new Int32Array(E);
     const deg = (this.deg = new Int32Array(N + 1));
     const ow = new Uint8Array(E);
@@ -79,6 +81,7 @@ export class BikeGraph {
       this.ECLS[k] = f & 7;
       this.EART[k] = (f >> 3) & 1;
       this.EMIXED[k] = (f >> 6) & 1;
+      this.EFAST[k] = (f >> 7) & 1;
       this.ENAME[k] = D.e[5 * k + 4];
       ow[k] = (f >> 4) & 3; // 1: a->b only, 2: b->a only
       if (ow[k] !== 2) deg[a + 1]++;
@@ -99,6 +102,7 @@ export class BikeGraph {
         for (let k = 0; k < E; k++) {
           let cls: string = D.classes[this.ECLS[k]];
           if (cls === "painted" && this.EART[k]) cls = "arterial_painted";
+          else if (this.EFAST[k]) cls = "fast street";
           else if (cls === "shared path/sidewalk" && pref === "road") cls = "path/sidewalk (untagged)";
           c[k] = this.ELEN[k] * m[cls];
         }

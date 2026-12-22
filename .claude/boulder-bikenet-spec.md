@@ -168,6 +168,12 @@ Revisions after Lucas's first look (2026-11-18):
       protected / painted / quiet street / busy street (primary–tertiary, no lane) / untagged path or
       sidewalk. Profiles = length multipliers: shortest (all 1), balanced (painted 1.2, painted on
       arterial 1.5, quiet 1.3, untagged path 1.6, busy 3), cautious (1.5/2.2/1.6/2.2/6).
+      2026-12-21: trunk roads are no longer dropped (only motorway, and trunk with bicycle=no). In
+      Boulder's OSM "trunk" includes surface arterials with bike lanes (Table Mesa Dr has
+      cycleway:both=lane), and GrowBikeNet places links on them; dropping them made those links
+      unroutable (plan_edges matched only cross-street stubs) and hid ~1.6 mi of painted lanes.
+      Trunk counts as arterial; trunk with no lane at 45 mph+ shows as busy street but is priced
+      "fast street" (direct 2, balanced 4, cautious 8), packed edge flag bit 7.
       Test pairs (Lucas): from South (Table Mesa/Moorhead), North (Broadway/Violet), East
       (Arapahoe/Cherryvale) to Downtown Pearl (14th), East Pearl/Google (30th), CU (Norlin) — pins are
       my guesses, Lucas to adjust. Balanced: detour +0–17% over shortest, protected share 48–79% (vs
