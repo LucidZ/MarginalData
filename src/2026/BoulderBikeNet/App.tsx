@@ -25,7 +25,7 @@ import RoutePanel, { type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
 import Notes, { type NoteId } from "./Notes";
 import About from "./About";
-import Explainer, { EXPLAIN, EXPLAIN_EXAMPLE, EXPLAIN_MI, type ExplainStep } from "./Explainer";
+import Explainer, { EXPLAIN, EXPLAIN_MI, EXPLAIN_TOOL, explainSteps, type ExplainStep } from "./Explainer";
 import "./App.css";
 
 type Snap = "peek" | "half" | "full"; // phone bottom-sheet stops
@@ -197,6 +197,7 @@ export default function App() {
   // The Today / plan switch, page-wide: Today hides the green suggestions and routes on today's network
   const [planOn, setPlanOn] = useState(true);
   const [explaining, setExplaining] = useState<ExplainStep | null>(null); // a method's "how it works" card
+  const [exStep, setExStep] = useState(0); // the card's step
   // Notes cover the panel (explainer card or network panel), which comes back as it was on close
   const [notes, setNotes] = useState<{ focus: NoteId | null } | null>(null);
   // An explainer returns to the panel as it was, on the method it explained
@@ -431,101 +432,73 @@ export default function App() {
     map.fitBounds(L.geoJSON(data.geoms[k.p.g]).getBounds(), { maxZoom: 17, ...reveal() });
   };
 
-  // Explainer cards set the map from scratch, so replay lands on the same picture
+  // Explainer cards: each step sets the map from scratch (explainSteps), so Back and Next land on the same picture
   const anim = useRef(0);
   const exTimer = useRef(0);
   // Core of town (the city boundary also takes in outlying open space and the reservoir)
   const fitCity = () => map?.fitBounds(L.latLngBounds([39.978, -105.285], [40.06, -105.212]), reveal());
-  const goExplain = (step: ExplainStep) => {
+  // Set a card's step on the map. Played (Next, or opening the card): start from the previous step's end and animate
+  // its miles or picks up to this one's. Otherwise (Back, reduced motion) land on the step's end.
+  const goExplain = (card: ExplainStep, i: number, play: boolean) => {
     if (!data) return;
+    const steps = explainSteps(card, data);
+    const s = steps[i];
+    if (!s) return;
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
-    const motion = !reducedMotion();
     stopGrow();
-    setExplaining(step);
-    setSeedStage(step !== "extend" ? 0 : motion ? 1 : 2);
-    setFixStage(step !== "fix" ? 0 : motion ? 1 : 2);
-    setTourN(null);
     setPhoto(null);
     setSelected(null);
-    const tool = step === "extend" ? DEFAULT_TOOL : step;
-    // Link draws the protected network piece by piece itself (useLinkPieces)
-    setViewRaw({ ...INITIAL_VIEW, tool, mi: EXPLAIN_MI, layers: { ...INITIAL_VIEW.layers, protected: step !== "link" } });
-    // Each tool card zooms to one example recommendation (Extend's after its build order grows in)
-    const ex = EXPLAIN_EXAMPLE[step];
-    const showExample = () => {
-      const p = toolFeatures(data, DEFAULT_VERSION, ex[0])[ex[1] - 1];
-      if (p) pick({ tool: ex[0], p, rank: ex[1] });
+    const tool = EXPLAIN_TOOL[card];
+    if (explaining !== card)
+      // Link draws the protected network piece by piece itself (useLinkPieces)
+      setViewRaw({ ...INITIAL_VIEW, tool, mi: s.mi, layers: { ...INITIAL_VIEW.layers, protected: card !== "link" } });
+    setExplaining(card);
+    setExStep(i);
+    setSeedStage(s.seed);
+    setFixStage(s.fix);
+    const total = toolFeatures(data, DEFAULT_VERSION, tool).length;
+    const prev = steps[i - 1];
+    const setEnd = () => {
+      setViewRaw((v) => (v.mi === s.mi ? v : { ...v, mi: s.mi }));
+      setTourN(s.n);
     };
-    if (!motion) return showExample();
-    fitCity();
-    const after = (ms: number, f: () => void) => {
-      exTimer.current = window.setTimeout(f, ms);
-    };
-    // Draw a tool's first n recommendations one by one over ms (ease: share of n by share of time)
-    const count = (n: number, ms: number, ease: (x: number) => number, then: () => void) => {
-      const t0 = performance.now();
-      const tick = (t: number) => {
-        const x = Math.min(1, (t - t0) / ms);
-        const k = Math.round(n * ease(x));
-        setTourN((v) => (v === k ? v : k));
-        if (x < 1) anim.current = requestAnimationFrame(tick);
-        else then();
-      };
-      anim.current = requestAnimationFrame(tick);
-    };
-    if (step === "fix" && motion) {
-      // Contact points, then every candidate gap in gray, then the 50 picks in rank order; the scaffolding
-      // fades before zooming to the example
-      setTourN(0);
-      const n = toolFeatures(data, DEFAULT_VERSION, "fix").length;
-      after(1000, () => {
-        setFixStage(2);
-        after(1100, () => count(n, 2400, (x) => x, () => after(400, () => {
-          setFixStage(3);
-          after(900, showExample);
-        })));
-      });
-    } else if (step === "link" && motion) {
-      // The pieces, then connections in order, slow at first (the early ones join the most path)
-      setTourN(0);
-      after(1200, () => count(toolFeatures(data, DEFAULT_VERSION, "link").length, 4000, (x) => x * x, () => after(600, showExample)));
-    } else if (step === "extend" && motion) {
-      // Seed points, then the mesh joining them, then the build order grows in half a mile at a time
-      // (each mesh edge's dashed line gives way to its routed link)
-      const grow = () => {
-        const t0 = performance.now(), ms = 2400;
-        const tick = (t: number) => {
-          const mi = Math.round(2 * EXPLAIN_MI * Math.min(1, (t - t0) / ms)) / 2;
-          setViewRaw((v) => (v.mi === mi ? v : { ...v, mi }));
-          if (mi < EXPLAIN_MI) anim.current = requestAnimationFrame(tick);
-          else exTimer.current = window.setTimeout(showExample, 600);
-        };
-        anim.current = requestAnimationFrame(tick);
-      };
-      setViewRaw((v) => ({ ...v, mi: 0 }));
-      exTimer.current = window.setTimeout(() => {
-        setSeedStage(2);
-        exTimer.current = window.setTimeout(grow, 1100);
-      }, 1000);
+    if (s.at) {
+      setEnd();
+      const p = toolFeatures(data, DEFAULT_VERSION, tool)[s.at - 1];
+      if (p) pick({ tool, p, rank: s.at });
+      return;
     }
-  };
-  // A card's "show it": stop the step's animation where it is and zoom to one recommendation
-  const tourShow = (tool: ToolId, rank: number) => {
-    if (!data) return;
-    cancelAnimationFrame(anim.current);
-    clearTimeout(exTimer.current);
-    setTourN(null);
-    setFixStage((s) => (s === 2 ? 3 : 0));
-    const p = toolFeatures(data, DEFAULT_VERSION, tool)[rank - 1];
-    if (p) pick({ tool, p, rank });
+    fitCity();
+    if (!play || !s.play || !prev || reducedMotion()) return setEnd();
+    // Count from the previous step's end up to this one's, over ms (ease: share of the way by share of time)
+    const { ms, ease = (x: number) => x } = s.play;
+    const n0 = prev.n ?? total, n1 = s.n ?? total;
+    setTourN(n0);
+    setViewRaw((v) => ({ ...v, mi: prev.mi }));
+    const t0 = performance.now() + 300; // a beat for the eye to move from the card to the map
+    const tick = (t: number) => {
+      const x = Math.max(0, Math.min(1, (t - t0) / ms));
+      const k = ease(x);
+      if (s.mi !== prev.mi) {
+        const mi = Math.round(2 * (prev.mi + (s.mi - prev.mi) * k)) / 2;
+        setViewRaw((v) => (v.mi === mi ? v : { ...v, mi }));
+      }
+      if (n1 !== n0) {
+        const n = Math.round(n0 + (n1 - n0) * k);
+        setTourN((v) => (v === n ? v : n));
+      }
+      if (x < 1) anim.current = requestAnimationFrame(tick);
+      else setEnd();
+    };
+    anim.current = requestAnimationFrame(tick);
   };
   const explain = (tool: ToolId) => {
     const step = EXPLAIN[tool];
     if (!step) return;
     if (phone) setSnap("half");
     beforeExplain.current = { view, tool };
-    goExplain(step);
+    goExplain(step, 0, true);
   };
   // Closing an explainer keeps the panel's settings and shows the method it explained
   const closeExplain = () => {
@@ -719,8 +692,9 @@ export default function App() {
           ) : explaining !== null && data ? (
             <Explainer
               id={explaining}
-              replay={() => goExplain(explaining)}
-              show={tourShow}
+              step={exStep}
+              steps={explainSteps(explaining, data)}
+              go={(i) => goExplain(explaining, i, i > exStep)}
               n={tourN}
               close={closeExplain}
               notes={(focus) => setNotes({ focus })}

@@ -16,6 +16,8 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   if (!(await page.locator(".bbn-settings").count())) await page.getByRole("button", { name: "How the plan is picked" }).click();
   await page.getByRole("button", { name: /how close the gaps/ }).click();
   await page.waitForTimeout(500);
+  // The notes link is on the card's last step
+  while (await page.getByRole("button", { name: "Next", exact: true }).count()) await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "read my notes" }).click();
   await page.waitForTimeout(500);
   const top = await page.locator("#bbn-note-fix").evaluate((el) => {
@@ -26,7 +28,7 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   await page.screenshot({ path: `${out}/notes-${tag}-fix.png` });
   await page.getByRole("button", { name: "Done" }).click();
   await page.waitForTimeout(300);
-  console.log(tag, "back to:", flat(await page.locator(".bbn-tour h2").innerText()));
+  console.log(tag, "back to:", flat(await page.locator(".bbn-tour h2").innerText()), "step", flat(await page.locator(".bbn-tour-count").innerText()));
   await page.keyboard.press("Escape");
   await page.waitForTimeout(800);
   // From the panel

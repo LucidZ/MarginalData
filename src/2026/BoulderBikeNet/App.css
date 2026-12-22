@@ -1146,11 +1146,13 @@ b.bbn-green {
   margin-bottom: 10px;
 }
 
-.bbn-tour-how summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--bbn-muted);
-  margin-bottom: 6px;
+/* One step's text: min height so Back/Next don't jump much between short and long steps */
+.bbn-tour-step {
+  min-height: 4.5em;
+}
+
+.bbn-tour-count {
+  margin-top: 8px;
 }
 
 .bbn-tour-cite {

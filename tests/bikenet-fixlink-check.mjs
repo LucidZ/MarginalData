@@ -1,8 +1,8 @@
-// /2026/BoulderBikeNet Fix and Link explainers, opened from Advanced ("how it works"). Closing one keeps the
-// method it explained. Fix: contact dots, then gray candidate gaps, then picks in rank
-// order, scaffolding fades, zoom to the example; "Show it" zooms to gap #1. Link: pieces two-tone, connections in
-// order with the card's share counting up, then the example. The map draws to canvas, so check the screenshots.
-//   node tests/bikenet-fixlink-check.mjs <base_url> <shot_dir>
+// /2026/BoulderBikeNet "how it works" steppers (network pane: "Watch how it works"), all three cards. Each step is
+// one or two sentences and one map stage: Next plays it, Back jumps to its end, Done/Esc close and keep the method.
+// Grow: dots, mesh, build order grows in, example. Fix: dots, gray gaps, picks in rank order, example, Harvard
+// quirk. Link: pieces, first connection, the rest with the share counting up. The map draws to canvas, so check
+// the screenshots.   node tests/bikenet-fixlink-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
 const [base, out] = process.argv.slice(2);
 const browser = await chromium.launch();
@@ -13,52 +13,60 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
-  await page.getByRole("button", { name: "How the plan is picked" }).waitFor();
-  const how = async (name) => {
-    if (!(await page.locator(".bbn-settings").count())) await page.getByRole("button", { name: "How the plan is picked" }).click();
+  const net = page.getByRole("button", { name: "How the plan is picked" });
+  await net.waitFor();
+  const open = async (name) => {
+    if (!(await page.locator(".bbn-settings").count())) await net.click();
     await page.getByRole("button", { name }).click();
   };
-  await how(/how close the gaps/);
-  // Fix
-  let t0 = Date.now();
-  for (const at of [800, 1900, 3400, 4600, 5600, 7000]) {
-    await page.waitForTimeout(at - (Date.now() - t0));
-    console.log(tag, "fix", at, "ms: ranks", await page.locator(".bbn-rank").count());
-    await page.screenshot({ path: `${out}/fix-${tag}-${at}.png` });
-  }
-  console.log(tag, "fix card:", flat(await page.locator(".bbn-tour").innerText()).slice(0, 900));
-  for (const d of await page.locator(".bbn-tour details summary").all()) await d.click();
-  await page.screenshot({ path: `${out}/fix-${tag}-details.png`, fullPage: true });
-  await page.getByRole("button", { name: "Show it" }).click();
+  const state = async () => ({
+    count: flat(await page.locator(".bbn-tour-count").innerText()),
+    text: flat(await page.locator(".bbn-tour-step").innerText()).slice(0, 160),
+    ranks: await page.locator(".bbn-rank").count(),
+    seeds: await page.locator(".leaflet-bbn-seeds-pane canvas").count(),
+  });
+  // Walk a card forward (screenshot each step once its animation is done), then back one step, then close
+  const walk = async (name, label, close) => {
+    await open(name);
+    const n = Number((await page.locator(".bbn-tour-count").innerText()).split(" of ")[1]);
+    for (let i = 1; i <= n; i++) {
+      if (i > 1) await page.getByRole("button", { name: "Next", exact: true }).click();
+      await page.waitForTimeout(i === 1 ? 1200 : 3200);
+      console.log(tag, label, JSON.stringify(await state()));
+      await page.screenshot({ path: `${out}/${label}-${tag}-${i}.png` });
+    }
+    console.log(tag, label, "Next on last step:", await page.getByRole("button", { name: "Next", exact: true }).count(), "| Done:", await page.getByRole("button", { name: "Done", exact: true }).count());
+    // Back jumps to the previous step's end, no animation
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.waitForTimeout(900);
+    console.log(tag, label, "after Back", JSON.stringify(await state()));
+    await page.screenshot({ path: `${out}/${label}-${tag}-back.png` });
+    if (close === "esc") await page.keyboard.press("Escape");
+    else await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page.waitForTimeout(700);
+    console.log(tag, label, "closed: card", await page.locator(".bbn-tour").count(), "| picked:", flat(await page.locator(".bbn-settings input[type=radio]:checked").evaluate((r) => r.parentElement.textContent)), "| seeds", await page.locator(".leaflet-bbn-seeds-pane canvas").count());
+  };
+  await walk(/how grow from what's there/i, "grow", "close");
+  await walk(/how close the gaps/i, "fix", "close");
+  // Fix: Back from the faded example step to the picks brings the gray gaps back
+  await open(/how close the gaps/i);
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.waitForTimeout(1500);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.waitForTimeout(900);
-  await page.screenshot({ path: `${out}/fix-${tag}-show1.png` });
-  // Show it mid-animation: replay, then Show it while gray is up
-  await page.getByRole("button", { name: "replay the animation" }).click();
-  await page.waitForTimeout(2500);
-  await page.getByRole("button", { name: "Show it" }).click();
-  await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${out}/fix-${tag}-show-mid.png` });
-  // Done keeps Fix selected; then Link's explainer
-  await page.getByRole("button", { name: "Done" }).click();
-  await page.waitForTimeout(600);
-  console.log(tag, "after Done:", flat(await page.locator(".bbn-settings input[type=radio]:checked").evaluate((r) => r.parentElement.textContent)), "| list:", flat(await page.locator(".bbn-list li").first().innerText({ timeout: 500 }).catch(() => "(network list off)")));
-  await how(/how connect isolated/);
-  t0 = Date.now();
-  for (const at of [600, 1600, 2200, 3200, 5400, 7000]) {
-    await page.waitForTimeout(at - (Date.now() - t0));
-    console.log(tag, "link", at, "ms:", flat(await page.locator(".bbn-tour .bbn-delta").innerText()));
-    await page.screenshot({ path: `${out}/link-${tag}-${at}.png` });
-  }
-  console.log(tag, "link card:", flat(await page.locator(".bbn-tour").innerText()).slice(0, 900));
-  for (const d of await page.locator(".bbn-tour details summary").all()) await d.click();
-  await page.screenshot({ path: `${out}/link-${tag}-details.png`, fullPage: true });
-  // Esc mid-card closes like Done: pieces layer gone, Link selected, regular protected network back
-  await page.getByRole("button", { name: "Replay the animation" }).click();
-  await page.waitForTimeout(1500);
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(1200);
-  console.log(tag, "after Esc:", flat(await page.locator(".bbn-settings input[type=radio]:checked").evaluate((r) => r.parentElement.textContent)), "| tour open:", await page.locator(".bbn-tour").count());
-  await page.screenshot({ path: `${out}/link-${tag}-esc.png` });
+  await page.screenshot({ path: `${out}/fix-${tag}-back-unfade.png` });
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await walk(/how connect isolated/i, "link", "esc");
+  // Keyboard: arrows step the card when focus isn't in the map
+  await open(/how connect isolated/i);
+  await page.locator(".bbn-tour h2").click();
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(300);
+  const a = flat(await page.locator(".bbn-tour-count").innerText());
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(300);
+  console.log(tag, "keys: → then ←:", a, "/", flat(await page.locator(".bbn-tour-count").innerText()));
   console.log(tag, "errors", errors);
+  await page.close();
 }
 await browser.close();

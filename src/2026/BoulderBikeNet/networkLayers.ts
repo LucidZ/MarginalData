@@ -129,7 +129,13 @@ export function useSeedLayer(map: L.Map | null, data: NetworkData | null, stage:
 
   useEffect(() => {
     if (!building || !covered.current.length) return;
-    return fadeIn(covered.current.map((x) => ({ x, delay: 0 })), (line, k) => line.setStyle({ opacity: (1 - k) * MESH.opacity }), 800);
+    const lines = covered.current;
+    const stop = fadeIn(lines.map((x) => ({ x, delay: 0 })), (line, k) => line.setStyle({ opacity: (1 - k) * MESH.opacity }), 800);
+    // Back to before building (the card's Back): they're there again
+    return () => {
+      stop();
+      for (const line of lines) line.setStyle({ opacity: MESH.opacity });
+    };
   }, [building, lines]);
 
   useEffect(() => {
@@ -142,7 +148,7 @@ export type FixStage = 0 | 1 | 2 | 3;
 /**
  * Fix's explainer card: FixBikeNet's first two stages, same look as Grow's seeds and mesh. stage 1 =
  * contact points (where a protected path meets a street), 2 = + the streets under every candidate gap
- * (gray), 3 = both fade out. Its ranked picks are drawn by useNetworkLayers (`limit` grows them in).
+ * (gray), 3 = both fade out (back to 2 brings them back). Its ranked picks are drawn by useNetworkLayers (`limit` grows them in).
  */
 export function useFixLayer(map: L.Map | null, data: NetworkData | null, stage: FixStage) {
   const parts = useRef<L.Path[]>([]);
@@ -174,11 +180,14 @@ export function useFixLayer(map: L.Map | null, data: NetworkData | null, stage: 
 
   useEffect(() => {
     if (!out) return;
-    return fadeIn(
-      parts.current.map((x) => ({ x, delay: 0 })),
-      (x, k) => x.setStyle(x instanceof L.CircleMarker ? { opacity: 1 - k, fillOpacity: 1 - k } : { opacity: (1 - k) * MESH.opacity }),
-      800,
-    );
+    const show = (x: L.Path, k: number) => x.setStyle(x instanceof L.CircleMarker ? { opacity: k, fillOpacity: k } : { opacity: k * MESH.opacity });
+    const all = [...parts.current];
+    const stop = fadeIn(all.map((x) => ({ x, delay: 0 })), (x, k) => show(x, 1 - k), 800);
+    // Back to before the fade (the card's Back): they're there again
+    return () => {
+      stop();
+      for (const x of all) show(x, 1);
+    };
   }, [out]);
 }
 
