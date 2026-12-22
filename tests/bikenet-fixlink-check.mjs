@@ -1,7 +1,7 @@
 // /2026/BoulderBikeNet "how it works" steppers (network pane: "Watch how it works"), all three cards. Each step is
 // one or two sentences and one map stage: Next plays it, Back jumps to its end, Done/Esc close and keep the method.
-// Grow: dots, mesh, build order grows in, example. Fix: dots, gray gaps, picks in rank order, example, Harvard
-// quirk. Link: pieces, first connection, the rest with the share counting up. The map draws to canvas, so check
+// Grow: dots, mesh, build order grows in, example. Fix: dots, gray gaps, picks in rank order, example (#1).
+// Link: pieces, first connection, the rest with the share counting up. The map draws to canvas, so check
 // the screenshots.   node tests/bikenet-fixlink-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
 const [base, out] = process.argv.slice(2);

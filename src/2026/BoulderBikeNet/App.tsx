@@ -441,7 +441,7 @@ export default function App() {
   // its miles or picks up to this one's. Otherwise (Back, reduced motion) land on the step's end.
   const goExplain = (card: ExplainStep, i: number, play: boolean) => {
     if (!data) return;
-    const steps = explainSteps(card, data);
+    const steps = explainSteps(card);
     const s = steps[i];
     if (!s) return;
     cancelAnimationFrame(anim.current);
@@ -693,7 +693,7 @@ export default function App() {
             <Explainer
               id={explaining}
               step={exStep}
-              steps={explainSteps(explaining, data)}
+              steps={explainSteps(explaining)}
               go={(i) => goExplain(explaining, i, i > exStep)}
               n={tourN}
               close={closeExplain}

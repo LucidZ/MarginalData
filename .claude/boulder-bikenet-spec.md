@@ -174,6 +174,14 @@ Revisions after Lucas's first look (2026-11-18):
       unroutable (plan_edges matched only cross-street stubs) and hid ~1.6 mi of painted lanes.
       Trunk counts as arterial; trunk with no lane at 45 mph+ shows as busy street but is priced
       "fast street" (direct 2, balanced 4, cautious 8), packed edge flag bit 7.
+      2026-12-22: Fix and Link were still running on Nov 22 street files built from the old graph (no
+      trunk: 28th St, S Broadway, Table Mesa E of Broadway, Foothills, Diagonal, 36 km). Rebuilt
+      (build_tool_networks) and reran Fix (bike, bike_crashes) + Link (bike, shared); Grow not rerun
+      (its own car network always had trunk; bike_network.gpkg moved +0.65 km of unnamed path).
+      Fix: 23 of 50 picks kept, nearly all re-ranked; 28th St now 4 of the 50; Harvard Lane 1,594 m
+      loop -> 888 m of Table Mesa W of Harvard (#4), worst detour ratio 2.6x (was 8.6x). Link: 156 of
+      159 links kept, 80% after 17 links / 8.5 mi unchanged; largest_to_closest still 138 / 6.4 mi.
+      Fix declustering is ~cubic in cluster size: runs took 6-8 min (most of it declustering).
       Test pairs (Lucas): from South (Table Mesa/Moorhead), North (Broadway/Violet), East
       (Arapahoe/Cherryvale) to Downtown Pearl (14th), East Pearl/Google (30th), CU (Norlin) — pins are
       my guesses, Lucas to adjust. Balanced: detour +0–17% over shortest, protected share 48–79% (vs
@@ -436,6 +444,8 @@ building a winter toggle.
     50 (8.6x straight line); #31 38th St is a small one (115 m vs 38 m by footways). Not fixed. Options: count
     footway=crossing joining two protected edges as protected (build_tool_networks; a general rule, not a one-off),
     or drop/flag gaps > ~2-3x their straight-line length. Card's improve fold says both.
+    **Superseded 2026-12-22:** the loop was mostly missing trunk roads (Fix's street file predated the
+    trunk fix); with them the same ends are 394 m apart by street. Quirk step dropped, example = #1.
   - Link animation: protected network drawn by piece (biggest = usual blue, other 194 pale #9db7d3; base protected
     layer hidden on this step), connections grow in order (x^2 ease over 4 s, early ones slow) and pieces turn blue
     as they join; card counter "In one network: 40% today -> X%". Data: each `protected` feature's `s` = LinkBikeNet's

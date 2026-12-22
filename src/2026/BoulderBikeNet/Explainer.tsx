@@ -28,10 +28,10 @@ export interface ExStep {
 }
 
 const S = { seed: 0, fix: 0, mi: EXPLAIN_MI, n: null } as const;
-/* Fix #1 Harvard Lane is a 1-mile loop whose east end is a 22 m dead-end cycleway stub, which reads as a data
-   quirk, so the example is #3 (Valmont at Foothills, a typical short gap) and #1 gets its own step. Link #1 is the
+/* Fix's example is its #1 gap. (Until 2026-12-22 #1 was Harvard Lane, a 1-mile loop that only existed because
+   Fix's street network lacked trunk roads; the example was #3 and the loop had its own step.) Link #1 is the
    connection between the two biggest pieces. */
-export function explainSteps(card: ExplainStep, data: NetworkData): ExStep[] {
+export function explainSteps(card: ExplainStep): ExStep[] {
   switch (card) {
     case "extend":
       return [
@@ -40,16 +40,13 @@ export function explainSteps(card: ExplainStep, data: NetworkData): ExStep[] {
         { ...S, id: "build", seed: 2, play: { ms: 2400 } },
         { ...S, id: "example", seed: 2, at: 1 },
       ];
-    case "fix": {
-      const quirk = (toolFeatures(data, "bike", "fix")[0] as FixProps | undefined)?.name === "Harvard Lane";
+    case "fix":
       return [
         { ...S, id: "dots", fix: 1, n: 0 },
         { ...S, id: "gaps", fix: 2, n: 0 },
         { ...S, id: "picks", fix: 2, play: { ms: 2400 } },
-        { ...S, id: "example", fix: 3, at: 3 },
-        ...(quirk ? [{ ...S, id: "quirk", fix: 3 as const, at: 1 }] : []),
+        { ...S, id: "example", fix: 3, at: 1 },
       ];
-    }
     case "link":
       // Connections slow at first: the early ones join the most path
       return [
@@ -164,7 +161,7 @@ export default function Explainer({ id, step, steps, go, n, close, notes, data }
     }
     case "fix": {
       const f = feats("fix") as FixProps[];
-      const g = f[2];
+      const g = f[0];
       title = TOOLS.fix.label;
       ask = "Which gaps between paths would the most short rides use?";
       body = byStep({
@@ -183,15 +180,7 @@ export default function Explainer({ id, step, steps, go, n, close, notes, data }
         ),
         example: g && (
           <p>
-            <b>For example:</b> {toolName(g)}, a {fmtLen(g.length)} gap between two protected paths, is number 3 on its list.
-          </p>
-        ),
-        // Written for gap #1 (Harvard Lane, 1594 m; its ends are 185 m apart, 223 m by the crosswalks at
-        // Broadway & Table Mesa; the far end is a 22 m piece). See the spec, "Guided tour".
-        quirk: (
-          <p>
-            <b>Its #1 is a quirk.</b> Harvard Lane is a mile-long detour, mostly on neighborhood streets, to reach a 70 ft scrap
-            of path that's about 700 ft away by crosswalk, across the Broadway and Table Mesa intersection.
+            <b>For example:</b> {toolName(g)}, a {fmtLen(g.length)} gap between two protected paths, tops its list.
           </p>
         ),
       });

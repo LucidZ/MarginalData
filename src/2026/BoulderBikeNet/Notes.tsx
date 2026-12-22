@@ -51,13 +51,10 @@ export default function Notes({ data, focus, close }: Props) {
         list. This page doesn't try that yet.
       </p>
 
-      <h3 id="bbn-note-fix">FixBikeNet: crosswalks are invisible to it</h3>
+      <h3 id="bbn-note-fix">FixBikeNet: streets only</h3>
       <p>
-        FixBikeNet only sees protected paths and streets cars can drive. The crosswalks at Broadway and Table Mesa are
-        mapped as sidewalks, so to the tool the path stops at the curb, and the shortest way to the other side is a mile
-        around. That's why Harvard Lane is its #1 gap. Counting crosswalks that join two paths as part of the path, or
-        flagging gaps far longer than the straight line between their ends (Harvard Lane's is 8 times longer), would
-        catch it.
+        FixBikeNet only upgrades streets cars can drive, so it never suggests a new crossing like the tunnel under
+        Broadway north of Table Mesa, and it can't see crosswalks, which are mapped as sidewalks.
       </p>
       <p>
         Like GrowBikeNet's grid, the simulated rides start anywhere, a busy corner or a quiet cul-de-sac. Starting them
