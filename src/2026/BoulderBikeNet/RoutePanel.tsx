@@ -42,6 +42,9 @@ interface Props {
   locateMsg: string;
   profile: ProfileId;
   plan: PlanInfo;
+  setProfile: (p: ProfileId) => void;
+  sidewalkPref: SidewalkPref;
+  setSidewalkPref: (p: SidewalkPref) => void;
   fromRef?: Ref<HTMLDivElement>; // the From/To box (the phone sheet's peek height ends below it)
 }
 
@@ -223,6 +226,8 @@ function Headline({ plan, T, gains }: { plan: PlanInfo; T?: RouteResult; gains: 
 
 export default function RoutePanel(props: Props) {
   const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, profile, plan, fromRef } = props;
+  // Ride options (route style, sidewalks), opened in place from the From/To row once there's a ride
+  const [opts, setOpts] = useState(false);
   const R = routes?.byProfile[profile];
   const T = plan.today?.byProfile[profile];
   const P = plan.planned?.byProfile[profile];
@@ -247,12 +252,23 @@ export default function RoutePanel(props: Props) {
           {!pins[0] && <button className="bbn-link" onClick={locate}>Use my location</button>}
           {any && <button className="bbn-link" onClick={swap}>⇅ Swap</button>}
           {any && <button className="bbn-link" onClick={() => { setPin(0, null); setPin(1, null); }}>Clear</button>}
+          {both && (
+            <button className="bbn-link" aria-expanded={opts} onClick={() => setOpts(!opts)}>
+              Options {opts ? "▴" : "▾"}
+            </button>
+          )}
         </div>
         {locateMsg && <div className="bbn-muted bbn-small">{locateMsg}</div>}
         {status === "loading" && <div className="bbn-muted bbn-small">Loading the street network…</div>}
         {status === "error" && <div className="bbn-empty">Couldn't load the street network. Reload to try again.</div>}
         {status === "ready" && both && !R && <div className="bbn-empty">No route found between these points.</div>}
       </div>
+      {both && opts && (
+        <div className="bbn-opts">
+          <RouteOptions routes={routes} profile={profile} setProfile={props.setProfile} sidewalkPref={props.sidewalkPref} setSidewalkPref={props.setSidewalkPref} />
+          <button className="bbn-link bbn-small" onClick={() => setOpts(false)}>Done</button>
+        </div>
+      )}
 
       {R && routes && (
         <div className="bbn-ride">
@@ -275,15 +291,12 @@ interface OptionsProps {
   routes: Routes | null;
   profile: ProfileId;
   setProfile: (p: ProfileId) => void;
-  ghosts: boolean;
-  setGhosts: (on: boolean) => void;
   sidewalkPref: SidewalkPref;
   setSidewalkPref: (p: SidewalkPref) => void;
-  planOn: boolean;
 }
 
-/** Advanced: how the route is chosen (style, sidewalks) and the styles side by side. */
-export function RouteOptions({ routes, profile, setProfile, ghosts, setGhosts, sidewalkPref, setSidewalkPref, planOn }: OptionsProps) {
+/** Ride options: how the route is chosen (style, sidewalks) and the styles side by side. */
+export function RouteOptions({ routes, profile, setProfile, sidewalkPref, setSidewalkPref }: OptionsProps) {
   const R = routes?.byProfile[profile];
   const direct = routes?.byProfile.direct;
   // Other styles that find exactly this route
@@ -306,33 +319,27 @@ export function RouteOptions({ routes, profile, setProfile, ghosts, setGhosts, s
         {same.length > 0 && ` On this ride, ${same.map((p) => PROFILES[p].name).join(" and ")} ${same.length > 1 ? "find" : "finds"} the same route.`}
       </p>
       {R && routes && (
-        <>
-          <table className="bbn-table">
-            <thead>
-              <tr><th>Style</th><th>mi</th><th>extra</th><th>protected</th><th>busy st.</th></tr>
-            </thead>
-            <tbody>
-              {(Object.keys(PROFILES) as ProfileId[]).map((p) => {
-                const x = routes.byProfile[p];
-                if (!x) return null;
-                const extra = direct ? 100 * (x.m / direct.m - 1) : 0;
-                return (
-                  <tr key={p} className={p === profile ? "sel" : ""} onClick={() => setProfile(p)}>
-                    <td>{PROFILES[p].name}</td>
-                    <td>{fmtMi(x.m)}</td>
-                    <td>{extra < 0.5 ? "—" : `+${Math.round(extra)}%`}</td>
-                    <td>{pct(offRoad(x), x.m)}</td>
-                    <td>{pct(x.by["busy street"], x.m)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <label className="bbn-check">
-            <input type="checkbox" checked={ghosts} onChange={(e) => setGhosts(e.target.checked)} />{" "}
-            {planOn ? "Show today's route on the map" : "Show the other styles on the map"}
-          </label>
-        </>
+        <table className="bbn-table">
+          <thead>
+            <tr><th>Style</th><th>mi</th><th>extra</th><th>protected</th><th>busy st.</th></tr>
+          </thead>
+          <tbody>
+            {(Object.keys(PROFILES) as ProfileId[]).map((p) => {
+              const x = routes.byProfile[p];
+              if (!x) return null;
+              const extra = direct ? 100 * (x.m / direct.m - 1) : 0;
+              return (
+                <tr key={p} className={p === profile ? "sel" : ""} onClick={() => setProfile(p)}>
+                  <td>{PROFILES[p].name}</td>
+                  <td>{fmtMi(x.m)}</td>
+                  <td>{extra < 0.5 ? "—" : `+${Math.round(extra)}%`}</td>
+                  <td>{pct(offRoad(x), x.m)}</td>
+                  <td>{pct(x.by["busy street"], x.m)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       )}
       <h2>Where bikes may use the sidewalk, prefer</h2>
       <div className="bbn-seg">

@@ -1,6 +1,6 @@
 // /2026/BoulderBikeNet "with BikeNetKit's plan": the page-wide Today / plan switch (opens on the plan,
 // static; Today hides the green; flipping back grows it in; network numbers before any ride), each example ride today vs with each method's plan (methods
-// are radios under ⚙ Settings, the ride card shows the Today / plan rows and the today/plan split table), the
+// are radios in the network pane, the ride card shows the Today / plan rows and the today/plan split table), the
 // "show that" jump, and the plan on a phone.
 //   node tests/bikenet-plan-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
@@ -60,17 +60,16 @@ const page = await open({ width: 1400, height: 900 });
   console.log(`flip back: mid ${miMid} mi / ${gMid} px -> end ${miEnd} mi / ${gEnd} px`, miMid > 0 && miMid < 20 && gMid < gEnd && miEnd === 20 ? "OK grows" : "FAIL");
 }
 
-// ---- Settings, whole network: rank badges ----
+// ---- Network pane, whole plan: rank badges ----
 console.log("glance (no ride): rank badges", await page.locator(".bbn-rank").count(), "| key", flat(await page.locator(".bbn-maplegend").innerText()));
-const settings = () => page.getByRole("button", { name: "Settings" }).click();
+const settings = () => page.getByRole("button", { name: "How the plan is picked" }).click();
 await settings();
-await page.getByText("Show every recommendation on the map").click();
 await page.waitForTimeout(1200);
 console.log("rank badges on map:", await page.locator(".bbn-rank").count());
-console.log("slider context:", flat(await page.locator(".bbn-range + .bbn-small").innerText()));
 await page.screenshot({ path: `${out}/p1-network-ranks.png` });
-await page.getByText("Show every recommendation on the map").click();
 await page.keyboard.press("Escape");
+await page.waitForTimeout(400);
+console.log("rank badges after Esc:", await page.locator(".bbn-rank").count(), "(want 0)");
 const label = { grow_existing: "Grow from what's there", fix: "Close the gaps between paths", link: "Connect isolated pieces" };
 const method = async (tool) => {
   await settings();

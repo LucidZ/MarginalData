@@ -21,7 +21,7 @@ import { usePins, useRouteLayers, useVias, type Slots, type ViaEdit } from "./ro
 import { PlaceIndex, type Place, type PlacesData } from "./search";
 import { CLASS_COLOR, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
 import NetworkPanel, { growMax } from "./NetworkPanel";
-import RoutePanel, { RouteOptions, type GraphStatus, type PlanInfo } from "./RoutePanel";
+import RoutePanel, { type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
 import Notes, { type NoteId } from "./Notes";
 import About from "./About";
@@ -29,7 +29,7 @@ import Explainer, { EXPLAIN, EXPLAIN_EXAMPLE, EXPLAIN_MI, type ExplainStep } fro
 import "./App.css";
 
 type Snap = "peek" | "half" | "full"; // phone bottom-sheet stops
-type Pane = "main" | "about" | "settings"; // the card's views: the ride, ⓘ and ⚙
+type Pane = "main" | "about" | "network"; // the card's views: the ride, ⓘ and how the plan is picked
 
 // Desktop: the panel is a card floating over the map's top-left corner (width + margin, see App.css)
 const CARD_EDGE = 340 + 12;
@@ -48,10 +48,13 @@ const RouteIcon = () => (
     <path d="M8.2 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.8" />
   </svg>
 );
-const GearIcon = () => (
-  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-    <circle cx="12" cy="12" r="3.2" />
-    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+// Network pane: three nodes joined by paths
+const NetworkIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+    <path d="M7.4 7.6 10.6 15.4M13.4 15.4l3.2-7.8M8.4 6h7.2" />
+    <circle cx="6" cy="6" r="2.4" />
+    <circle cx="18" cy="6" r="2.4" />
+    <circle cx="12" cy="18" r="2.4" />
   </svg>
 );
 
@@ -154,12 +157,17 @@ export default function App() {
   };
 
   const { data, error } = useJsonData<NetworkData>("/data/boulder-bikenet/network.json");
-  const [showNetwork, setShowNetwork] = useState(false); // Advanced: every recommendation on the map
   const [pane, setPane] = useState<Pane>("main");
+  // The network pane draws the whole plan, interactive (rank badges, tooltips, clicks select)
+  const showNetwork = pane === "network";
   const togglePane = (p: Pane) => setPane((cur) => (cur === p ? "main" : p));
   // The page opens on the plan, drawn at the default miles (no grow-in on load)
   const [view, setViewRaw] = useState<NetworkView>(INITIAL_VIEW);
   const [selected, setSelected] = useState<number | null>(null); // geometry index of the highlighted rec
+  // Leaving the network pane drops its list's highlight
+  useEffect(() => {
+    if (pane !== "network") setSelected(null);
+  }, [pane]);
   // Miles drawn while the plan grows in after a Today -> plan flip (null = view.mi; see switchPlan)
   const growRaf = useRef(0);
   const [growMi, setGrowMi] = useState<number | null>(null);
@@ -184,9 +192,7 @@ export default function App() {
   const [labels, setLabels] = useState<[string, string]>(["", ""]);
   const [locateMsg, setLocateMsg] = useState("");
   const [profile, setProfile] = useState<ProfileId>("balanced");
-  // Dashed lines on the map: with the plan, today's route (on by default); without it, the other route styles (off)
-  const [showToday, setShowToday] = useState(true);
-  const [showStyles, setShowStyles] = useState(false);
+  // Dashed line on the map: with the plan, today's route where it differs; on today's network, none
   const [sidewalkPref, setSidewalkPref] = useState<SidewalkPref>("road");
   // The Today / plan switch, page-wide: Today hides the green suggestions and routes on today's network
   const [planOn, setPlanOn] = useState(true);
@@ -291,10 +297,10 @@ export default function App() {
   }, [map, data]);
 
   const select = useCallback((p: Pick) => setSelected(p.p.g), []);
-  // The whole plan on the map: from Advanced, and while a method's "how it works" card is open (the route
+  // The whole plan on the map: from the network pane, and while a method's "how it works" card is open (the route
   // and its pins step aside for the card)
   const routeShown = explaining === null;
-  // Outside Advanced the map shows the plan at a glance, with or without a ride plotted over it:
+  // Outside the network pane the map shows the plan at a glance, with or without a ride plotted over it:
   // lines only, taps fall through to the map (pins)
   const glance = routeShown && !showNetwork;
   // Flipping Today -> plan grows the plan in from 0 (drawing only: routing and the numbers use view.mi)
@@ -318,7 +324,7 @@ export default function App() {
   };
   useVias(map, vias, viaEdit, routeShown && !!ride);
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, shownView).map((p) => data.geoms[p.g]) : null), [mask, data, view, growMi]); // eslint-disable-line react-hooks/exhaustive-deps
-  useRouteLayers(map, graph, routes, profile, planOn ? showToday : showStyles, pins, routeShown, mask, mask ? today : null, planGeoms, viaOk ? viaEdit : null);
+  useRouteLayers(map, graph, routes, profile, planOn, pins, routeShown, mask, mask ? today : null, planGeoms, viaOk ? viaEdit : null);
   // Tests plot rides and read their lines here (the map draws to canvas)
   if (import.meta.env.DEV)
     (window as unknown as { __bbn: unknown }).__bbn = {
@@ -593,7 +599,7 @@ export default function App() {
     framed.current = true;
     fitCity();
   });
-  // Esc leaves ⓘ and ⚙ (the explainer and notes handle their own)
+  // Esc leaves ⓘ and the network pane (the explainer and notes handle their own)
   useEffect(() => {
     if (pane === "main" || notes || explaining !== null) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPane("main");
@@ -603,11 +609,31 @@ export default function App() {
   // The map key doubles as the layer switcher (Google Maps-style): each row turns its lines on and off,
   // and the plan's row names it, with ⓘ for how its method works and (Grow) the build-order slider. No
   // checkbox on the plan row: the Today/Plan switch decides whether it shows (in Today the row greys out
-  // rather than going, so the key doesn't jump; moving the slider turns the plan on). Other methods are under ⚙.
+  // rather than going, so the key doesn't jump; moving the slider turns the plan on). Other methods are in the network pane.
   const grow = isGrow(view.tool);
   const setLayer = (k: keyof NetworkView["layers"], on: boolean) => setView({ ...view, layers: { ...view.layers, [k]: on } });
-  const legend = glance && data && (
-    <div className="bbn-maplegend" role="group" aria-label="Map layers">
+  // Desktop: the key sits bottom-left under the card, and moves beside it when the card grows down over it
+  const panelRef = useRef<HTMLElement>(null);
+  const legendRef = useRef<HTMLDivElement>(null);
+  const [keyBeside, setKeyBeside] = useState(false);
+  useLayoutEffect(() => {
+    const panel = panelRef.current, key = legendRef.current;
+    if (phone || !panel || !key) return setKeyBeside(false);
+    const check = () => {
+      const root = rootRef.current!.getBoundingClientRect();
+      // the key's spot when bottom-left (bottom: 24px), whether or not it's there now
+      setKeyBeside(panel.getBoundingClientRect().bottom + 8 > root.bottom - 24 - key.offsetHeight);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(panel);
+    ro.observe(key);
+    return () => ro.disconnect();
+  }, [phone, routeShown, !!data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Also up in the network pane (its slider sets the plan's miles there); the plan row is never greyed there
+  const planRowOn = planOn || showNetwork;
+  const legend = routeShown && data && (
+    <div ref={legendRef} className={`bbn-maplegend${keyBeside ? " beside" : ""}`} role="group" aria-label="Map layers">
       <label className="bbn-check">
         <input type="checkbox" checked={view.layers.protected} onChange={(e) => setLayer("protected", e.target.checked)} />
         <i className="bbn-sw" style={{ background: CLASS_COLOR.protected }} />
@@ -623,7 +649,7 @@ export default function App() {
         <i className="bbn-sw bbn-sw-dot" style={{ background: CRASH_COLOR }} />
         Bike crashes 2018–24
       </label>
-      <div className={`bbn-check bbn-maplegend-plan${planOn ? "" : " off"}`}>
+      <div className={`bbn-check bbn-maplegend-plan${planRowOn ? "" : " off"}`}>
         <i className="bbn-sw bbn-sw-thick" style={{ background: REC_COLOR }} />
         <span>{planName(view.tool)}{grow && (shownView.mi || growMi !== null ? <>: next <b className="bbn-maplegend-mi">{shownView.mi}</b>&nbsp;mi</> : ": none yet")}</span>
         {EXPLAIN[view.tool] && (
@@ -632,7 +658,7 @@ export default function App() {
         )}
       </div>
       {grow && (
-        <input type="range" className={`bbn-range bbn-maplegend-range${planOn ? "" : " off"}`} aria-label={`Miles of ${planName(view.tool)}`}
+        <input type="range" className={`bbn-range bbn-maplegend-range${planRowOn ? "" : " off"}`} aria-label={`Miles of ${planName(view.tool)}`}
           min={0} max={growMax(data, view)} step={0.5} value={Math.min(shownView.mi, growMax(data, view))}
           onChange={(e) => {
             setPlanOn(true);
@@ -642,7 +668,7 @@ export default function App() {
     </div>
   );
 
-  // The card's home view (route search + ride card); the route icon returns here from ⓘ, ⚙, Notes or an explainer
+  // The card's home view (route search + ride card); the route icon returns here from ⓘ, the network pane, Notes or an explainer
   const atRide = pane === "main" && !notes && explaining === null;
   const goRide = () => {
     setPane("main");
@@ -652,7 +678,7 @@ export default function App() {
 
   return (
     <div ref={rootRef} className="bbn-root" style={{ "--bbn-sheet-h": `${sheetH}px` } as React.CSSProperties}>
-      <aside className={`bbn-panel${dragH !== null ? " dragging" : ""}`} style={phone ? { height: sheetH } : undefined}>
+      <aside ref={panelRef} className={`bbn-panel${dragH !== null ? " dragging" : ""}`} style={phone ? { height: sheetH } : undefined}>
         <button
           className="bbn-handle"
           aria-label={snap === "full" ? "Collapse the panel" : "Expand the panel"}
@@ -674,9 +700,9 @@ export default function App() {
               title="About this map" onClick={() => togglePane("about")}>
               <InfoIcon />
             </button>
-            <button className={`bbn-icon${pane === "settings" ? " on" : ""}`} aria-label="Settings" aria-pressed={pane === "settings"}
-              title="Settings" onClick={() => togglePane("settings")}>
-              <GearIcon />
+            <button className={`bbn-icon${pane === "network" ? " on" : ""}`} aria-label="How the plan is picked" aria-pressed={pane === "network"}
+              title="How the green paths are picked" onClick={() => togglePane("network")}>
+              <NetworkIcon />
             </button>
           </div>
           {pane === "main" && !notes && explaining === null && !(pins[0] && pins[1]) && (
@@ -705,18 +731,8 @@ export default function App() {
               <About notes={() => setNotes({ focus: null })} />
               <button className="bbn-btn" onClick={() => setPane("main")}>Done</button>
             </>
-          ) : pane === "settings" ? (
+          ) : pane === "network" ? (
             <div className="bbn-settings">
-              <RouteOptions
-                routes={routes}
-                profile={profile}
-                setProfile={setProfile}
-                ghosts={planOn ? showToday : showStyles}
-                setGhosts={planOn ? setShowToday : setShowStyles}
-                sidewalkPref={sidewalkPref}
-                setSidewalkPref={setSidewalkPref}
-                planOn={planOn}
-              />
               {data && (
                 <NetworkPanel
                   data={data}
@@ -726,11 +742,6 @@ export default function App() {
                   onPick={pick}
                   explain={explain}
                   notes={() => setNotes({ focus: null })}
-                  show={showNetwork}
-                  setShow={(on) => {
-                    setShowNetwork(on);
-                    if (!on) setSelected(null);
-                  }}
                 />
               )}
               <button className="bbn-btn" onClick={() => setPane("main")}>Done</button>
@@ -750,11 +761,14 @@ export default function App() {
                 locate={locate}
                 locateMsg={locateMsg}
                 profile={profile}
+                setProfile={setProfile}
+                sidewalkPref={sidewalkPref}
+                setSidewalkPref={setSidewalkPref}
                 fromRef={fromRef}
                 plan={{
                   on: planOn,
                   setOn: switchPlan,
-                  todayShown: showToday && todayOff >= TODAY_OFF_MIN_M,
+                  todayShown: todayOff >= TODAY_OFF_MIN_M,
                   differs: todayOff >= TODAY_OFF_MIN_M,
                   data: data ?? null,
                   view,

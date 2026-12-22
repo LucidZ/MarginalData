@@ -11,10 +11,10 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
-  await page.getByRole("button", { name: "Settings" }).waitFor();
+  await page.getByRole("button", { name: "How the plan is picked" }).waitFor();
   // From the Fix explainer
-  if (!(await page.locator(".bbn-settings").count())) await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("button", { name: /How close the gaps/ }).click();
+  if (!(await page.locator(".bbn-settings").count())) await page.getByRole("button", { name: "How the plan is picked" }).click();
+  await page.getByRole("button", { name: /how close the gaps/ }).click();
   await page.waitForTimeout(500);
   await page.getByRole("button", { name: "read my notes" }).click();
   await page.waitForTimeout(500);
@@ -30,7 +30,7 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   await page.keyboard.press("Escape");
   await page.waitForTimeout(800);
   // From the panel
-  if (!(await page.locator(".bbn-settings").count())) await page.getByRole("button", { name: "Settings" }).click();
+  if (!(await page.locator(".bbn-settings").count())) await page.getByRole("button", { name: "How the plan is picked" }).click();
   await page.locator(".bbn-settings").getByRole("button", { name: "read my notes" }).click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/notes-${tag}-panel.png` });

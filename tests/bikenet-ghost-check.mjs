@@ -1,4 +1,4 @@
-// /2026/BoulderBikeNet dashed lines: Today shows no other-style lines unless Settings turns them on; with
+// /2026/BoulderBikeNet dashed lines: Today shows no other-style lines; with
 // BikeNetKit's plan, today's route is dashed and the switch's Today row shows a dashed line sample (only when
 // it leaves the planned route); the picked row shows a solid sample.
 //   node tests/bikenet-ghost-check.mjs <base_url> <shot_dir>
@@ -26,16 +26,6 @@ await todayRow.click(); // the page opens on the plan
 await page.waitForTimeout(1200);
 console.log("Today picked: today row solid", await solid(todayRow), "| plan row sample", (await planRow.locator(".bbn-linesample svg").count()) > 0, "(want true, false)");
 await page.screenshot({ path: `${out}/ghost-today-default.png` });
-
-// Settings checkbox brings the other styles back
-await page.locator('button[aria-label*="etting"], button[title*="etting"]').first().click();
-const box = page.getByLabel("Show the other styles on the map");
-console.log("styles checkbox checked by default:", await box.isChecked(), "(want false)");
-await box.check();
-await page.waitForTimeout(500);
-await page.screenshot({ path: `${out}/ghost-today-styles.png` });
-await box.uncheck();
-await page.getByRole("button", { name: "Done" }).click();
 
 for (let i = 0; i < 8; i++) {
   if (i) {

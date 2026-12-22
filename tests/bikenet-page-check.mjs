@@ -1,6 +1,6 @@
-// Smoke test for /2026/BoulderBikeNet (minimal card: From/To, ride card with its split table; ⓘ About and ⚙ Settings
-// hold the rest): the empty glance map, an example route, Settings' route options, search, dropped pins,
-// About, Settings' methods and a list click (selects, no Street View card), phone layout. Records transferred bytes per data file.
+// Smoke test for /2026/BoulderBikeNet (minimal card: From/To, ride card with its split table and in-place
+// Options; ⓘ About and the network pane hold the rest): the empty glance map, an example route, ride options,
+// search, dropped pins, About, the network pane's methods and a list click (selects, no Street View card), phone layout. Records transferred bytes per data file.
 //   node tests/bikenet-page-check.mjs <base_url> <shot_dir>
 // e.g. node tests/bikenet-page-check.mjs http://localhost:5191 tests/screenshots/bikenet
 import { chromium } from "playwright";
@@ -49,7 +49,11 @@ const key = (await page.locator(".bbn-maplegend").innerText().catch(() => "(none
 console.log("map key:", key);
 check(/BikeNetKit's plan: next 20 mi/.test(key), "key names the plan, with its miles");
 check(!/Suggested/.test(key), "no \"Suggested\" left in the key");
-check(await page.locator(".bbn-maplegend input[type=checkbox]").count() === 2, "plan row has no checkbox (Protected + Painted only)");
+check(await page.locator(".bbn-maplegend input[type=checkbox]").count() === 3, "plan row has no checkbox (Protected, Painted, Crashes)");
+await page.getByLabel("Bike crashes 2018–24").check();
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${out}/1c-key-crashes.png` });
+await page.getByLabel("Bike crashes 2018–24").uncheck();
 await page.locator(".bbn-maplegend-plan .bbn-info").click();
 await page.waitForTimeout(500);
 check(await page.locator(".bbn-tour[aria-label='How it works']").count() === 1, `key ⓘ opens the how-it-works card ("${await page.locator(".bbn-tour h2").textContent().catch(() => "")}")`);
@@ -79,7 +83,8 @@ await page.getByRole("radio", { name: /^Today/ }).click();
 const split = async () => (await page.locator(".bbn-split").innerText()).replace(/\s+/g, " ");
 console.log("  split (prefer road):", await split());
 
-await page.getByRole("button", { name: "Settings" }).click(); // route style, compare table and sidewalks
+check(await page.getByRole("button", { name: "Settings" }).count() === 0, "no Settings button left");
+await page.getByRole("button", { name: /^Options/ }).click(); // route style, compare table and sidewalks, in place
 console.log("compare:", (await page.locator(".bbn-table tbody").innerText()).replace(/\s+/g, " "));
 await page.screenshot({ path: `${out}/4e-settings.png` });
 await page.getByRole("button", { name: "The sidewalk" }).click();
@@ -90,9 +95,9 @@ const sidewalkInfo = page.locator(".bbn-split tr", { hasText: "Sidewalk or walki
 if (await sidewalkInfo.count()) await sidewalkInfo.click();
 console.log("  sidewalk note:", await page.locator(".bbn-split-note").first().textContent().catch(() => "(none)"));
 await page.screenshot({ path: `${out}/4a-route-prefer-sidewalk.png` });
-await page.getByRole("button", { name: "Settings" }).click();
+await page.getByRole("button", { name: /^Options/ }).click();
 await page.getByRole("button", { name: "The road" }).click();
-await page.keyboard.press("Escape"); // back to the ride card
+await page.getByRole("button", { name: /^Options/ }).click(); // closes them
 
 // Search: address in From, place name in To
 await clear();
@@ -139,11 +144,11 @@ check(about.includes("With BikeNetKit's plan") && !about.includes("plan built"),
 await page.screenshot({ path: `${out}/5a-about.png` });
 await page.getByRole("button", { name: "Done" }).click();
 
-// Settings: the whole plan on the map, its list; a list click selects it (no Street View card)
+// Network pane: the whole plan on the map, its list; a list click selects it (no Street View card)
 await clear();
-await page.getByRole("button", { name: "Settings" }).click();
-await page.getByText("Show every recommendation on the map").click();
+await page.getByRole("button", { name: "How the plan is picked" }).click();
 await page.waitForSelector(".bbn-list li");
+check(await page.locator(".bbn-maplegend-range").count() === 1, "map key (and its slider) stays up in the network pane");
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/6-network.png` });
 await page.locator(".bbn-list").first().locator("li button").first().click();
@@ -155,7 +160,7 @@ console.log("selected list item:", await page.locator(".bbn-list li.bbn-sel").te
 
 // The three methods only (scratch, agree and the data versions were cut for the MVP)
 const methods = await page.locator(".bbn-settings input[type=radio]").evaluateAll((rs) => rs.map((r) => r.parentElement.textContent.trim()));
-console.log("settings methods:", methods.join(" | "), methods.length === 3 ? "OK" : "FAIL: expected 3");
+console.log("network methods:", methods.join(" | "), methods.length === 3 ? "OK" : "FAIL: expected 3");
 await page.getByRole("radio", { name: "Close the gaps between paths" }).check();
 await page.waitForTimeout(500);
 console.log("fix list:", (await page.locator(".bbn-list").innerText()).replace(/\s+/g, " ").slice(0, 120));

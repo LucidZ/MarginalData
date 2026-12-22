@@ -13,12 +13,12 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
-  await page.getByRole("button", { name: "Settings" }).waitFor();
+  await page.getByRole("button", { name: "How the plan is picked" }).waitFor();
   const how = async (name) => {
-    if (!(await page.locator(".bbn-settings").count())) await page.getByRole("button", { name: "Settings" }).click();
+    if (!(await page.locator(".bbn-settings").count())) await page.getByRole("button", { name: "How the plan is picked" }).click();
     await page.getByRole("button", { name }).click();
   };
-  await how(/How close the gaps/);
+  await how(/how close the gaps/);
   // Fix
   let t0 = Date.now();
   for (const at of [800, 1900, 3400, 4600, 5600, 7000]) {
@@ -42,7 +42,7 @@ for (const [tag, viewport] of [["desk", { width: 1400, height: 900 }], ["phone",
   await page.getByRole("button", { name: "Done" }).click();
   await page.waitForTimeout(600);
   console.log(tag, "after Done:", flat(await page.locator(".bbn-settings input[type=radio]:checked").evaluate((r) => r.parentElement.textContent)), "| list:", flat(await page.locator(".bbn-list li").first().innerText({ timeout: 500 }).catch(() => "(network list off)")));
-  await how(/How connect isolated/);
+  await how(/how connect isolated/);
   t0 = Date.now();
   for (const at of [600, 1600, 2200, 3200, 5400, 7000]) {
     await page.waitForTimeout(at - (Date.now() - t0));

@@ -1179,16 +1179,44 @@ b.bbn-green {
   padding: 6px 14px;
 }
 
-/* Advanced method list: a "how it works" link beside each method that has an explainer */
+/* Network pane: one card per method; the picked one is outlined */
+.bbn-methods {
+  display: grid;
+  gap: 6px;
+}
+
 .bbn-method {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  border: 1px solid var(--bbn-line);
+  border-radius: 8px;
+  padding: 7px 10px 8px;
+}
+
+.bbn-method.on {
+  border-color: var(--bbn-ink);
+  background: var(--bbn-soft);
+}
+
+.bbn-method .bbn-method-pick {
+  margin: 0;
+}
+
+.bbn-method p {
+  margin: 3px 0 4px 20px;
 }
 
 .bbn-method .bbn-link {
-  white-space: nowrap;
+  margin-left: 20px;
+}
+
+/* Ride options, opened in place under From/To */
+.bbn-opts {
+  margin: 10px 0 4px;
+  padding: 2px 10px 8px;
+  border-left: 3px solid var(--bbn-line);
+}
+
+.bbn-opts > h2:first-child {
+  margin-top: 4px;
 }
 
 /* Notes */
@@ -1197,4 +1225,9 @@ b.bbn-green {
   margin: 14px 0 4px;
   color: var(--bbn-ink);
   scroll-margin-top: 8px;
+}
+
+/* Desktop: the card has grown down over the key's corner, so the key sits just right of the card */
+.bbn-maplegend.beside {
+  left: calc(12px + 340px + 12px);
 }
