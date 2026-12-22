@@ -1,5 +1,5 @@
 import type { NetworkData, ToolId } from "./types";
-import { CLASS_COLOR, CRASH_COLOR, M_PER_MI, TOOLS, fmtMi, toolLength, toolName } from "./style";
+import { M_PER_MI, TOOLS, fmtMi, toolLength, toolName } from "./style";
 import { featureKey, isGrow, planFeatures, toolFeatures, type NetworkView, type Pick } from "./networkLayers";
 import { EXPLAIN } from "./Explainer";
 
@@ -97,18 +97,6 @@ export default function NetworkPanel({ data, view, setView, selected, onPick, ex
           </ol>
         </>
       )}
-      <h2>Map layers</h2>
-      {([
-        ["protected", CLASS_COLOR.protected, "Protected paths today"],
-        ["painted", CLASS_COLOR.painted, "Painted bike lanes"],
-        ["crashes", CRASH_COLOR, `Bike crashes 2018–24 (${data.crashes.features.length})`],
-      ] as const).map(([k, color, label]) => (
-        <label className="bbn-check" key={k}>
-          <input type="checkbox" checked={view.layers[k]} onChange={(e) => set({ layers: { ...view.layers, [k]: e.target.checked } })} />
-          <span className={k === "crashes" ? "bbn-sw bbn-sw-dot" : k === "painted" ? "bbn-sw bbn-sw-thin" : "bbn-sw"} style={{ background: color }} />
-          {label}
-        </label>
-      ))}
     </>
   );
 }

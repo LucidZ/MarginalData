@@ -19,7 +19,7 @@ import {
 } from "./networkLayers";
 import { usePins, useRouteLayers, useVias, type Slots, type ViaEdit } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
-import { CLASS_COLOR, CLASS_LABEL, DEFAULT_TOOL, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
+import { CLASS_COLOR, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
 import NetworkPanel, { growMax } from "./NetworkPanel";
 import RoutePanel, { RouteOptions, type GraphStatus, type PlanInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
@@ -603,7 +603,7 @@ export default function App() {
   // The map key doubles as the layer switcher (Google Maps-style): each row turns its lines on and off,
   // and the plan's row names it, with ⓘ for how its method works and (Grow) the build-order slider. No
   // checkbox on the plan row: the Today/Plan switch decides whether it shows (in Today the row greys out
-  // rather than going, so the key doesn't jump; moving the slider turns the plan on). Crashes + other methods stay under ⚙.
+  // rather than going, so the key doesn't jump; moving the slider turns the plan on). Other methods are under ⚙.
   const grow = isGrow(view.tool);
   const setLayer = (k: keyof NetworkView["layers"], on: boolean) => setView({ ...view, layers: { ...view.layers, [k]: on } });
   const legend = glance && data && (
@@ -617,6 +617,11 @@ export default function App() {
         <input type="checkbox" checked={view.layers.painted} onChange={(e) => setLayer("painted", e.target.checked)} />
         <i className="bbn-sw bbn-sw-thin" style={{ background: CLASS_COLOR.painted }} />
         Painted bike lanes
+      </label>
+      <label className="bbn-check">
+        <input type="checkbox" checked={view.layers.crashes} onChange={(e) => setLayer("crashes", e.target.checked)} />
+        <i className="bbn-sw bbn-sw-dot" style={{ background: CRASH_COLOR }} />
+        Bike crashes 2018–24
       </label>
       <div className={`bbn-check bbn-maplegend-plan${planOn ? "" : " off"}`}>
         <i className="bbn-sw bbn-sw-thick" style={{ background: REC_COLOR }} />
