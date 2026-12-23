@@ -1,17 +1,20 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import type { Place, PlaceIndex } from "./search";
 
 interface Props {
   index: PlaceIndex | null;
-  badge: string; // "A" / "B"
-  color: string;
+  badge: ReactNode; // "A" / "B", or a stop's marker
+  color?: string; // the badge's pin colour (none: the badge is drawn as given)
   placeholder: string;
   value: string; // label of the current pin, "" when unset
   onPick: (p: Place) => void;
   onClear: () => void;
+  onRemove?: () => void; // a stop: an ✕ beside the field removes it
+  removeLabel?: string;
+  autoFocus?: boolean;
 }
 
-export default function SearchBox({ index, badge, color, placeholder, value, onPick, onClear }: Props) {
+export default function SearchBox({ index, badge, color, placeholder, value, onPick, onClear, onRemove, removeLabel, autoFocus }: Props) {
   const [text, setText] = useState(value);
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -30,13 +33,14 @@ export default function SearchBox({ index, badge, color, placeholder, value, onP
 
   return (
     <div className="bbn-search">
-      <span className="bbn-pin bbn-pin-inline" style={{ background: color }}>{badge}</span>
+      {color ? <span className="bbn-pin bbn-pin-inline" style={{ background: color }}>{badge}</span> : <span className="bbn-badge-slot">{badge}</span>}
       <div className="bbn-search-field">
         <input
           type="search"
           value={text}
           placeholder={index ? placeholder : "Loading addresses…"}
           disabled={!index}
+          autoFocus={autoFocus}
           role="combobox"
           aria-expanded={results.length > 0}
           aria-controls={listId}
@@ -73,6 +77,9 @@ export default function SearchBox({ index, badge, color, placeholder, value, onP
           <div className="bbn-results bbn-results-none">No match. Try a street name, or click the map.</div>
         )}
       </div>
+      {onRemove && (
+        <button className="bbn-stop-x" aria-label={removeLabel ?? "Remove"} title={removeLabel ?? "Remove"} onClick={onRemove}>✕</button>
+      )}
     </div>
   );
 }

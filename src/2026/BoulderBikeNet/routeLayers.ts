@@ -80,8 +80,10 @@ function swallowClick() {
 
 const viaIcon = L.divIcon({ className: "", iconSize: [14, 14], iconAnchor: [7, 7], html: '<div class="bbn-via"></div>' });
 
-/** Via markers: small white circles, dragged to move (rerouting live, like the pins), clicked to remove. */
-export function useVias(map: L.Map | null, vias: LatLng[], edit: ViaEdit, active: boolean) {
+/** Via markers: small white circles, dragged to move (rerouting live, like the pins, by mouse or touch).
+ * With `tapRemoves` (mouse), a click removes one; on touch screens stops are removed from the list, so a
+ * stray tap can't. */
+export function useVias(map: L.Map | null, vias: LatLng[], edit: ViaEdit, active: boolean, tapRemoves: boolean) {
   const ed = useRef(edit);
   ed.current = edit;
   const n = vias.length;
@@ -92,8 +94,10 @@ export function useVias(map: L.Map | null, vias: LatLng[], edit: ViaEdit, active
       const m = L.marker([0, 0], { draggable: true, icon: viaIcon, keyboard: false, zIndexOffset: 900 });
       let raf = 0;
       const at = (): LatLng => [m.getLatLng().lat, m.getLatLng().lng];
-      m.bindTooltip("Drag to move, click to remove", { direction: "top", offset: [0, -8] });
-      m.on("dragstart", () => m.closeTooltip());
+      if (tapRemoves) {
+        m.bindTooltip("Drag to move, click to remove", { direction: "top", offset: [0, -8] });
+        m.on("dragstart", () => m.closeTooltip());
+      }
       m.on("drag", () => {
         if (!raf) raf = requestAnimationFrame(() => { raf = 0; ed.current.move(i, at(), false); });
       });
@@ -102,7 +106,7 @@ export function useVias(map: L.Map | null, vias: LatLng[], edit: ViaEdit, active
         swallowClick();
         ed.current.move(i, at(), true);
       });
-      m.on("click", () => ed.current.remove(i));
+      if (tapRemoves) m.on("click", () => ed.current.remove(i));
       return m;
     });
     markers.current = ms;
@@ -110,7 +114,7 @@ export function useVias(map: L.Map | null, vias: LatLng[], edit: ViaEdit, active
       for (const m of ms) m.remove();
       markers.current = [];
     };
-  }, [map, active, n]);
+  }, [map, active, n, tapRemoves]);
   useEffect(() => {
     if (!map) return;
     markers.current.forEach((m, i) => {

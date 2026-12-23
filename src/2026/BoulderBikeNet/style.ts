@@ -79,28 +79,25 @@ export const NEW_LINK_LABEL = `New protected link (${PLAN_NAME})`;
 
 export const CRASH_COLOR = "#c2255c";
 
-// Rider preference stops: `name` is the row's readout, `desc` the Options sentence. Costs: route_test.LADDER
+// Rider preference stops: `name` is the row's readout, `desc` the Options sentence. Multipliers and the
+// protected stop's time budget: scripts/boulder_bikenet/route_time.py (SITE_PROFILES, BUDGET)
 export const PREFERENCE_LABEL = "Rider preference";
 export const PROFILES: Record<ProfileId, { name: string; desc: string }> = {
-  direct: {
-    name: "Most Direct",
-    desc: "The shortest ride, on busy streets without a bike lane if that's shorter.",
+  fastest: {
+    name: "Fastest",
+    desc: "The quickest ride, counting stops, signals and turns, on busy streets without a bike lane if that's quicker.",
   },
   lanes: {
     name: "Painted Lanes",
-    desc: "Any street with a bike lane, plus quiet streets; busy streets without a lane only when there's no other way.",
+    desc: "Bike lanes wherever they go, quiet streets to connect them, busy streets without a lane only when there's no other way.",
   },
-  paths: {
+  protected: {
     name: "Protected Paths",
-    desc: "Protected paths wherever they reach, including ones shared with people walking, with lanes and quiet streets only to connect them.",
-  },
-  most_protected: {
-    name: "Most Protected",
-    desc: "Stays on protected paths even when that means a much longer ride, as you might with kids.",
+    desc: "As much protected path as it finds within 30% of the Painted Lanes ride's time. To go further, drag the route or add a stop.",
   },
 };
 
-export const SPEED_MPH = 10;
+export const SPEED_MPH = 10; // ~16 km/h, route_time.V (graph.json time.speed)
 
 export const M_PER_MI = 1609.344;
 const FT_PER_M = 3.28084;
@@ -113,8 +110,8 @@ export function fmtLen(m: number): string {
 
 export const fmtMi = (m: number) => (m / M_PER_MI).toFixed(1);
 
-/** Minutes to ride `m` metres at SPEED_MPH. */
-export const rideMin = (m: number) => Math.max(1, Math.round((m / M_PER_MI / SPEED_MPH) * 60));
+/** Whole minutes for a ride time in seconds (RouteResult.sec: SPEED_MPH plus stops, signals and turns). */
+export const rideMin = (sec: number) => Math.max(1, Math.round(sec / 60));
 
 /** Display name of one recommendation; `rank` is its 1-based position in build order. */
 export function toolName(p: ToolProps): string {

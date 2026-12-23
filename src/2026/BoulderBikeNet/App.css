@@ -662,6 +662,39 @@ html.bbn-shell .site-footer {
   height: 22px;
 }
 
+/* Stop rows between From and To: the map's via marker, centred in the A/B badge's slot */
+.bbn-badge-slot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bbn-badge-slot .bbn-via {
+  cursor: default;
+}
+.bbn-badge-slot .bbn-via-new {
+  border-style: dashed;
+  box-shadow: none;
+}
+.bbn-stop-x {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--bbn-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.bbn-stop-x:hover {
+  background: var(--bbn-soft);
+  color: var(--bbn-ink);
+}
+
 /* Top-10 rank badges on the network map (Leaflet divIcon) */
 .bbn-rank {
   width: 18px;

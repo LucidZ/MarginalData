@@ -21,7 +21,7 @@ import { usePins, useRouteLayers, useVias, type Slots, type ViaEdit } from "./ro
 import { PlaceIndex, type Place, type PlacesData } from "./search";
 import { CLASS_COLOR, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
 import NetworkPanel, { growMax } from "./NetworkPanel";
-import RoutePanel, { type GraphStatus, type PlanInfo } from "./RoutePanel";
+import RoutePanel, { type GraphStatus, type PlanInfo, type StopsInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
 import Notes, { type NoteId } from "./Notes";
 import About from "./About";
@@ -63,6 +63,7 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 // Today's route has to leave the planned one for about a block before the legend names its dashed line
 const TODAY_OFF_MIN_M = 200;
 const PREF_KEY = "bbn-comfort";
+const MAX_STOPS = 8; // via points between A and B
 function useMedia(q: string) {
   const [on, setOn] = useState(() => window.matchMedia(q).matches);
   useEffect(() => {
@@ -191,10 +192,12 @@ export default function App() {
   const [vias, setVias] = useState<LatLng[]>([]);
   const [labels, setLabels] = useState<[string, string]>(["", ""]);
   const [locateMsg, setLocateMsg] = useState("");
-  // Rider preference: a setting, kept between visits (key predates the rename)
+  // Rider preference: a setting, kept between visits (key predates the rename; a saved four-stop
+  // preference maps to its three-stop successor)
   const [profile, setProfile] = useState<ProfileId>(() => {
     const v = typeof localStorage !== "undefined" ? localStorage.getItem(PREF_KEY) : null;
-    return PREFERENCES.includes(v as ProfileId) ? (v as ProfileId) : "paths";
+    const old: Record<string, ProfileId> = { direct: "fastest", paths: "protected", most_protected: "protected" };
+    return PREFERENCES.includes(v as ProfileId) ? (v as ProfileId) : v && old[v] ? old[v] : "protected";
   });
   useEffect(() => {
     try {
@@ -242,7 +245,9 @@ export default function App() {
     };
   }, [graph]);
   const ride = useMemo(() => (pins[0] && pins[1] ? [pins[0], ...vias, pins[1]] : null), [pins, vias]);
-  const today = useMemo(() => (graph && ride ? graph.routeVia(ride) : null), [graph, ride]);
+  // Only the chosen preference is routed as the ride changes (Protected Paths is ~11 searches a leg);
+  // the options table routes every preference while it's open
+  const today = useMemo(() => (graph && ride ? graph.routeVia(ride, undefined, [profile]) : null), [graph, ride, profile]);
 
   // "With BikeNetKit's plan": the network view's recommendations become protected edges
   const planOnRoute = planOn && !!graph && !!data;
@@ -251,8 +256,10 @@ export default function App() {
   const recEdges = useMemo(() => (graph ? allRecs.map((p) => graph.D.plan?.[p.g] ?? []) : []), [graph, allRecs]);
   // The planned ride is routed even while the map shows today's, so the ride card can show both
   const planMask = useMemo(() => (graph && data ? graph.planMask(recEdges.slice(0, inPlan)) : undefined), [graph, data, recEdges, inPlan]);
-  const planned = useMemo(() => (graph && planMask && ride ? graph.routeVia(ride, planMask) : null), [graph, planMask, ride]);
+  const planned = useMemo(() => (graph && planMask && ride ? graph.routeVia(ride, planMask, [profile]) : null), [graph, planMask, ride, profile]);
   const mask = planOnRoute ? planMask : undefined;
+  const [opts, setOpts] = useState(false); // ride options, opened in place from the From/To row
+  const optionRoutes = useMemo(() => (opts && graph && ride ? graph.routeVia(ride, mask) : null), [opts, graph, ride, mask]);
   // The switch's network number: how much of the protected network joins up, today and with the plan
   const todayShare = useMemo(() => (graph ? graph.connectedShare() : null), [graph]);
   const planShare = useMemo(() => (graph && planMask ? graph.connectedShare(planMask) : null), [graph, planMask]);
@@ -329,7 +336,26 @@ export default function App() {
     move: (i, ll, done) => setVias((v) => v.map((x, j) => (j === i ? (done ? snapVia(ll) : ll) : x))),
     remove: (i) => setVias((v) => v.filter((_, j) => j !== i)),
   };
-  useVias(map, vias, viaEdit, routeShown && !!ride);
+  useVias(map, vias, viaEdit, routeShown && !!ride, !coarse);
+  // Stops listed under From like a maps app's directions: "+ Add stop" opens an empty row, filled by a
+  // search or the next map tap; on a touch screen a long press on the map adds one there. A new stop
+  // goes into the stretch of the ride nearest it, so stops never need reordering.
+  const [adding, setAdding] = useState(false);
+  // A searched stop keeps the name it was found by until it's moved (keyed by its snapped spot)
+  const [stopNames, setStopNames] = useState<Record<string, string>>({});
+  const addStop = (ll: LatLng, name?: string) => {
+    const R = routes?.byProfile[profile];
+    const leg = graph && R ? graph.legAt(R, ll) : vias.length, at = snapVia(ll);
+    if (name) setStopNames((n) => ({ ...n, [at.join()]: name }));
+    setVias((v) => (v.length >= MAX_STOPS ? v : [...v.slice(0, leg), at, ...v.slice(leg)]));
+    setAdding(false);
+  };
+  const moveStop = (i: number, ll: LatLng, name: string) => {
+    const at = snapVia(ll);
+    setStopNames((n) => ({ ...n, [at.join()]: name }));
+    setVias((v) => v.map((x, j) => (j === i ? at : x)));
+  };
+  const stopLabels = useMemo(() => vias.map((v) => stopNames[v.join()] ?? places?.nearest(v) ?? "Stop"), [vias, places, stopNames]);
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, shownView).map((p) => data.geoms[p.g]) : null), [mask, data, view, growMi]); // eslint-disable-line react-hooks/exhaustive-deps
   useRouteLayers(map, graph, routes, profile, planOn, pins, routeShown, mask, mask ? today : null, planGeoms, viaOk ? viaEdit : null);
   // Tests plot rides and read their lines here (the map draws to canvas)
@@ -379,19 +405,29 @@ export default function App() {
   };
   useStreetViewPeg(map, photo, pegSnap, setPhoto);
 
-  // Empty-map clicks drop pins, until there are two. Street View is only through the person.
-  const clickState = useRef({ routeShown, pins, graphStatus });
-  clickState.current = { routeShown, pins, graphStatus };
+  // Empty-map clicks drop pins, until there are two; then, with an empty stop row open, the stop.
+  // Street View is only through the person. On a touch screen, a long press with a ride adds a stop.
+  const clickState = useRef({ routeShown, pins, graphStatus, adding, addStop, coarse, n: vias.length });
+  clickState.current = { routeShown, pins, graphStatus, adding, addStop, coarse, n: vias.length };
   useEffect(() => {
     if (!map) return;
     const onClick = (e: L.LeafletMouseEvent) => {
       const s = clickState.current;
-      if (s.routeShown && (!s.pins[0] || !s.pins[1]) && s.graphStatus === "ready")
-        setSlot(s.pins[0] ? 1 : 0, [e.latlng.lat, e.latlng.lng]);
+      if (!s.routeShown || s.graphStatus !== "ready") return;
+      if (!s.pins[0] || !s.pins[1]) setSlot(s.pins[0] ? 1 : 0, [e.latlng.lat, e.latlng.lng]);
+      else if (s.adding) s.addStop([e.latlng.lat, e.latlng.lng]);
+    };
+    const onHold = (e: L.LeafletMouseEvent) => {
+      const s = clickState.current;
+      if (!s.coarse || !s.routeShown || s.graphStatus !== "ready" || !s.pins[0] || !s.pins[1] || s.n >= MAX_STOPS) return;
+      e.originalEvent?.preventDefault();
+      s.addStop([e.latlng.lat, e.latlng.lng]);
     };
     map.on("click", onClick);
+    map.on("contextmenu", onHold);
     return () => {
       map.off("click", onClick);
+      map.off("contextmenu", onHold);
     };
   }, [map, setSlot]);
 
@@ -546,6 +582,7 @@ export default function App() {
   useEffect(() => {
     if (pins[0] || pins[1]) stopGrow();
     else setVias([]); // Clear (both ends gone) drops the vias; changing one end keeps them
+    if (!pins[0] || !pins[1]) setAdding(false);
   }, [pins]);
   // A new ride fills the switch's rows: show them from the top (the phone's peek ends just under them)
   const hasRide = !!(pins[0] && pins[1]);
@@ -731,6 +768,19 @@ export default function App() {
                 profile={profile}
                 setProfile={setProfile}
                 fromRef={fromRef}
+                stops={{
+                  labels: stopLabels,
+                  move: (i, p) => moveStop(i, p.ll, p.label),
+                  remove: (i) => setVias((v) => v.filter((_, j) => j !== i)),
+                  adding,
+                  setAdding,
+                  add: (p) => addStop(p.ll, p.label),
+                  max: MAX_STOPS,
+                } satisfies StopsInfo}
+                opts={opts}
+                setOpts={setOpts}
+                optionRoutes={optionRoutes}
+                touch={coarse}
                 plan={{
                   on: planOn,
                   setOn: switchPlan,

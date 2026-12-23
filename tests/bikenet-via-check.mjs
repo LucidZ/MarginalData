@@ -61,7 +61,7 @@ ok("ride plotted", plan0.length > 0 && today0.length > 0, `${plan0.length} / ${t
 await dragLine(0.5);
 let v = await vias();
 const plan1 = await line("plan"), today1 = await line("today");
-ok("drag adds one via", v.length === 1 && (await page.locator(".bbn-via").count()) === 1, JSON.stringify(v));
+ok("drag adds one via", v.length === 1 && (await page.locator(".leaflet-marker-icon .bbn-via").count()) === 1, JSON.stringify(v));
 if (v.length !== 1) {
   await page.screenshot({ path: `${out}/via-fail.png` });
   console.log("errors:", errors);
@@ -91,7 +91,7 @@ await page.screenshot({ path: `${out}/via-one.png` });
   const [x, y] = await px(v[0]);
   await page.mouse.click(x, y);
   await page.waitForTimeout(700);
-  ok("click removes the via", (await vias()).length === 0 && (await page.locator(".bbn-via").count()) === 0);
+  ok("click removes the via", (await vias()).length === 0 && (await page.locator(".leaflet-marker-icon .bbn-via").count()) === 0);
   ok("ride back to the original", same(await line("plan"), plan0) && same(await line("today"), today0));
 }
 
@@ -113,7 +113,7 @@ await page.getByRole("radio", { name: /^Today/ }).click();
 await page.waitForTimeout(600);
 await page.getByRole("button", { name: "Clear", exact: true }).click();
 await page.waitForTimeout(300);
-ok("Clear drops the vias", (await vias()).length === 0 && (await page.locator(".bbn-via").count()) === 0);
+ok("Clear drops the vias", (await vias()).length === 0 && (await page.locator(".leaflet-marker-icon .bbn-via").count()) === 0);
 console.log("errors:", errors.length ? errors : "none");
 
 // Phone: dragging the line pans the map, adds no via

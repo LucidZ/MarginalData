@@ -41,7 +41,7 @@ def export(g, index=None):
             if name not in name_i:
                 name_i[name] = len(names)
                 names.append(name)
-            e = merged[key] = {"dirs": set(), "pts": pts, "name": name_i[name]}
+            e = merged[key] = {"dirs": set(), "pts": pts, "name": name_i[name], "rank": d.get("rank", 0)}  # rank: route_time.RANK
         e["dirs"].add(a < b)
 
     # Streets whose class depends on direction of travel (e.g. climbing lane + downhill sharrow);
@@ -54,7 +54,7 @@ def export(g, index=None):
     for (a, b, length, cls, art, fast, shared), e in merged.items():
         ow = 0 if len(e["dirs"]) == 2 else 1 if True in e["dirs"] else 2  # 1: a->b only, 2: b->a only
         mixed = len(seen[(a, b, length)]) > 1
-        E += [a, b, round(length * 10), cls_i[cls] | (int(art) << 3) | (ow << 4) | (int(mixed) << 6) | (int(fast) << 7) | (int(shared) << 8), e["name"]]
+        E += [a, b, round(length * 10), cls_i[cls] | (int(art) << 3) | (ow << 4) | (int(mixed) << 6) | (int(fast) << 7) | (int(shared) << 8) | (e["rank"] << 9), e["name"]]
         for x, y in e["pts"]:
             SP += [round(x * COORD), round(y * COORD)]
         SO.append(len(SP) // 2)

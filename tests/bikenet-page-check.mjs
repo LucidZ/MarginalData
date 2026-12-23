@@ -81,37 +81,42 @@ console.log("split:", (await page.locator(".bbn-split").innerText()).replace(/\s
 await page.screenshot({ path: `${out}/4d-route-plan-details.png` });
 await page.getByRole("radio", { name: /^Today/ }).click();
 const split = async () => (await page.locator(".bbn-split").innerText()).replace(/\s+/g, " ");
-console.log("  split (paths):", await split());
+console.log("  split (protected):", await split());
 
 check(await page.getByRole("button", { name: "Settings" }).count() === 0, "no Settings button left");
-// Rider preference row on the card: four fixed stops, no per-ride markings
-check(await page.locator(".bbn-pref-stop").count() === 4, "preference row has 4 stops");
-check(await page.locator('.bbn-pref-stop.on[data-p="paths"]').count() === 1, "preference starts on Protected Paths");
+// Rider preference row on the card: three fixed stops, no per-ride markings
+check(await page.locator(".bbn-pref-stop").count() === 3, "preference row has 3 stops");
+check(await page.locator('.bbn-pref-stop.on[data-p="protected"]').count() === 1, "preference starts on Protected Paths");
 const prefHead = (await page.locator(".bbn-pref-head").innerText()).replace(/\s+/g, " ");
 check(/^Rider preference Protected Paths$/.test(prefHead), `row reads "Rider preference" + the stop (${prefHead})`);
 await page.locator(".bbn-pref").screenshot({ path: `${out}/4f-preference-row.png` });
 await page.getByRole("button", { name: /^Options/ }).click(); // style description + compare table, in place
+await page.waitForSelector(".bbn-table tbody tr");
+check(await page.locator(".bbn-table tbody tr").count() === 3, "options table compares all 3 preferences");
 console.log("compare:", (await page.locator(".bbn-table tbody").innerText()).replace(/\s+/g, " "));
 await page.screenshot({ path: `${out}/4e-settings.png` });
 check(await page.getByRole("button", { name: "The sidewalk" }).count() === 0, "sidewalk preference removed (folded into rider preference)");
-// The protected preferences take sidewalks open to bikes over painted lanes on big streets; Most Direct stays on the road
+// Protected Paths takes sidewalks open to bikes over painted lanes on big streets; Fastest stays on the road
 await page.getByRole("button", { name: "Done" }).click();
-await page.locator('.bbn-pref-stop[data-p="most_protected"]').click();
+await page.locator('.bbn-pref-stop[data-p="fastest"]').click();
 await page.waitForTimeout(600);
-console.log("  most protected:", (await page.locator(".bbn-big").textContent()).trim(), "|", await split());
+console.log("  fastest:", (await page.locator(".bbn-big").textContent()).trim(), "|", await split());
+await page.locator('.bbn-pref-stop[data-p="protected"]').click();
+await page.waitForTimeout(600);
+console.log("  protected:", (await page.locator(".bbn-big").textContent()).trim(), "|", await split());
 const sidewalkInfo = page.locator(".bbn-split tr", { hasText: "Sidewalk or path open to bikes" }).locator(".bbn-info");
 if (await sidewalkInfo.count()) await sidewalkInfo.click();
 console.log("  sidewalk note:", await page.locator(".bbn-split-note").first().textContent().catch(() => "(none)"));
-await page.screenshot({ path: `${out}/4a-route-most-protected.png` });
-// Drag along the track snaps to stops: most protected at the left end, most direct at the right
+await page.screenshot({ path: `${out}/4a-route-protected.png` });
+// Drag along the track snaps to stops: protected at the left end, fastest at the right
 const track = await page.locator(".bbn-pref-track").boundingBox();
 const order = await page.evaluate(() => [...document.querySelectorAll(".bbn-pref-stop")].map((b) => b.dataset.p).join(" "));
-check(order === "most_protected paths lanes direct", `stops run most protected → most direct (${order})`);
+check(order === "protected lanes fastest", `stops run protected → fastest (${order})`);
 await page.mouse.move(track.x + 4, track.y + track.height / 2);
 await page.mouse.down();
-check(await page.locator('.bbn-pref-stop.on[data-p="most_protected"]').count() === 1, "press at the left end picks Most Protected");
-await page.mouse.move(track.x + track.width * 0.62, track.y + track.height / 2, { steps: 6 });
-check(await page.locator('.bbn-pref-stop.on[data-p="lanes"]').count() === 1, "drag to 62% snaps to Painted Lanes");
+check(await page.locator('.bbn-pref-stop.on[data-p="protected"]').count() === 1, "press at the left end picks Protected Paths");
+await page.mouse.move(track.x + track.width * 0.5, track.y + track.height / 2, { steps: 6 });
+check(await page.locator('.bbn-pref-stop.on[data-p="lanes"]').count() === 1, "drag to the middle snaps to Painted Lanes");
 await page.mouse.up();
 await page.reload();
 await graphReady(page);
@@ -119,7 +124,7 @@ check(await page.locator(".bbn-pref").count() === 0, "no preference row before a
 await loadRide(page, 0);
 await page.waitForSelector(".bbn-big");
 check(await page.locator('.bbn-pref-stop.on[data-p="lanes"]').count() === 1, "preference kept across reload");
-await page.locator('.bbn-pref-stop[data-p="paths"]').click();
+await page.locator('.bbn-pref-stop[data-p="protected"]').click();
 
 // Search: address in From, place name in To
 await clear();

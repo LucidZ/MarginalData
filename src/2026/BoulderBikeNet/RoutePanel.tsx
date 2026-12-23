@@ -27,6 +27,17 @@ export interface PlanInfo {
   share: { today: number; plan: number } | null; // protected path in the biggest connected piece, 0–1
 }
 
+/** Stops between A and B (via points), listed in order like a maps app's directions. */
+export interface StopsInfo {
+  labels: string[]; // one per via, nearest address
+  move: (i: number, p: Place) => void;
+  remove: (i: number) => void;
+  adding: boolean; // an empty stop row is waiting for a search or a map tap
+  setAdding: (on: boolean) => void;
+  add: (p: Place) => void; // fills the empty row: inserted into the stretch of the ride nearest it
+  max: number;
+}
+
 interface Props {
   status: GraphStatus;
   classes: BikeClass[];
@@ -42,6 +53,11 @@ interface Props {
   plan: PlanInfo;
   setProfile: (p: ProfileId) => void;
   fromRef?: Ref<HTMLDivElement>; // the From/To box (the phone sheet's peek height ends below it)
+  stops: StopsInfo;
+  opts: boolean; // ride options open
+  setOpts: (on: boolean) => void;
+  optionRoutes: Routes | null; // every preference on this ride, routed only while the options are open
+  touch: boolean; // coarse pointer: no autofocus (the keyboard would cover the map you might tap)
 }
 
 const pct = (x: number, of: number) => `${Math.round((100 * x) / of)}%`;
@@ -67,7 +83,7 @@ export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] 
 
 /** Small print behind a row's ⓘ: only the classes that need explaining. */
 const NOTE: Partial<Record<BikeClass, string>> = {
-  "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot, so expect to slow down. Most Direct and Painted Lanes stay on the road; the two protected preferences take these over painted lanes on big streets.",
+  "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot, so expect to slow down. Fastest and Painted Lanes stay on the road; Protected Paths takes these over painted lanes on big streets.",
   "path/sidewalk (untagged)":
     "OpenStreetMap doesn't say whether bikes are allowed here.",
   dismount: "Dismount zones and no-bikes paths: walk your bike there.",
@@ -194,9 +210,7 @@ function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteR
 }
 
 export default function RoutePanel(props: Props) {
-  const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, profile, plan, fromRef } = props;
-  // Ride options (rider preference), opened in place from the From/To row once there's a ride
-  const [opts, setOpts] = useState(false);
+  const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, profile, plan, fromRef, stops, opts, setOpts } = props;
   const R = routes?.byProfile[profile];
   const T = plan.today?.byProfile[profile];
   const P = plan.planned?.byProfile[profile];
@@ -217,10 +231,21 @@ export default function RoutePanel(props: Props) {
       <div ref={fromRef} className="bbn-fromto">
         <SearchBox index={places} badge="A" color={PIN_COLORS[0]} placeholder="From: search or tap the map" value={labels[0]}
           onPick={(p) => setPin(0, p)} onClear={() => setPin(0, null)} />
+        {stops.labels.map((label, i) => (
+          <SearchBox key={i} index={places} badge={<i className="bbn-via" />} placeholder="Stop: search or tap the map" value={label}
+            onPick={(p) => stops.move(i, p)} onClear={() => stops.remove(i)} onRemove={() => stops.remove(i)} removeLabel="Remove this stop" />
+        ))}
+        {stops.adding && (
+          <SearchBox index={places} badge={<i className="bbn-via bbn-via-new" />} placeholder="Add stop: search or tap the map" value=""
+            onPick={stops.add} onClear={() => {}} onRemove={() => stops.setAdding(false)} removeLabel="Cancel" autoFocus={!props.touch} />
+        )}
         <SearchBox index={places} badge="B" color={PIN_COLORS[1]} placeholder="To: search or tap the map" value={labels[1]}
           onPick={(p) => setPin(1, p)} onClear={() => setPin(1, null)} />
         <div className="bbn-fromto-ctl">
           {!pins[0] && <button className="bbn-link" onClick={locate}>Use my location</button>}
+          {both && !stops.adding && stops.labels.length < stops.max && (
+            <button className="bbn-link" onClick={() => stops.setAdding(true)}>+ Add stop</button>
+          )}
           {any && <button className="bbn-link" onClick={swap}>⇅ Swap</button>}
           {any && <button className="bbn-link" onClick={() => { setPin(0, null); setPin(1, null); }}>Clear</button>}
           {both && (
@@ -237,7 +262,7 @@ export default function RoutePanel(props: Props) {
       {R && <PreferenceRow profile={profile} setProfile={props.setProfile} />}
       {both && opts && (
         <div className="bbn-opts">
-          <RouteOptions routes={routes} profile={profile} setProfile={props.setProfile} />
+          <RouteOptions routes={props.optionRoutes} profile={profile} setProfile={props.setProfile} />
           <button className="bbn-link bbn-small" onClick={() => setOpts(false)}>Done</button>
         </div>
       )}
@@ -245,7 +270,7 @@ export default function RoutePanel(props: Props) {
       {R && routes && (
         <div className="bbn-ride">
           <div className="bbn-big">
-            {fmtMi(R.m)} mi <small>· about {rideMin(R.m)} min{lenVsToday}</small>
+            {fmtMi(R.m)} mi <small>· about {rideMin(R.sec)} min{lenVsToday}</small>
           </div>
           {plan.on && (
             <div className="bbn-muted bbn-small bbn-whose">
@@ -347,7 +372,6 @@ export function PreferenceRow({ profile, setProfile }: PreferenceProps) {
 /** Ride options: what the rider preference does, and every preference side by side on this ride. */
 export function RouteOptions({ routes, profile, setProfile }: OptionsProps) {
   const R = routes?.byProfile[profile];
-  const direct = routes?.byProfile.direct;
   // Other preferences that find exactly this route
   const same = R && routes
     ? PREFERENCES.filter((p) => p !== profile && routes.byProfile[p]?.steps.join() === R.steps.join())
@@ -359,21 +383,21 @@ export function RouteOptions({ routes, profile, setProfile }: OptionsProps) {
         {PROFILES[profile].desc}
         {same.length > 0 && ` On this ride, ${same.map((p) => PROFILES[p].name).join(" and ")} ${same.length > 1 ? "find" : "finds"} the same route.`}
       </p>
+      {!routes && <p className="bbn-muted bbn-small">Comparing preferences…</p>}
       {R && routes && (
         <table className="bbn-table">
           <thead>
-            <tr><th>Preference</th><th>mi</th><th>extra</th><th>protected</th><th>busy st.</th></tr>
+            <tr><th>Preference</th><th>mi</th><th>min</th><th>protected</th><th>busy st.</th></tr>
           </thead>
           <tbody>
             {PREFERENCES.map((p) => {
               const x = routes.byProfile[p];
               if (!x) return null;
-              const extra = direct ? 100 * (x.m / direct.m - 1) : 0;
               return (
                 <tr key={p} className={p === profile ? "sel" : ""} onClick={() => setProfile(p)}>
                   <td>{PROFILES[p].name}</td>
                   <td>{fmtMi(x.m)}</td>
-                  <td>{extra < 0.5 ? "—" : `+${Math.round(extra)}%`}</td>
+                  <td>{rideMin(x.sec)}</td>
                   <td>{pct(offRoad(x), x.m)}</td>
                   <td>{pct(x.by["busy street"], x.m)}</td>
                 </tr>

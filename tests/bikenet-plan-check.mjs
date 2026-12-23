@@ -45,7 +45,7 @@ const page = await open({ width: 1400, height: 900 });
   console.log(`load: switch on plan ${await checked(page, /^With BikeNetKit's plan/)} | key ${mi0} mi | green px ${g0} -> ${g1}`,
     (await checked(page, /^With BikeNetKit's plan/)) === "true" && mi0 === 20 && g0 > 1000 && Math.abs(g1 - g0) < g0 * 0.02 ? "OK static" : "FAIL");
   const nums = flat(await page.locator(".bbn-pick").innerText());
-  console.log("network numbers, no pins:", nums, /Today \d+% connected .*plan \d+% connected/.test(nums) ? "OK" : "FAIL");
+  console.log("network numbers, no pins:", nums, /Today.* \d+% connected .*plan \d+% connected/.test(nums) ? "OK" : "FAIL");
   await page.getByRole("radio", { name: /^Today/ }).click();
   await page.waitForTimeout(400);
   const gT = await greenPx(page);
@@ -117,14 +117,9 @@ await page.waitForSelector(".bbn-big");
 await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
 await page.locator(".bbn-maplegend-range").fill("1");
 await page.waitForTimeout(400);
-const showThat = page.locator(".bbn-head-line").getByRole("button", { name: "show that" });
-if (await showThat.count()) {
-  console.log("\nat 1 mi:", flat(await page.locator(".bbn-head-line").innerText()));
-  await showThat.click();
-  await page.waitForTimeout(400);
-  console.log("after show that:", flat(await page.locator(".bbn-ride").innerText()).slice(0, 300));
-} else console.log("\nat 1 mi: no 'show that' (", flat(await page.locator(".bbn-head-line").innerText()), ")");
-await page.screenshot({ path: `${out}/p4-show-that.png` });
+// (The "show that" line under the ride rows went with the no-change note in 5498b39.)
+console.log("\nat 1 mi:", flat(await page.locator(".bbn-pick").innerText()));
+await page.screenshot({ path: `${out}/p4-one-mile.png` });
 
 // ---- Phone ----
 const phone = await open({ width: 390, height: 844 });

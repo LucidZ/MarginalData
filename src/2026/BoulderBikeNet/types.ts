@@ -36,18 +36,27 @@ export interface NetworkData {
 }
 
 export type BikeClass = "protected" | "shared path/sidewalk" | "painted" | "quiet street" | "busy street" | "path/sidewalk (untagged)" | "dismount";
-/** Rider preference stops, most direct to most protected; each has its cost table in graph.json (route_test.LADDER). */
-export type ProfileId = "direct" | "lanes" | "paths" | "most_protected";
-export const PREFERENCES: ProfileId[] = ["direct", "lanes", "paths", "most_protected"];
+/** Rider preference stops, most direct to most protected (route_time.STOPS); graph.json carries their
+ * multipliers, and the protected stop's time budget. */
+export type ProfileId = "fastest" | "lanes" | "protected";
+export const PREFERENCES: ProfileId[] = ["fastest", "lanes", "protected"];
 
 export interface GraphData {
   xy: number[]; // node x,y in micro-degrees
-  e: number[]; // 5 per edge: a, b, length*10, flags (class | arterial<<3 | oneway<<4 | mixed<<6 | fast<<7 | shared<<8), name index
+  e: number[]; // 5 per edge: a, b, length*10, flags (class | arterial<<3 | oneway<<4 | mixed<<6 | fast<<7 | shared<<8 | rank<<9), name index
   so: number[]; // shape offsets per edge
   sp: number[]; // interior shape points, micro-degrees, oriented a -> b
   names: string[];
   classes: BikeClass[];
-  profiles: Record<ProfileId, Record<string, number>>;
+  profiles: Record<string, Record<string, number>>; // multipliers per priced class: fastest, lanes, most_protected
+  stops: ProfileId[];
+  // The protected stop: the calmest ride between `base` and `strong` at most `limit` slower than `base`'s
+  budget: { stop: ProfileId; base: string; strong: string; lambdas: number[]; limit: number };
+  // Junction delays (seconds) and riding speed (m/s); gap: extra wait by the rank of the road crossed
+  time: { speed: number; delay: Record<string, number>; gap: Record<string, number> };
+  junc: number[]; // node, junction root pairs for junctions of several nodes
+  signal: number[]; // signalized junctions (roots)
+  allway: number[]; // all-way stops (roots)
   osm_source: string;
   plan: number[][]; // per NetworkData.geoms entry: the edges under that recommendation
 }

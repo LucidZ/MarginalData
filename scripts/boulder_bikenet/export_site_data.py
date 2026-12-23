@@ -4,7 +4,9 @@
                   in a shared table (the versions mostly re-rank the same links) and features point
                   at them by index; coordinates rounded to 1e-5 deg (~1 m).
     graph.json    bike routing graph for "Your route", same packing as build_commute_proto.py, with
-                  edge shapes simplified. Loaded only when the reader opens route mode.
+                  edge shapes simplified, plus route_time.py's riding-time data (road rank per edge,
+                  junctions, signals, all-way stops, delays, the rider preference stops and budget).
+                  After re-exporting, regenerate tests/bikenet-routing-parity.json (routing_parity.py).
     places.json   addresses + named places inside the routing graph's area, from the same local
                   Geofabrik extract, for the in-page From/To search (no geocoding service).
 
@@ -32,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import build_commute_proto as proto  # noqa: E402
 import build_preview_map as bpm  # noqa: E402
 import route_test as rt  # noqa: E402
+import route_time  # noqa: E402
 
 # One version since 2026-12-22: BikeNetKit's own definitions and defaults (run_bikenetkit.py "authors",
 # .claude/boulder-bikenet-assumptions-audit.md). The older runs (bike, bike_crashes, shared, shared_crashes)
@@ -247,9 +250,14 @@ def graph(work, simplify_deg=1.5e-5):
     for _, _, d in g.edges(data=True):  # ~1.5 m tolerance; endpoints are kept, so topology is unchanged
         if "geometry" in d:
             d["geometry"] = d["geometry"].simplify(simplify_deg)
+    # Riding-time routing (route_time.py): road rank per edge, junctions, signals, parameters
+    router = route_time.TimeRouter(g, route_time.raw_controls(work.parent / "osm" / "boulder-buffered.osm"))
+    for e in router.edges:
+        e["d"]["rank"] = e["rank"]
     index = {}
     D = proto.export(g, index)
-    D.update(classes=rt.CLASSES, profiles=rt.PROFILES, osm_source=g.graph.get("osm_source", ""))
+    D.update(classes=rt.CLASSES, osm_source=g.graph.get("osm_source", ""))
+    D.update(route_time.site_data(router, {n: i for i, n in enumerate(g.nodes)}))
     return g, D, index
 
 

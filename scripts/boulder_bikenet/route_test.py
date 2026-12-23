@@ -54,6 +54,10 @@ CLASSES = ["protected", "shared path/sidewalk", "painted", "quiet street", "busy
            "dismount"]
 WALK_HW = {"footway", "pedestrian"}
 
+# 2026-12-23: the site no longer routes on these columns directly. route_time.py routes by riding time
+# (stops, signals, turns) with three stops built from them (SITE_PROFILES: fastest = direct, lanes with
+# quiet streets at 1.25, protected = a 30% time budget between lanes and most_protected); this table
+# stays as their source and for this script's length-only comparison.
 # Rider preferences: multipliers on length, one column per stop (2026-12-22). Each stop is the least a
 # rider will ride on; anything below it is only for connecting. Most direct to most protected:
 #   direct          "Most Direct"      shortest ride; only 45 mph+ roads with no lane are avoided
