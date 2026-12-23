@@ -5,7 +5,7 @@ import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { type NetworkView } from "./networkLayers";
 import { CLASS_COLOR, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, TOOL_PKG, fmtLen, planName, fmtMi, rideMin } from "./style";
-import { useState, type KeyboardEvent, type Ref } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
 import SearchBox from "./SearchBox";
 
 export type GraphStatus = "loading" | "error" | "ready";
@@ -36,6 +36,7 @@ export interface StopsInfo {
   setAdding: (on: boolean) => void;
   add: (p: Place) => void; // fills the empty row: inserted into the stretch of the ride nearest it
   max: number;
+  reorder: (from: number, to: number) => void; // indices in the whole list: 0 = From, last = To
 }
 
 interface Props {
@@ -229,18 +230,22 @@ export default function RoutePanel(props: Props) {
       <PlanSwitch plan={plan} T={T} P={P} gains={gains} classes={classes} />
       {!both && <p className="bbn-prompt">How would your ride change?</p>}
       <div ref={fromRef} className="bbn-fromto">
-        <SearchBox index={places} badge="A" color={PIN_COLORS[0]} placeholder="From: search or tap the map" value={labels[0]}
-          onPick={(p) => setPin(0, p)} onClear={() => setPin(0, null)} />
-        {stops.labels.map((label, i) => (
-          <SearchBox key={i} index={places} badge={<i className="bbn-via" />} placeholder="Stop: search or tap the map" value={label}
-            onPick={(p) => stops.move(i, p)} onClear={() => stops.remove(i)} onRemove={() => stops.remove(i)} removeLabel="Remove this stop" />
-        ))}
-        {stops.adding && (
+        <StopList enabled={both && stops.labels.length > 0 && !stops.adding} reorder={stops.reorder} extra={stops.adding && (
           <SearchBox index={places} badge={<i className="bbn-via bbn-via-new" />} placeholder="Add stop: search or tap the map" value=""
             onPick={stops.add} onClear={() => {}} onRemove={() => stops.setAdding(false)} removeLabel="Cancel" autoFocus={!props.touch} />
-        )}
-        <SearchBox index={places} badge="B" color={PIN_COLORS[1]} placeholder="To: search or tap the map" value={labels[1]}
-          onPick={(p) => setPin(1, p)} onClear={() => setPin(1, null)} />
+        )}>
+          {(grip) => [
+            <SearchBox key="a" index={places} badge="A" color={PIN_COLORS[0]} placeholder="From: search or tap the map" value={labels[0]}
+              onPick={(p) => setPin(0, p)} onClear={() => setPin(0, null)} grip={grip(0)} />,
+            ...stops.labels.map((label, i) => (
+              <SearchBox key={i} index={places} badge={<i className="bbn-via" />} placeholder="Stop: search or tap the map" value={label}
+                onPick={(p) => stops.move(i, p)} onClear={() => stops.remove(i)} onRemove={() => stops.remove(i)} removeLabel="Remove this stop"
+                grip={grip(i + 1)} />
+            )),
+            <SearchBox key="b" index={places} badge="B" color={PIN_COLORS[1]} placeholder="To: search or tap the map" value={labels[1]}
+              onPick={(p) => setPin(1, p)} onClear={() => setPin(1, null)} grip={grip(stops.labels.length + 1)} />,
+          ]}
+        </StopList>
         <div className="bbn-fromto-ctl">
           {!pins[0] && <button className="bbn-link" onClick={locate}>Use my location</button>}
           {both && !stops.adding && stops.labels.length < stops.max && (
@@ -288,6 +293,80 @@ interface OptionsProps {
   routes: Routes | null;
   profile: ProfileId;
   setProfile: (p: ProfileId) => void;
+}
+
+interface StopListProps {
+  enabled: boolean; // there are stops to reorder (A and B alone have ⇅ Swap)
+  reorder: (from: number, to: number) => void;
+  extra: ReactNode; // the empty "add stop" row, just above the last row, not draggable
+  children: (grip: (i: number) => ReactNode) => ReactNode[];
+}
+
+/** From, the stops and To as one list, reordered like a maps app: drag a row's handle (mouse or touch;
+ *  the other rows slide out of the way) or focus it and press the up/down arrows. */
+function StopList({ enabled, reorder, extra, children }: StopListProps) {
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ i: number; dy: number; to: number } | null>(null);
+  const geo = useRef<{ y0: number; mids: number[]; pitch: number }>({ y0: 0, mids: [], pitch: 0 });
+  const rows = () => Array.from(rowsRef.current?.children ?? []).filter((el) => (el as HTMLElement).dataset.row !== undefined) as HTMLElement[];
+
+  const down = (i: number) => (e: RPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rects = rows().map((el) => el.getBoundingClientRect());
+    geo.current = { y0: e.clientY, mids: rects.map((r) => r.top + r.height / 2), pitch: rects.length > 1 ? rects[1].top - rects[0].top : 0 };
+    setDrag({ i, dy: 0, to: i });
+  };
+  const move = (e: RPointerEvent<HTMLButtonElement>) => {
+    if (!drag) return;
+    const { y0, mids } = geo.current, dy = e.clientY - y0, mid = mids[drag.i] + dy;
+    const to = mids.filter((m, j) => j !== drag.i && m < mid).length;
+    setDrag({ ...drag, dy, to });
+  };
+  const up = () => {
+    if (drag && drag.to !== drag.i) reorder(drag.i, drag.to);
+    setDrag(null);
+  };
+  const key = (i: number) => (e: KeyboardEvent<HTMLButtonElement>) => {
+    const to = e.key === "ArrowUp" ? i - 1 : e.key === "ArrowDown" ? i + 1 : -1;
+    if (to < 0 || to >= rows().length) return;
+    e.preventDefault();
+    reorder(i, to);
+    // keep the focus on the moved row's handle
+    requestAnimationFrame(() => rows()[to]?.querySelector<HTMLButtonElement>(".bbn-grip")?.focus());
+  };
+  const grip = (i: number) =>
+    enabled ? (
+      <button className="bbn-grip" aria-label="Drag to reorder, or press the up and down arrows" title="Drag to reorder"
+        onPointerDown={down(i)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} onKeyDown={key(i)}>
+        <svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true">
+          {[2, 7, 12].flatMap((y) => [<circle key={`l${y}`} cx="2.5" cy={y} r="1.4" />, <circle key={`r${y}`} cx="7.5" cy={y} r="1.4" />])}
+        </svg>
+      </button>
+    ) : null;
+
+  // While dragging: the held row follows the pointer, the rows it passes slide one row the other way
+  const shift = (j: number) => {
+    if (!drag) return 0;
+    const { i, dy, to } = drag, p = geo.current.pitch;
+    if (j === i) return dy;
+    if (i < to && j > i && j <= to) return -p;
+    if (to < i && j >= to && j < i) return p;
+    return 0;
+  };
+  const items = children(grip);
+  return (
+    <div ref={rowsRef} className={`bbn-stoplist${drag ? " dragging" : ""}${enabled ? " reorderable" : ""}`}>
+      {items.map((item, j) => [
+        j === items.length - 1 && extra ? <div key="extra">{extra}</div> : null,
+        <div key={`row${j}`} data-row={j} className={drag?.i === j ? "held" : undefined}
+          style={drag ? { transform: `translateY(${shift(j)}px)` } : undefined}>
+          {item}
+        </div>,
+      ])}
+    </div>
+  );
 }
 
 interface PreferenceProps {

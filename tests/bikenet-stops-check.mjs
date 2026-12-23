@@ -110,9 +110,55 @@ async function spotBeside({ page, line, px }, d) {
   ok("desktop: the stop row keeps the searched name", /Arapahoe Ridge Park/.test(name), name);
   await page.screenshot({ path: `${out}/stops-desktop-search.png` });
   await page.getByRole("button", { name: "+ Add stop" }).click();
+  ok("desktop: no drag handles while a stop row is empty", (await page.locator(".bbn-grip").count()) === 0);
   await page.getByRole("button", { name: "Cancel" }).click();
   ok("desktop: Cancel closes an empty row", (await row.count()) === 0 && (await P.vias()).length === 1);
+
+  // Drag handles reorder From / stops / To: drag the stop above From and it becomes the start
+  const inputs = () => page.locator(".bbn-fromto .bbn-search input").evaluateAll((els) => els.map((e) => e.value));
+  const before = await inputs();
+  const grips = page.locator(".bbn-grip");
+  ok("desktop: a handle on every row (A, stop, B)", (await grips.count()) === 3);
+  const g = await grips.nth(1).boundingBox(), a = await grips.nth(0).boundingBox();
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await page.mouse.down();
+  for (let k = 1; k <= 8; k++) await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + ((a.y - g.y - 12) * k) / 8);
+  await page.screenshot({ path: `${out}/stops-desktop-dragging.png` });
+  await page.mouse.up();
+  await page.waitForTimeout(1000);
+  let after = await inputs();
+  ok("desktop: dragged stop becomes From", after[0] === before[1] && after[1] === before[0] && after[2] === before[2], JSON.stringify(after));
+  const v2 = await P.vias();
+  ok("desktop: old From is now the stop, ride goes through it", v2.length === 1 && through(await P.line(), v2[0]) < 1, JSON.stringify(v2));
+  await page.screenshot({ path: `${out}/stops-desktop-reordered.png` });
+  // Arrow keys on a focused handle move its row
+  await grips.nth(0).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(1000);
+  after = await inputs();
+  ok("desktop: ArrowDown on a handle moves the row back", JSON.stringify(after) === JSON.stringify(before), JSON.stringify(after));
+  ok("desktop: focus stays on the moved row's handle", await grips.nth(1).evaluate((el) => el === document.activeElement));
   await page.close();
+}
+
+// Rider preference: Protected Paths until the rider picks one; a pick is kept, a default never saved
+{
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.getItem("bbn-comfort") === null && localStorage.setItem("bbn-comfort", "lanes"));
+  await page.goto(`${base}/2026/BoulderBikeNet`);
+  await graphReady(page);
+  await loadRide(page, 2);
+  await page.waitForTimeout(1200);
+  const on = () => page.locator(".bbn-pref-stop.on").getAttribute("aria-label");
+  ok("pref: default is Protected Paths (old auto-saved key ignored)", /Protected/.test((await on()) ?? ""), await on());
+  ok("pref: default not written to storage", (await page.evaluate(() => localStorage.getItem("bbn-pref"))) === null);
+  await page.locator(".bbn-pref-stop").last().click();
+  await page.waitForTimeout(300);
+  const picked = await on();
+  ok("pref: a pick is saved", (await page.evaluate(() => localStorage.getItem("bbn-pref"))) !== null, picked);
+  await ctx.close();
 }
 
 console.log("errors:", errors.length ? errors : "none");

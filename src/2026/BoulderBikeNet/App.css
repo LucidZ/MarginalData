@@ -694,6 +694,50 @@ html.bbn-shell .site-footer {
   background: var(--bbn-soft);
   color: var(--bbn-ink);
 }
+/* A and B rows hold the ✕'s place so every row's field and handle line up */
+.bbn-stop-x-gap {
+  flex: none;
+  width: 24px;
+}
+
+/* Reordering the From / stops / To list: a handle at each row's end */
+.bbn-grip {
+  flex: none;
+  width: 22px;
+  height: 28px;
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--bbn-muted);
+  fill: currentColor;
+  cursor: grab;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bbn-grip:hover {
+  background: var(--bbn-soft);
+  color: var(--bbn-ink);
+}
+.bbn-stoplist [data-row] {
+  position: relative;
+  transition: transform 150ms ease;
+}
+.bbn-stoplist.dragging,
+.bbn-stoplist.dragging .bbn-grip {
+  cursor: grabbing;
+  user-select: none;
+}
+.bbn-stoplist [data-row].held {
+  z-index: 2;
+  transition: none;
+}
+.bbn-stoplist [data-row].held input {
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
 
 /* Top-10 rank badges on the network map (Leaflet divIcon) */
 .bbn-rank {

@@ -12,9 +12,10 @@ interface Props {
   onRemove?: () => void; // a stop: an ✕ beside the field removes it
   removeLabel?: string;
   autoFocus?: boolean;
+  grip?: ReactNode; // a drag handle at the row's end, to reorder the From / stops / To list
 }
 
-export default function SearchBox({ index, badge, color, placeholder, value, onPick, onClear, onRemove, removeLabel, autoFocus }: Props) {
+export default function SearchBox({ index, badge, color, placeholder, value, onPick, onClear, onRemove, removeLabel, autoFocus, grip }: Props) {
   const [text, setText] = useState(value);
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -80,6 +81,8 @@ export default function SearchBox({ index, badge, color, placeholder, value, onP
       {onRemove && (
         <button className="bbn-stop-x" aria-label={removeLabel ?? "Remove"} title={removeLabel ?? "Remove"} onClick={onRemove}>✕</button>
       )}
+      {grip && !onRemove && <span className="bbn-stop-x-gap" />}
+      {grip}
     </div>
   );
 }

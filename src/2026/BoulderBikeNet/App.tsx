@@ -62,7 +62,7 @@ const PHONE = "(max-width: 760px)";
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Today's route has to leave the planned one for about a block before the legend names its dashed line
 const TODAY_OFF_MIN_M = 200;
-const PREF_KEY = "bbn-comfort";
+const PREF_KEY = "bbn-pref"; // was "bbn-comfort", written on every load: those saved defaults, not choices
 const MAX_STOPS = 8; // via points between A and B
 function useMedia(q: string) {
   const [on, setOn] = useState(() => window.matchMedia(q).matches);
@@ -192,20 +192,20 @@ export default function App() {
   const [vias, setVias] = useState<LatLng[]>([]);
   const [labels, setLabels] = useState<[string, string]>(["", ""]);
   const [locateMsg, setLocateMsg] = useState("");
-  // Rider preference: a setting, kept between visits (key predates the rename; a saved four-stop
-  // preference maps to its three-stop successor)
+  // Rider preference: a setting, kept between visits once picked; Protected Paths until then
   const [profile, setProfile] = useState<ProfileId>(() => {
     const v = typeof localStorage !== "undefined" ? localStorage.getItem(PREF_KEY) : null;
-    const old: Record<string, ProfileId> = { direct: "fastest", paths: "protected", most_protected: "protected" };
-    return PREFERENCES.includes(v as ProfileId) ? (v as ProfileId) : v && old[v] ? old[v] : "protected";
+    return PREFERENCES.includes(v as ProfileId) ? (v as ProfileId) : "protected";
   });
-  useEffect(() => {
+  // Saved only when the rider picks one, so a default never gets frozen in as a choice
+  const pickProfile = (p: ProfileId) => {
+    setProfile(p);
     try {
-      localStorage.setItem(PREF_KEY, profile);
+      localStorage.setItem(PREF_KEY, p);
     } catch {
-      /* private mode: the level just isn't remembered */
+      /* private mode: the preference just isn't remembered */
     }
-  }, [profile]);
+  };
   // Dashed line on the map: with the plan, today's route where it differs; on today's network, none
   // The Today / plan switch, page-wide: Today hides the green suggestions and routes on today's network
   const [planOn, setPlanOn] = useState(true);
@@ -339,7 +339,7 @@ export default function App() {
   useVias(map, vias, viaEdit, routeShown && !!ride, !coarse);
   // Stops listed under From like a maps app's directions: "+ Add stop" opens an empty row, filled by a
   // search or the next map tap; on a touch screen a long press on the map adds one there. A new stop
-  // goes into the stretch of the ride nearest it, so stops never need reordering.
+  // goes into the stretch of the ride nearest it; the list's drag handles reorder it.
   const [adding, setAdding] = useState(false);
   // A searched stop keeps the name it was found by until it's moved (keyed by its snapped spot)
   const [stopNames, setStopNames] = useState<Record<string, string>>({});
@@ -356,6 +356,19 @@ export default function App() {
     setVias((v) => v.map((x, j) => (j === i ? at : x)));
   };
   const stopLabels = useMemo(() => vias.map((v) => stopNames[v.join()] ?? places?.nearest(v) ?? "Stop"), [vias, places, stopNames]);
+  // Drag a row in the From / stops / To list: the whole list reorders, so a stop can become an end and
+  // an end a stop (an end turned stop snaps to the street like any stop and keeps its name)
+  const reorderStops = (from: number, to: number) => {
+    if (!pins[0] || !pins[1] || from === to) return;
+    const pts: LatLng[] = [pins[0], ...vias, pins[1]], names = [labels[0], ...stopLabels, labels[1]];
+    const order = pts.map((_, i) => i);
+    order.splice(to, 0, ...order.splice(from, 1));
+    const last = order.length - 1, mid = order.slice(1, last).map((k) => (k === 0 || k === pts.length - 1 ? snapVia(pts[k]) : pts[k]));
+    setStopNames((n) => ({ ...n, ...Object.fromEntries(order.slice(1, last).map((k, j) => [mid[j].join(), names[k]])) }));
+    setPins([pts[order[0]], pts[order[last]]]);
+    setLabels([names[order[0]], names[order[last]]]);
+    setVias(mid);
+  };
   const planGeoms = useMemo(() => (mask && data ? planFeatures(data, shownView).map((p) => data.geoms[p.g]) : null), [mask, data, view, growMi]); // eslint-disable-line react-hooks/exhaustive-deps
   useRouteLayers(map, graph, routes, profile, planOn, pins, routeShown, mask, mask ? today : null, planGeoms, viaOk ? viaEdit : null);
   // Tests plot rides and read their lines here (the map draws to canvas)
@@ -766,7 +779,7 @@ export default function App() {
                 locate={locate}
                 locateMsg={locateMsg}
                 profile={profile}
-                setProfile={setProfile}
+                setProfile={pickProfile}
                 fromRef={fromRef}
                 stops={{
                   labels: stopLabels,
@@ -776,6 +789,7 @@ export default function App() {
                   setAdding,
                   add: (p) => addStop(p.ll, p.label),
                   max: MAX_STOPS,
+                  reorder: reorderStops,
                 } satisfies StopsInfo}
                 opts={opts}
                 setOpts={setOpts}
