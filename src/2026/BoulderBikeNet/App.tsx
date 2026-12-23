@@ -258,8 +258,6 @@ export default function App() {
   const planMask = useMemo(() => (graph && data ? graph.planMask(recEdges.slice(0, inPlan)) : undefined), [graph, data, recEdges, inPlan]);
   const planned = useMemo(() => (graph && planMask && ride ? graph.routeVia(ride, planMask, [profile]) : null), [graph, planMask, ride, profile]);
   const mask = planOnRoute ? planMask : undefined;
-  const [opts, setOpts] = useState(false); // ride options, opened in place from the From/To row
-  const optionRoutes = useMemo(() => (opts && graph && ride ? graph.routeVia(ride, mask) : null), [opts, graph, ride, mask]);
   // The switch's network number: how much of the protected network joins up, today and with the plan
   const todayShare = useMemo(() => (graph ? graph.connectedShare() : null), [graph]);
   const planShare = useMemo(() => (graph && planMask ? graph.connectedShare(planMask) : null), [graph, planMask]);
@@ -791,9 +789,6 @@ export default function App() {
                   max: MAX_STOPS,
                   reorder: reorderStops,
                 } satisfies StopsInfo}
-                opts={opts}
-                setOpts={setOpts}
-                optionRoutes={optionRoutes}
                 touch={coarse}
                 plan={{
                   on: planOn,

@@ -29,7 +29,7 @@ async function open(viewport, opts = {}) {
 // ---- Desktop: a ride makes the panel long; wheel the panel well past its end ----
 const page = await open({ width: 1350, height: 640 });
 await loadRide(page, 0);
-await page.waitForSelector(".bbn-big");
+await page.waitForSelector(".bbn-split-dist");
 await page.waitForTimeout(800);
 const map0 = await rect(page, ".bbn-mapwrap");
 console.log("desktop map", map0, "| viewport 640");

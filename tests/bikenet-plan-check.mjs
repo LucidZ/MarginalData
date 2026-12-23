@@ -85,17 +85,16 @@ const clear = async () => {
 for (let i = 0; i < RIDES.length; i++) {
   await clear();
   await loadRide(page, i);
-  await page.waitForSelector(".bbn-big");
+  await page.waitForSelector(".bbn-split-dist");
   const name = (await page.locator(".bbn-search input").evaluateAll((els) => els.map((e) => e.value))).join(" → ");
   await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
-  await page.waitForSelector(".bbn-whose");
+  await page.waitForSelector('.bbn-pick-row.on:has-text("With BikeNetKit")');
   console.log(`\n${name}`);
   if (i === 0) {
     await settings();
     const opts = await page.locator(".bbn-settings input[type=radio]").count();
     console.log("  plan methods:", opts === 3 ? "3 OK" : `FAIL: ${opts}, expected 3`);
     await page.keyboard.press("Escape");
-    console.log("  plan label:", flat(await page.locator(".bbn-whose").innerText()));
   }
   for (const tool of ["grow_existing", "fix", "link"]) {
     await method(tool);
@@ -113,7 +112,7 @@ for (let i = 0; i < RIDES.length; i++) {
 // "show that": jump the slider to where a ride first improves
 await clear();
 await loadRide(page, 1);
-await page.waitForSelector(".bbn-big");
+await page.waitForSelector(".bbn-split-dist");
 await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
 await page.locator(".bbn-maplegend-range").fill("1");
 await page.waitForTimeout(400);
@@ -125,7 +124,7 @@ await page.screenshot({ path: `${out}/p4-one-mile.png` });
 const phone = await open({ width: 390, height: 844 });
 await loadRide(phone, 0);
 await phone.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
-await phone.waitForSelector(".bbn-whose");
+await phone.waitForSelector('.bbn-pick-row.on:has-text("With BikeNetKit")');
 await phone.waitForTimeout(1200);
 await phone.screenshot({ path: `${out}/p5-phone-plan.png` });
 console.log(`\nphone horizontal overflow: ${await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)}px`);

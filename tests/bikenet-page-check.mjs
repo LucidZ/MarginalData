@@ -1,5 +1,5 @@
-// Smoke test for /2026/BoulderBikeNet (minimal card: From/To, ride card with its split table and in-place
-// Options; ⓘ About and the network pane hold the rest): the empty glance map, an example route, ride options,
+// Smoke test for /2026/BoulderBikeNet (minimal card: From/To, rider preference, ride card with its split table;
+// ⓘ About and the network pane hold the rest): the empty glance map, an example route,
 // search, dropped pins, About, the network pane's methods and a list click (selects, no Street View card), phone layout. Records transferred bytes per data file.
 //   node tests/bikenet-page-check.mjs <base_url> <shot_dir>
 // e.g. node tests/bikenet-page-check.mjs http://localhost:5191 tests/screenshots/bikenet
@@ -67,7 +67,7 @@ await page.screenshot({ path: `${out}/1-route-empty.png` });
 
 const clear = () => page.getByRole("button", { name: "Clear", exact: true }).click();
 await loadRide(page, 0);
-await page.waitForSelector(".bbn-big");
+await page.waitForSelector(".bbn-split-dist");
 await page.waitForTimeout(1200);
 console.log("example route:", (await page.locator(".bbn-ride").innerText()).replace(/\s+/g, " "));
 console.log("map key after route:", await page.locator(".bbn-maplegend").count());
@@ -90,20 +90,17 @@ check(await page.locator('.bbn-pref-stop.on[data-p="protected"]').count() === 1,
 const prefHead = (await page.locator(".bbn-pref-head").innerText()).replace(/\s+/g, " ");
 check(/^Rider preference Protected Paths$/.test(prefHead), `row reads "Rider preference" + the stop (${prefHead})`);
 await page.locator(".bbn-pref").screenshot({ path: `${out}/4f-preference-row.png` });
-await page.getByRole("button", { name: /^Options/ }).click(); // style description + compare table, in place
-await page.waitForSelector(".bbn-table tbody tr");
-check(await page.locator(".bbn-table tbody tr").count() === 3, "options table compares all 3 preferences");
-console.log("compare:", (await page.locator(".bbn-table tbody").innerText()).replace(/\s+/g, " "));
-await page.screenshot({ path: `${out}/4e-settings.png` });
+check(await page.getByRole("button", { name: /^Options/ }).count() === 0, "no Options button (the preference row is enough)");
+check(/^Distance [\d.]+ mi$/.test((await page.locator(".bbn-split-dist").innerText()).replace(/\s+/g, " ")), "distance heads the split table");
+check(await page.locator(".bbn-ride").getByText("not the City of Boulder").count() === 0, "no whose-plan note on the ride card");
 check(await page.getByRole("button", { name: "The sidewalk" }).count() === 0, "sidewalk preference removed (folded into rider preference)");
 // Protected Paths takes sidewalks open to bikes over painted lanes on big streets; Fastest stays on the road
-await page.getByRole("button", { name: "Done" }).click();
 await page.locator('.bbn-pref-stop[data-p="fastest"]').click();
 await page.waitForTimeout(600);
-console.log("  fastest:", (await page.locator(".bbn-big").textContent()).trim(), "|", await split());
+console.log("  fastest:", (await page.locator(".bbn-split-dist").textContent()).trim(), "|", await split());
 await page.locator('.bbn-pref-stop[data-p="protected"]').click();
 await page.waitForTimeout(600);
-console.log("  protected:", (await page.locator(".bbn-big").textContent()).trim(), "|", await split());
+console.log("  protected:", (await page.locator(".bbn-split-dist").textContent()).trim(), "|", await split());
 const sidewalkInfo = page.locator(".bbn-split tr", { hasText: "Sidewalk or path open to bikes" }).locator(".bbn-info");
 if (await sidewalkInfo.count()) await sidewalkInfo.click();
 console.log("  sidewalk note:", await page.locator(".bbn-split-note").first().textContent().catch(() => "(none)"));
@@ -122,7 +119,7 @@ await page.reload();
 await graphReady(page);
 check(await page.locator(".bbn-pref").count() === 0, "no preference row before a route");
 await loadRide(page, 0);
-await page.waitForSelector(".bbn-big");
+await page.waitForSelector(".bbn-split-dist");
 check(await page.locator('.bbn-pref-stop.on[data-p="lanes"]').count() === 1, "preference kept across reload");
 await page.locator('.bbn-pref-stop[data-p="protected"]').click();
 
@@ -141,8 +138,8 @@ await to.fill("norlin");
 await page.waitForSelector(".bbn-results li");
 console.log('search "norlin":', (await page.locator(".bbn-results").innerText()).replace(/\n/g, " | "));
 await page.locator(".bbn-results li").first().click();
-await page.waitForSelector(".bbn-big");
-console.log("searched route:", (await page.locator(".bbn-big").textContent()).trim());
+await page.waitForSelector(".bbn-split-dist");
+console.log("searched route:", (await page.locator(".bbn-split-dist").textContent()).trim());
 for (const q of ["pearl st", "king soopers", "cu", "29th st mall", "the hill", "newlands"]) {
   await to.fill(q);
   await page.waitForTimeout(150);
@@ -157,8 +154,8 @@ await clear();
 const box = await page.locator(".bbn-map").boundingBox();
 await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.35);
 await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.65);
-await page.waitForSelector(".bbn-big");
-console.log("clicked pins route:", (await page.locator(".bbn-big").textContent()).trim(), "| labels:", await page.locator(".bbn-search input").evaluateAll((els) => els.map((e) => e.value)));
+await page.waitForSelector(".bbn-split-dist");
+console.log("clicked pins route:", (await page.locator(".bbn-split-dist").textContent()).trim(), "| labels:", await page.locator(".bbn-search input").evaluateAll((els) => els.map((e) => e.value)));
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/5-route-pins.png` });
 
@@ -201,7 +198,7 @@ await phone.waitForTimeout(1500);
 console.log("phone sheet (peek):", JSON.stringify(await phone.locator(".bbn-panel").boundingBox()));
 await phone.screenshot({ path: `${out}/9-phone-peek.png` });
 await loadRide(phone, 0);
-await phone.waitForSelector(".bbn-big");
+await phone.waitForSelector(".bbn-split-dist");
 await phone.waitForTimeout(1200);
 await phone.screenshot({ path: `${out}/10-phone-route.png`, fullPage: true });
 const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

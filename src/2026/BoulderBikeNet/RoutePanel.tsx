@@ -4,7 +4,7 @@ import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { type NetworkView } from "./networkLayers";
-import { CLASS_COLOR, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, TOOL_PKG, fmtLen, planName, fmtMi, rideMin } from "./style";
+import { CLASS_COLOR, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, fmtLen, planName, fmtMi } from "./style";
 import { useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
 import SearchBox from "./SearchBox";
 
@@ -55,9 +55,6 @@ interface Props {
   setProfile: (p: ProfileId) => void;
   fromRef?: Ref<HTMLDivElement>; // the From/To box (the phone sheet's peek height ends below it)
   stops: StopsInfo;
-  opts: boolean; // ride options open
-  setOpts: (on: boolean) => void;
-  optionRoutes: Routes | null; // every preference on this ride, routed only while the options are open
   touch: boolean; // coarse pointer: no autofocus (the keyboard would cover the map you might tap)
 }
 
@@ -108,6 +105,11 @@ function SplitTable({ R, T, classes }: { R: RouteResult; T?: RouteResult; classe
         </thead>
       )}
       <tbody>
+        {/* The ride's length heads the split: the shares below are shares of it */}
+        <tr className="bbn-split-dist">
+          <td>Distance</td>
+          {cols.map((x, i) => <td key={i} className={T && i === 1 ? "bbn-plan-col" : undefined}>{fmtMi(x.m)} mi</td>)}
+        </tr>
         {rows.map((k) => {
           const note = k !== "new" ? NOTE[k] : undefined;
           const label = k === "new" ? "New protected link" : CLASS_LABEL[k];
@@ -211,7 +213,7 @@ function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteR
 }
 
 export default function RoutePanel(props: Props) {
-  const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, profile, plan, fromRef, stops, opts, setOpts } = props;
+  const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, profile, plan, fromRef, stops } = props;
   const R = routes?.byProfile[profile];
   const T = plan.today?.byProfile[profile];
   const P = plan.planned?.byProfile[profile];
@@ -221,9 +223,6 @@ export default function RoutePanel(props: Props) {
   // route can cost about the same as today's, and the map still draws it, so the card must agree.
   const gains = !!(P && T && (P.cost < T.cost * (1 - MIN_GAIN) || plan.differs));
   const changed = plan.on && gains;
-  // The ride's length lives in the headline only; with the plan changing it, say how it compares to today's
-  const dMi = changed && R && T ? +fmtMi(R.m) - +fmtMi(T.m) : 0;
-  const lenVsToday = Math.abs(dMi) >= 0.1 ? ` · ${Math.abs(dMi).toFixed(1)} mi ${dMi > 0 ? "longer" : "shorter"} than today` : "";
 
   return (
     <>
@@ -253,11 +252,6 @@ export default function RoutePanel(props: Props) {
           )}
           {any && <button className="bbn-link" onClick={swap}>⇅ Swap</button>}
           {any && <button className="bbn-link" onClick={() => { setPin(0, null); setPin(1, null); }}>Clear</button>}
-          {both && (
-            <button className="bbn-link" aria-expanded={opts} onClick={() => setOpts(!opts)}>
-              Options {opts ? "▴" : "▾"}
-            </button>
-          )}
         </div>
         {locateMsg && <div className="bbn-muted bbn-small">{locateMsg}</div>}
         {status === "loading" && <div className="bbn-muted bbn-small">Loading the street network…</div>}
@@ -265,34 +259,14 @@ export default function RoutePanel(props: Props) {
         {status === "ready" && both && !R && <div className="bbn-empty">No route found between these points.</div>}
       </div>
       {R && <PreferenceRow profile={profile} setProfile={props.setProfile} />}
-      {both && opts && (
-        <div className="bbn-opts">
-          <RouteOptions routes={props.optionRoutes} profile={profile} setProfile={props.setProfile} />
-          <button className="bbn-link bbn-small" onClick={() => setOpts(false)}>Done</button>
-        </div>
-      )}
 
       {R && routes && (
         <div className="bbn-ride">
-          <div className="bbn-big">
-            {fmtMi(R.m)} mi <small>· about {rideMin(R.sec)} min{lenVsToday}</small>
-          </div>
-          {plan.on && (
-            <div className="bbn-muted bbn-small bbn-whose">
-              {TOOL_PKG[plan.view.tool]}'s suggestions, not the City of Boulder's plan.
-            </div>
-          )}
           <SplitTable R={R} T={changed ? T : undefined} classes={classes} />
         </div>
       )}
     </>
   );
-}
-
-interface OptionsProps {
-  routes: Routes | null;
-  profile: ProfileId;
-  setProfile: (p: ProfileId) => void;
 }
 
 interface StopListProps {
@@ -445,46 +419,5 @@ export function PreferenceRow({ profile, setProfile }: PreferenceProps) {
         <span className="bbn-pref-end">Direct</span>
       </div>
     </div>
-  );
-}
-
-/** Ride options: what the rider preference does, and every preference side by side on this ride. */
-export function RouteOptions({ routes, profile, setProfile }: OptionsProps) {
-  const R = routes?.byProfile[profile];
-  // Other preferences that find exactly this route
-  const same = R && routes
-    ? PREFERENCES.filter((p) => p !== profile && routes.byProfile[p]?.steps.join() === R.steps.join())
-    : [];
-  return (
-    <>
-      <h2>{PROFILES[profile].name}</h2>
-      <p className="bbn-muted">
-        {PROFILES[profile].desc}
-        {same.length > 0 && ` On this ride, ${same.map((p) => PROFILES[p].name).join(" and ")} ${same.length > 1 ? "find" : "finds"} the same route.`}
-      </p>
-      {!routes && <p className="bbn-muted bbn-small">Comparing preferences…</p>}
-      {R && routes && (
-        <table className="bbn-table">
-          <thead>
-            <tr><th>Preference</th><th>mi</th><th>min</th><th>protected</th><th>busy st.</th></tr>
-          </thead>
-          <tbody>
-            {PREFERENCES.map((p) => {
-              const x = routes.byProfile[p];
-              if (!x) return null;
-              return (
-                <tr key={p} className={p === profile ? "sel" : ""} onClick={() => setProfile(p)}>
-                  <td>{PROFILES[p].name}</td>
-                  <td>{fmtMi(x.m)}</td>
-                  <td>{rideMin(x.sec)}</td>
-                  <td>{pct(offRoad(x), x.m)}</td>
-                  <td>{pct(x.by["busy street"], x.m)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      )}
-    </>
   );
 }

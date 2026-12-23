@@ -335,15 +335,7 @@ html.bbn-shell .site-footer {
   border-top: 1px solid var(--bbn-line);
 }
 
-.bbn-ride .bbn-big {
-  margin: 0 0 6px;
-}
-
-.bbn-whose {
-  margin-top: 2px;
-}
-
-/* The ride's split by class: always shown under the headline */
+/* The ride's split by class, headed by its distance */
 .bbn-split {
   border-collapse: collapse;
   width: 100%;
@@ -386,6 +378,17 @@ html.bbn-shell .site-footer {
 
 .bbn-split .bbn-plan-col {
   font-weight: 600;
+}
+
+/* Distance row: the whole the shares below divide up */
+.bbn-split .bbn-split-dist td {
+  font-weight: 600;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--bbn-line);
+}
+
+.bbn-split .bbn-split-dist + tr td {
+  padding-top: 5px;
 }
 
 .bbn-split-note td {
@@ -519,18 +522,6 @@ html.bbn-shell .site-footer {
 }
 
 /* Route result */
-.bbn-big {
-  font-size: 22px;
-  font-weight: 600;
-  margin: 8px 0 0;
-}
-
-.bbn-big small {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--bbn-muted);
-}
-
 .bbn-bar {
   display: flex;
   height: 12px;
@@ -543,37 +534,6 @@ html.bbn-shell .site-footer {
 .bbn-bar i {
   display: block;
   height: 100%;
-}
-
-.bbn-table {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: 12px;
-}
-
-.bbn-table td,
-.bbn-table th {
-  padding: 4px;
-  border-bottom: 1px solid var(--bbn-line);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.bbn-table td:first-child,
-.bbn-table th:first-child {
-  text-align: left;
-}
-
-.bbn-table tbody tr {
-  cursor: pointer;
-}
-
-.bbn-table tbody tr:hover {
-  background: var(--bbn-soft);
-}
-
-.bbn-table tr.sel {
-  background: #eef3fb;
 }
 
 /* From / To search */
@@ -1297,17 +1257,6 @@ b.bbn-green {
 
 .bbn-method .bbn-link {
   margin-left: 20px;
-}
-
-/* Ride options, opened in place under From/To */
-.bbn-opts {
-  margin: 10px 0 4px;
-  padding: 2px 10px 8px;
-  border-left: 3px solid var(--bbn-line);
-}
-
-.bbn-opts > h2:first-child {
-  margin-top: 4px;
 }
 
 /* Notes */
