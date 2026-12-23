@@ -91,7 +91,13 @@ const prefHead = (await page.locator(".bbn-pref-head").innerText()).replace(/\s+
 check(/^Rider preference Protected Paths$/.test(prefHead), `row reads "Rider preference" + the stop (${prefHead})`);
 await page.locator(".bbn-pref").screenshot({ path: `${out}/4f-preference-row.png` });
 check(await page.getByRole("button", { name: /^Options/ }).count() === 0, "no Options button (the preference row is enough)");
-check(/^Distance [\d.]+ mi$/.test((await page.locator(".bbn-split-dist").innerText()).replace(/\s+/g, " ")), "distance heads the split table");
+check(/^Distance [\d.]+ mi [\d.]+ mi$/.test((await page.locator(".bbn-split-dist").innerText()).replace(/\s+/g, " ")), "distance heads the split table, today and plan");
+check(/^Riding time \d+ min \d+ min$/.test((await page.locator(".bbn-split-time").innerText()).replace(/\s+/g, " ")), "riding time row, today and plan");
+check(await page.locator(".bbn-split-two th.sel", { hasText: "Today" }).count() === 1, "Today column outlined while Today is picked");
+await page.locator(".bbn-split-two th button", { hasText: "Plan" }).click(); // the column header picks its network
+check(await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).getAttribute("aria-checked") === "true", "Plan header picks the plan in the switch");
+check(await page.locator(".bbn-split-two th.sel", { hasText: "Plan" }).count() === 1, "Plan column outlined once picked");
+await page.getByRole("radio", { name: /^Today/ }).click();
 check(await page.locator(".bbn-ride").getByText("not the City of Boulder").count() === 0, "no whose-plan note on the ride card");
 check(await page.getByRole("button", { name: "The sidewalk" }).count() === 0, "sidewalk preference removed (folded into rider preference)");
 // Protected Paths takes sidewalks open to bikes over painted lanes on big streets; Fastest stays on the road

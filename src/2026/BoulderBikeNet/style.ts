@@ -110,6 +110,9 @@ export function fmtLen(m: number): string {
 
 export const fmtMi = (m: number) => (m / M_PER_MI).toFixed(1);
 
+/** Whole minutes for a ride time in seconds (RouteResult.sec: SPEED_MPH plus stops, signals and turns). */
+export const rideMin = (sec: number) => Math.max(1, Math.round(sec / 60));
+
 /** Display name of one recommendation; `rank` is its 1-based position in build order. */
 export function toolName(p: ToolProps): string {
   return "name" in p ? p.name : p.streets;

@@ -4,7 +4,7 @@ import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { type NetworkView } from "./networkLayers";
-import { CLASS_COLOR, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, fmtLen, planName, fmtMi } from "./style";
+import { CLASS_COLOR, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, fmtLen, planName, fmtMi, rideMin } from "./style";
 import { useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
 import SearchBox from "./SearchBox";
 
@@ -87,28 +87,52 @@ const NOTE: Partial<Record<BikeClass, string>> = {
   dismount: "Dismount zones and no-bikes paths: walk your bike there.",
 };
 
-/** The route's split by class, in the bar's order (new protected links right after protected);
- *  with the plan changing the ride, today and the plan side by side. */
-function SplitTable({ R, T, classes }: { R: RouteResult; T?: RouteResult; classes: BikeClass[] }) {
+/** The ride's distance, time and split by class, in the bar's order (new protected links right after
+ *  protected). Once the plan is loaded, always today and the plan side by side: the network picked in the
+ *  switch above is outlined the same way, and a tap on the other column picks it. */
+function SplitTable({ R, T, P, on, setOn, classes }: {
+  R: RouteResult; T?: RouteResult; P?: RouteResult; on: boolean; setOn: (on: boolean) => void; classes: BikeClass[];
+}) {
   const [open, setOpen] = useState<BikeClass | null>(null);
   const share = (x: RouteResult, key: BikeClass | "new") =>
     key === "new" ? x.planned : key === "protected" ? x.by.protected - x.planned : x.by[key];
   const keys = classes.flatMap((c) => (c === "protected" ? ["protected", "new"] : [c]) as (BikeClass | "new")[]);
+  const two = !!(T && P);
+  const cols = two ? [T!, P!] : [R];
+  const sel = two && on ? 1 : 0;
+  const S = cols[sel];
   // Rows that would round to 0% only add noise
-  const rows = keys.filter((k) => [R, T].some((x) => x && share(x, k) >= 0.005 * x.m));
-  const cols = T ? [T, R] : [R];
+  const rows = keys.filter((k) => cols.some((x) => share(x, k) >= 0.005 * x.m));
+  const cells = (f: (x: RouteResult) => ReactNode) =>
+    cols.map((x, i) => (
+      <td key={i} className={two ? (i === sel ? "bbn-col sel" : "bbn-col") : undefined}
+        onClick={two && i !== sel ? () => setOn(i === 1) : undefined}>
+        {f(x)}
+      </td>
+    ));
   return (
-    <table className="bbn-split">
-      {T && (
+    <table className={`bbn-split${two ? " bbn-split-two" : ""}`}>
+      {two && (
         <thead>
-          <tr><th /><th>Today</th><th>Plan</th></tr>
+          <tr>
+            <th />
+            {["Today", "Plan"].map((h, i) => (
+              <th key={h} className={i === sel ? "bbn-col sel" : "bbn-col"}>
+                <button aria-pressed={i === sel} onClick={() => setOn(i === 1)}>{h}</button>
+              </th>
+            ))}
+          </tr>
         </thead>
       )}
       <tbody>
-        {/* The ride's length heads the split: the shares below are shares of it */}
+        {/* Distance and time head the split: the shares below are shares of the distance */}
         <tr className="bbn-split-dist">
           <td>Distance</td>
-          {cols.map((x, i) => <td key={i} className={T && i === 1 ? "bbn-plan-col" : undefined}>{fmtMi(x.m)} mi</td>)}
+          {cells((x) => `${fmtMi(x.m)} mi`)}
+        </tr>
+        <tr className="bbn-split-time">
+          <td>Riding time</td>
+          {cells((x) => `${rideMin(x.sec)} min`)}
         </tr>
         {rows.map((k) => {
           const note = k !== "new" ? NOTE[k] : undefined;
@@ -134,17 +158,19 @@ function SplitTable({ R, T, classes }: { R: RouteResult; T?: RouteResult; classe
                   </span>
                 </div>
               </td>
-              {cols.map((x, i) => {
+              {cells((x) => {
                 const m = share(x, k);
-                return <td key={i} className={T && i === 1 ? "bbn-plan-col" : undefined}>{m >= 0.005 * x.m ? pct(m, x.m) : "–"}</td>;
+                return m >= 0.005 * x.m ? pct(m, x.m) : "–";
               })}
             </tr>,
             open === k && note && (
+              // The note sits under the label only, so the picked column's outline runs unbroken past it
               <tr key={`${k}-note`} className="bbn-split-note">
-                <td colSpan={cols.length + 1}>
-                  {share(R, k) >= 50 && <>{fmtLen(share(R, k))} on this ride. </>}
+                <td colSpan={two ? 1 : 2}>
+                  {share(S, k) >= 50 && <>{fmtLen(share(S, k))} on this ride. </>}
                   {note}
                 </td>
+                {two && cells(() => null)}
               </tr>
             ),
           ];
@@ -222,7 +248,6 @@ export default function RoutePanel(props: Props) {
   // The plan changes this ride: a cheaper route, or a different one. A longer, mostly protected
   // route can cost about the same as today's, and the map still draws it, so the card must agree.
   const gains = !!(P && T && (P.cost < T.cost * (1 - MIN_GAIN) || plan.differs));
-  const changed = plan.on && gains;
 
   return (
     <>
@@ -262,7 +287,7 @@ export default function RoutePanel(props: Props) {
 
       {R && routes && (
         <div className="bbn-ride">
-          <SplitTable R={R} T={changed ? T : undefined} classes={classes} />
+          <SplitTable R={R} T={T} P={plan.data ? P : undefined} on={plan.on} setOn={plan.setOn} classes={classes} />
         </div>
       )}
     </>

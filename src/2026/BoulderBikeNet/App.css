@@ -376,19 +376,78 @@ html.bbn-shell .site-footer {
   top: -2px;
 }
 
-.bbn-split .bbn-plan-col {
+/* Distance and riding time: the whole the shares below divide up */
+.bbn-split .bbn-split-dist td,
+.bbn-split .bbn-split-time td {
   font-weight: 600;
 }
 
-/* Distance row: the whole the shares below divide up */
-.bbn-split .bbn-split-dist td {
-  font-weight: 600;
+.bbn-split .bbn-split-time td {
   padding-bottom: 5px;
   border-bottom: 1px solid var(--bbn-line);
 }
 
-.bbn-split .bbn-split-dist + tr td {
+.bbn-split .bbn-split-time + tr td {
   padding-top: 5px;
+}
+
+/* Today | Plan side by side: the picked network's column is outlined like its row in the switch above,
+   the other is muted and picks its network on a tap */
+.bbn-split-two {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.bbn-split-two .bbn-col {
+  padding-left: 8px;
+  padding-right: 8px;
+  border-left: 1.5px solid transparent;
+  border-right: 1.5px solid transparent;
+  color: var(--bbn-muted);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.bbn-split-two .bbn-col.sel {
+  color: var(--bbn-ink);
+  font-weight: 600;
+  border-left-color: var(--bbn-ink);
+  border-right-color: var(--bbn-ink);
+  cursor: default;
+}
+
+.bbn-split-two th.bbn-col {
+  padding-top: 3px;
+  border-top: 1.5px solid transparent;
+  border-radius: 7px 7px 0 0;
+}
+
+.bbn-split-two th.bbn-col.sel {
+  border-top-color: var(--bbn-ink);
+}
+
+.bbn-split-two tbody tr:last-child td.bbn-col {
+  padding-bottom: 4px;
+  border-bottom: 1.5px solid transparent;
+  border-radius: 0 0 7px 7px;
+}
+
+.bbn-split-two tbody tr:last-child td.bbn-col.sel {
+  border-bottom-color: var(--bbn-ink);
+}
+
+.bbn-split-two th.bbn-col button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: inherit;
+}
+
+.bbn-split-two th.bbn-col.sel button {
+  color: var(--bbn-ink);
+  font-weight: 600;
 }
 
 .bbn-split-note td {
