@@ -1,10 +1,10 @@
 import type { RouteResult, Routes } from "./routing";
-import { PREFERENCES, type BikeClass, type NetworkData, type ProfileId, type ToolProps } from "./types";
+import { PREFERENCES, type BikeClass, type NetworkData, type ProfileId } from "./types";
 import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
-import { isGrow, type NetworkView } from "./networkLayers";
-import { CLASS_COLOR, CLASS_LABEL, M_PER_MI, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, TOOL_PKG, fmtLen, planName, fmtMi, rideMin } from "./style";
+import { type NetworkView } from "./networkLayers";
+import { CLASS_COLOR, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, TOOL_PKG, fmtLen, planName, fmtMi, rideMin } from "./style";
 import { useState, type KeyboardEvent, type Ref } from "react";
 import SearchBox from "./SearchBox";
 
@@ -24,8 +24,6 @@ export interface PlanInfo {
   set: (patch: Partial<NetworkView>) => void;
   today: Routes | null; // same pins, today's network
   planned: Routes | null; // same pins, with the plan (routed whether or not it's shown)
-  feats: ToolProps[]; // the method's full list, in build order
-  firstK: number | null; // fewest recommendations that change this ride (selected profile)
   share: { today: number; plan: number } | null; // protected path in the biggest connected piece, 0–1
 }
 
@@ -132,13 +130,6 @@ function SplitTable({ R, T, classes }: { R: RouteResult; T?: RouteResult; classe
             ),
           ];
         })}
-        {T && (
-          <tr className="bbn-split-total">
-            <td>Length</td>
-            <td>{fmtMi(T.m)} mi</td>
-            <td className="bbn-plan-col">{fmtMi(R.m)} mi</td>
-          </tr>
-        )}
       </tbody>
     </table>
   );
@@ -210,22 +201,6 @@ function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteR
   );
 }
 
-/** Under the rows, with the plan picked but not changing this ride: when it would. */
-function Headline({ plan, T, gains }: { plan: PlanInfo; T?: RouteResult; gains: boolean }) {
-  const { data, view, set, feats, firstK } = plan;
-  if (!plan.on || !T || !data || gains) return null;
-  const grow = isGrow(view.tool);
-  const miAt = (k: number) => Math.ceil((2 * (feats[k - 1] as { length_cumulative: number }).length_cumulative) / M_PER_MI) / 2;
-  if (firstK === null) return <div className="bbn-head-line bbn-muted">The plan doesn't change this ride.</div>;
-  if (!grow) return <div className="bbn-head-line bbn-muted">This ride doesn't change.</div>;
-  return (
-    <div className="bbn-head-line bbn-muted">
-      {view.mi ? `The plan's first ${view.mi} mi don't change this ride.` : "Nothing is built yet."} It improves at{" "}
-      <b>{miAt(firstK)} mi</b>: <button className="bbn-link" onClick={() => set({ mi: miAt(firstK) })}>show that</button>
-    </div>
-  );
-}
-
 export default function RoutePanel(props: Props) {
   const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, profile, plan, fromRef } = props;
   // Ride options (rider preference), opened in place from the From/To row once there's a ride
@@ -239,11 +214,13 @@ export default function RoutePanel(props: Props) {
   // route can cost about the same as today's, and the map still draws it, so the card must agree.
   const gains = !!(P && T && (P.cost < T.cost * (1 - MIN_GAIN) || plan.differs));
   const changed = plan.on && gains;
+  // The ride's length lives in the headline only; with the plan changing it, say how it compares to today's
+  const dMi = changed && R && T ? +fmtMi(R.m) - +fmtMi(T.m) : 0;
+  const lenVsToday = Math.abs(dMi) >= 0.1 ? ` · ${Math.abs(dMi).toFixed(1)} mi ${dMi > 0 ? "longer" : "shorter"} than today` : "";
 
   return (
     <>
       <PlanSwitch plan={plan} T={T} P={P} gains={gains} classes={classes} />
-      {R && <Headline plan={plan} T={T} gains={gains} />}
       {!both && <p className="bbn-prompt">How would your ride change?</p>}
       <div ref={fromRef} className="bbn-fromto">
         <SearchBox index={places} badge="A" color={PIN_COLORS[0]} placeholder="From: search or tap the map" value={labels[0]}
@@ -276,7 +253,7 @@ export default function RoutePanel(props: Props) {
       {R && routes && (
         <div className="bbn-ride">
           <div className="bbn-big">
-            {fmtMi(R.m)} mi <small>· about {rideMin(R.m)} min</small>
+            {fmtMi(R.m)} mi <small>· about {rideMin(R.m)} min{lenVsToday}</small>
           </div>
           {plan.on && (
             <div className="bbn-muted bbn-small bbn-whose">

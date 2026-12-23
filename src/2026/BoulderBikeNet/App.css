@@ -339,19 +339,6 @@ html.bbn-shell .site-footer {
   margin: 0 0 6px;
 }
 
-.bbn-head-line {
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-
-.bbn-head-line b.bbn-num {
-  font-size: 18px;
-}
-
-.bbn-head-line b.bbn-up {
-  color: #0f6b30;
-}
-
 .bbn-whose {
   margin-top: 2px;
 }
@@ -401,11 +388,6 @@ html.bbn-shell .site-footer {
   font-weight: 600;
 }
 
-.bbn-split-total td {
-  border-top: 1px solid var(--bbn-line);
-  padding-top: 4px;
-}
-
 .bbn-split-note td {
   font-size: 12px;
   color: var(--bbn-muted);
@@ -425,11 +407,11 @@ html.bbn-shell .site-footer {
   line-height: 1;
 }
 
-/* At-a-glance key, over the map until a ride is plotted; its rows switch layers on and off */
+/* The map key: a fixed spot top-right (the card is top-left, zoom and Street View bottom-right); its rows switch layers on and off */
 .bbn-maplegend {
   position: absolute;
-  left: 12px;
-  bottom: 24px;
+  top: 12px;
+  right: 12px;
   z-index: 1000;
   width: max-content;
   min-width: 220px;
@@ -892,7 +874,7 @@ b.bbn-green {
   display: none;
 }
 
-/* Street View card: bottom-right beside the zoom buttons, level with the map key (Google Maps-style) */
+/* Street View card: bottom-right beside the zoom buttons (Google Maps-style) */
 .bbn-photo {
   position: absolute;
   bottom: 24px;
@@ -1122,7 +1104,7 @@ b.bbn-green {
   /* The sheet covers the bottom; the key sits at the top */
   .bbn-maplegend {
     top: 10px;
-    bottom: auto;
+    right: auto;
     left: 10px;
   }
 
@@ -1258,11 +1240,6 @@ b.bbn-green {
   margin: 14px 0 4px;
   color: var(--bbn-ink);
   scroll-margin-top: 8px;
-}
-
-/* Desktop: the card has grown down over the key's corner, so the key sits just right of the card */
-.bbn-maplegend.beside {
-  left: calc(12px + 340px + 12px);
 }
 
 /* Rider preference: one row on the route card once a route is plotted, fixed stops most protected → most direct */

@@ -325,29 +325,6 @@ export class BikeGraph {
     return leg;
   }
 
-  /** Smallest k such that building the first k recommendations lowers the route's cost (every leg) by
-   * more than `minGain` (fraction), or null if even all of them don't. Route cost only falls as
-   * recommendations are added, so a binary search over k is enough. */
-  improvesAt(routes: Routes, p: ProfileId, recs: number[][], minGain = 0.005): number | null {
-    const today = routes.byProfile[p];
-    if (!today || !recs.length) return null;
-    const target = today.cost * (1 - minGain);
-    const costWith = (k: number) => {
-      const cost = this.costFor(p, this.planMask(recs.slice(0, k))), S = routes.stops;
-      let sum = 0;
-      for (let i = 0; i + 1 < S.length; i++) if (S[i] !== S[i + 1]) sum += this.astar(S[i], S[i + 1], cost)?.cost ?? Infinity;
-      return sum;
-    };
-    if (costWith(recs.length) > target) return null;
-    let lo = 1, hi = recs.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (costWith(mid) <= target) hi = mid;
-      else lo = mid + 1;
-    }
-    return lo;
-  }
-
   /** Nearest point on any edge within `maxM` metres: the edge, the point, the bearing of the segment
    * there (in the edge's a -> b direction) and the street's name (blank when unnamed), or null.
    * An edge in `favour` (e.g. the plotted route) within 60% of the reach wins outright, so a drop on

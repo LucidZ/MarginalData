@@ -110,11 +110,11 @@ export default function App() {
       ro.disconnect();
     };
   }, []);
-  // Phone peek: down to the ride's Today/Plan rows (and the plan's note under them) once there is a ride, else the title and From/To boxes
+  // Phone peek: down to the ride's Today/Plan rows once there is a ride, else the title and From/To boxes
   const measurePeek = useRef(() => {});
   measurePeek.current = () => {
     const q = (sel: string) => rootRef.current?.querySelector<HTMLElement>(sel);
-    const end = q(".bbn-head-line") ?? q(".bbn-pick") ?? fromRef.current;
+    const end = q(".bbn-pick") ?? fromRef.current;
     if (end) setPeekH(end.offsetTop + end.offsetHeight + 12);
   };
   const [snap, setSnap] = useState<Snap>("peek");
@@ -257,10 +257,6 @@ export default function App() {
   const todayShare = useMemo(() => (graph ? graph.connectedShare() : null), [graph]);
   const planShare = useMemo(() => (graph && planMask ? graph.connectedShare(planMask) : null), [graph, planMask]);
   const routes = mask ? planned : today;
-  const firstK = useMemo(
-    () => (planOnRoute && graph && today ? graph.improvesAt(today, profile, recEdges) : null),
-    [planOnRoute, graph, today, profile, recEdges],
-  );
   // How far today's route strays from the planned one: the dashed line only shows where it does
   const todayOff = useMemo(() => {
     const R = planned?.byProfile[profile], T = today?.byProfile[profile];
@@ -595,28 +591,11 @@ export default function App() {
   // rather than going, so the key doesn't jump; moving the slider turns the plan on). Other methods are in the network pane.
   const grow = isGrow(view.tool);
   const setLayer = (k: keyof NetworkView["layers"], on: boolean) => setView({ ...view, layers: { ...view.layers, [k]: on } });
-  // Desktop: the key sits bottom-left under the card, and moves beside it when the card grows down over it
-  const panelRef = useRef<HTMLElement>(null);
-  const legendRef = useRef<HTMLDivElement>(null);
-  const [keyBeside, setKeyBeside] = useState(false);
-  useLayoutEffect(() => {
-    const panel = panelRef.current, key = legendRef.current;
-    if (phone || !panel || !key) return setKeyBeside(false);
-    const check = () => {
-      const root = rootRef.current!.getBoundingClientRect();
-      // the key's spot when bottom-left (bottom: 24px), whether or not it's there now
-      setKeyBeside(panel.getBoundingClientRect().bottom + 8 > root.bottom - 24 - key.offsetHeight);
-    };
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(panel);
-    ro.observe(key);
-    return () => ro.disconnect();
-  }, [phone, routeShown, !!data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Desktop: the key has one fixed home, the map's top-right corner, clear of the card however tall it grows
   // Also up in the network pane (its slider sets the plan's miles there); the plan row is never greyed there
   const planRowOn = planOn || showNetwork;
   const legend = routeShown && data && (
-    <div ref={legendRef} className={`bbn-maplegend${keyBeside ? " beside" : ""}`} role="group" aria-label="Map layers">
+    <div className="bbn-maplegend" role="group" aria-label="Map layers">
       <label className="bbn-check">
         <input type="checkbox" checked={view.layers.protected} onChange={(e) => setLayer("protected", e.target.checked)} />
         <i className="bbn-sw" style={{ background: CLASS_COLOR.protected }} />
@@ -666,7 +645,7 @@ export default function App() {
 
   return (
     <div ref={rootRef} className="bbn-root" style={{ "--bbn-sheet-h": `${sheetH}px` } as React.CSSProperties}>
-      <aside ref={panelRef} className={`bbn-panel${dragH !== null ? " dragging" : ""}`} style={phone ? { height: sheetH } : undefined}>
+      <aside className={`bbn-panel${dragH !== null ? " dragging" : ""}`} style={phone ? { height: sheetH } : undefined}>
         <button
           className="bbn-handle"
           aria-label={snap === "full" ? "Collapse the panel" : "Expand the panel"}
@@ -762,8 +741,6 @@ export default function App() {
                   set: (patch) => setView({ ...view, ...patch }),
                   today,
                   planned,
-                  feats: allRecs,
-                  firstK,
                   share: todayShare !== null && planShare !== null ? { today: todayShare, plan: planShare } : null,
                 } satisfies PlanInfo}
               />
