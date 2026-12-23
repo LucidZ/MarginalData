@@ -4,21 +4,17 @@ import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { type NetworkView } from "./networkLayers";
-import { CLASS_COLOR, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, fmtLen, planName, fmtMi, rideMin } from "./style";
+import { CLASS_COLOR, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, fmtLen, planName, fmtMi, rideMin } from "./style";
 import { useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
 import SearchBox from "./SearchBox";
 
 export type GraphStatus = "loading" | "error" | "ready";
-
-/** Smallest change in route cost that counts as the plan changing a ride. */
-export const MIN_GAIN = 0.005;
 
 /** "With BikeNetKit's plan": the network view's recommendations, applied to the street graph. */
 export interface PlanInfo {
   on: boolean;
   setOn: (on: boolean) => void;
   todayShown: boolean; // today's route drawn dashed and visibly off the planned one
-  differs: boolean; // the planned route leaves today's for about a block or more (selected profile)
   data: NetworkData | null;
   view: NetworkView;
   set: (patch: Partial<NetworkView>) => void;
@@ -59,26 +55,6 @@ interface Props {
 }
 
 const pct = (x: number, of: number) => `${Math.round((100 * x) / of)}%`;
-export const offRoad = (x: RouteResult) => x.by.protected + x.by["shared path/sidewalk"];
-
-/** Route split by class; in plan mode, the protected share is split into today's and the plan's new links. */
-export function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] }) {
-  return (
-    <span className="bbn-bar">
-      {classes.map((c) =>
-        c === "protected" ? (
-          [
-            <i key="p" style={{ width: pct(R.by.protected - R.planned, R.m), background: CLASS_COLOR.protected }} title={CLASS_LABEL.protected} />,
-            <i key="n" style={{ width: pct(R.planned, R.m), background: REC_COLOR }} title={NEW_LINK_LABEL} />,
-          ]
-        ) : (
-          <i key={c} style={{ width: pct(R.by[c], R.m), background: CLASS_COLOR[c] }} title={CLASS_LABEL[c]} />
-        ),
-      )}
-    </span>
-  );
-}
-
 /** Small print behind a row's ⓘ: only the classes that need explaining. */
 const NOTE: Partial<Record<BikeClass, string>> = {
   "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot, so expect to slow down. Fastest and Painted Lanes stay on the road; Protected Paths takes these over painted lanes on big streets.",
@@ -190,12 +166,10 @@ function DashSample() {
   );
 }
 
-/** The page's switch: Today or with the plan, above From/To. Before a ride each row shows how connected
- *  the protected network is; with a ride, also the ride's bar and protected share. The plan row shows its
- *  gain before it's picked, so it reads as the thing to try. */
-function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteResult; P?: RouteResult; gains: boolean; classes: BikeClass[] }) {
-  const ride = !!T;
-  const row = (on: boolean, label: string, R: RouteResult | undefined, share: number | undefined, up: boolean) => {
+/** The page's switch: Today or with the plan, above From/To. Network details only: how connected each
+ *  network's protected paths are (the ride's details are in the table under the ride, by network). */
+function PlanSwitch({ plan, ride }: { plan: PlanInfo; ride: boolean }) {
+  const row = (on: boolean, label: string, share: number | undefined) => {
     const dash = ride && !on && plan.on && plan.todayShown;
     const netUp = on && share !== undefined && plan.share && share > plan.share.today + 0.005;
     return (
@@ -212,28 +186,13 @@ function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteR
             </span>
           )}
         </span>
-        {/* Both rows always show their bar: when the plan doesn't change the ride, matching bars say so */}
-        {ride && (R ? (
-          <span className="bbn-pick-ride">
-            <ClassBar R={R} classes={classes} />
-            <span className="bbn-pick-num">
-              {/* Fixed slot (a hidden "100%" sets its width), so both rows' bars come out the same length */}
-              Ride <b className={`bbn-pct-slot${up ? " bbn-up" : ""}`}>
-                <span aria-hidden="true">100%</span>
-                <span>{pct(offRoad(R), R.m)}</span>
-              </b> protected
-            </span>
-          </span>
-        ) : (
-          <span className="bbn-pick-ride bbn-muted">…</span>
-        ))}
       </button>
     );
   };
   return (
     <div className="bbn-pick" role="radiogroup" aria-label="Which network">
-      {row(false, "Today's Bike Network", T, plan.share?.today, false)}
-      {plan.data && row(true, `With ${planName(plan.view.tool)}`, P, plan.share?.plan, gains)}
+      {row(false, "Today's Bike Network", plan.share?.today)}
+      {plan.data && row(true, `With ${planName(plan.view.tool)}`, plan.share?.plan)}
     </div>
   );
 }
@@ -247,11 +206,10 @@ export default function RoutePanel(props: Props) {
   const both = !!(pins[0] && pins[1]);
   // The plan changes this ride: a cheaper route, or a different one. A longer, mostly protected
   // route can cost about the same as today's, and the map still draws it, so the card must agree.
-  const gains = !!(P && T && (P.cost < T.cost * (1 - MIN_GAIN) || plan.differs));
 
   return (
     <>
-      <PlanSwitch plan={plan} T={T} P={P} gains={gains} classes={classes} />
+      <PlanSwitch plan={plan} ride={!!T} />
       {!both && <p className="bbn-prompt">How would your ride change?</p>}
       <div ref={fromRef} className="bbn-fromto">
         <StopList enabled={both && stops.labels.length > 0 && !stops.adding} reorder={stops.reorder} extra={stops.adding && (

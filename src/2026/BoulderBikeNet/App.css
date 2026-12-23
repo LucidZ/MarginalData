@@ -580,21 +580,6 @@ html.bbn-shell .site-footer {
   margin-top: 4px;
 }
 
-/* Route result */
-.bbn-bar {
-  display: flex;
-  height: 12px;
-  border-radius: 3px;
-  overflow: hidden;
-  margin: 8px 0 6px;
-  background: var(--bbn-soft);
-}
-
-.bbn-bar i {
-  display: block;
-  height: 100%;
-}
-
 /* From / To search */
 .bbn-fromto {
   margin: 10px 0 0;
@@ -839,29 +824,7 @@ html.bbn-shell .site-footer {
   color: var(--bbn-muted);
 }
 
-.bbn-pick-num b {
-  font-size: 16px;
-}
-
-.bbn-pick-num b.bbn-up {
-  color: #0f6b30;
-}
-
-/* Number and a hidden "100%" share one grid cell: the slot is always the widest value's width */
-.bbn-pct-slot {
-  display: inline-grid;
-  justify-items: end;
-}
-
-.bbn-pct-slot > span {
-  grid-area: 1 / 1;
-}
-
-.bbn-pct-slot > span[aria-hidden] {
-  visibility: hidden;
-}
-
-/* The network number: secondary to the ride's once there is one */
+/* The network number */
 .bbn-pick-net {
   white-space: nowrap;
   color: var(--bbn-muted);
@@ -888,30 +851,6 @@ b.bbn-blue {
 
 b.bbn-green {
   color: #0f6b30;
-}
-
-/* With a ride: its class bar, then its protected share */
-.bbn-pick-ride {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 5px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.bbn-pick-ride .bbn-pick-num {
-  white-space: nowrap;
-}
-
-.bbn-pick .bbn-bar {
-  display: flex;
-  flex: 1;
-  margin: 0;
-}
-
-.bbn-pick-row:not(.on) .bbn-bar {
-  opacity: 0.5;
 }
 
 /* Today's dashed route line after the Today label, keying the dashed line on the map */
