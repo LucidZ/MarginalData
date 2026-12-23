@@ -1,6 +1,6 @@
 // /2026/BoulderBikeNet dashed lines: Today shows no other-style lines; with
-// BikeNetKit's plan, today's route is dashed and the switch's Today row shows a dashed line sample (only when
-// it leaves the planned route); the picked row shows a solid sample.
+// BikeNetKit's plan, today's route is dashed and the switch's Today row shows a dashed line sample after its
+// label (only when it leaves the planned route); no other row shows a sample.
 //   node tests/bikenet-ghost-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
 import { graphReady, loadRide } from "./bikenet-rides.mjs";
@@ -19,12 +19,12 @@ await graphReady(page);
 const todayRow = page.getByRole("radio", { name: /^Today/ });
 const planRow = page.getByRole("radio", { name: /^With BikeNetKit's plan/ });
 const dashed = (row) => row.locator(".bbn-linesample line[stroke-dasharray]").count();
-const solid = (row) => row.locator(".bbn-linesample line:not([stroke-dasharray])").count().then((n) => n > 0);
+const anySample = (row) => row.locator(".bbn-linesample").count().then((n) => n > 0);
 
 await loadRide(page, 0);
 await todayRow.click(); // the page opens on the plan
 await page.waitForTimeout(1200);
-console.log("Today picked: today row solid", await solid(todayRow), "| plan row sample", (await planRow.locator(".bbn-linesample svg").count()) > 0, "(want true, false)");
+console.log("Today picked: today row sample", await anySample(todayRow), "| plan row sample", await anySample(planRow), "(want false, false)");
 await page.screenshot({ path: `${out}/ghost-today-default.png` });
 
 for (let i = 0; i < 8; i++) {
@@ -34,7 +34,7 @@ for (let i = 0; i < 8; i++) {
   }
   await planRow.click();
   await page.waitForTimeout(1800);
-  console.log(`example ${i} plan: today row dashed = ${await dashed(todayRow)} | plan row solid = ${await solid(planRow)} | ${flat(await page.locator(".bbn-pick").innerText())}`);
+  console.log(`example ${i} plan: today row dashed = ${await dashed(todayRow)} | plan row sample = ${await anySample(planRow)} (want false) | ${flat(await page.locator(".bbn-pick").innerText())}`);
   await page.screenshot({ path: `${out}/ghost-plan-${i}.png` });
   await todayRow.click();
   await page.waitForTimeout(600);

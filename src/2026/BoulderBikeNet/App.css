@@ -818,11 +818,10 @@ b.bbn-green {
   opacity: 0.5;
 }
 
-/* A piece of the route's line beside the row's label: the switch doubles as the route's key */
+/* Today's dashed route line after the Today label, keying the dashed line on the map */
 .bbn-linesample {
-  display: inline-flex;
-  width: 28px;
-  margin-right: 6px;
+  flex: none;
+  margin-left: 6px;
 }
 
 /* Under the switch, before From/To */

@@ -135,19 +135,12 @@ function SplitTable({ R, T, classes }: { R: RouteResult; T?: RouteResult; classe
   );
 }
 
-/** A short piece of the route's line on the map, so the switch doubles as the route's key: today's
- *  route dashed (matches routeLayers' ghost: #111, weight 3, "6 5" butt caps) or solid route colours. */
-function LineSample({ kind }: { kind: "dash" | "today" | "plan" }) {
+/** Today's route as the map draws it under the plan's: dashed (matches routeLayers' ghost: #111, weight 3,
+ *  "6 5" butt caps). Beside the Today label only while that dashed line is on the map: its only key. */
+function DashSample() {
   return (
-    <svg width="28" height="8" viewBox="0 0 28 8" aria-hidden="true">
-      {kind === "dash" ? (
-        <line x1="0" y1="4" x2="28" y2="4" stroke="#111" strokeWidth="3" strokeOpacity="0.75" strokeDasharray="6 5" />
-      ) : (
-        <>
-          <line x1="0" y1="4" x2="14" y2="4" stroke={CLASS_COLOR.protected} strokeWidth="6" />
-          <line x1="14" y1="4" x2="28" y2="4" stroke={kind === "plan" ? REC_COLOR : CLASS_COLOR["quiet street"]} strokeWidth="6" />
-        </>
-      )}
+    <svg className="bbn-linesample" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+      <line x1="0" y1="4" x2="24" y2="4" stroke="#111" strokeWidth="3" strokeOpacity="0.75" strokeDasharray="6 5" />
     </svg>
   );
 }
@@ -158,17 +151,15 @@ function LineSample({ kind }: { kind: "dash" | "today" | "plan" }) {
 function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteResult; P?: RouteResult; gains: boolean; classes: BikeClass[] }) {
   const ride = !!T;
   const row = (on: boolean, label: string, R: RouteResult | undefined, share: number | undefined, up: boolean) => {
-    // Line sample: the picked row's route is the solid one; today's dashes only when they show on the map
-    const sample = !ride ? null : plan.on === on ? (on ? "plan" : "today") : !on && plan.todayShown ? "dash" : null;
+    const dash = ride && !on && plan.on && plan.todayShown;
     const netUp = on && share !== undefined && plan.share && share > plan.share.today + 0.005;
     return (
       <button role="radio" aria-checked={plan.on === on} className={`bbn-pick-row${plan.on === on ? " on" : ""}`}
         onClick={() => plan.setOn(on)}>
         <span className="bbn-pick-head">
           <span className="bbn-pick-label">
-            {/* A fixed slot once there's a ride, so both labels line up whether or not a sample shows */}
-            {ride && <span className="bbn-linesample">{sample && <LineSample kind={sample} />}</span>}
             {label}
+            {dash && <DashSample />}
           </span>
           {share !== undefined && (
             <span className="bbn-pick-net" title="Share of the protected paths that join up into one network">
@@ -176,7 +167,8 @@ function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteR
             </span>
           )}
         </span>
-        {ride && (R && (up || !on) ? (
+        {/* Both rows always show their bar: when the plan doesn't change the ride, matching bars say so */}
+        {ride && (R ? (
           <span className="bbn-pick-ride">
             <ClassBar R={R} classes={classes} />
             <span className="bbn-pick-num">
@@ -188,14 +180,14 @@ function PlanSwitch({ plan, T, P, gains, classes }: { plan: PlanInfo; T?: RouteR
             </span>
           </span>
         ) : (
-          <span className="bbn-pick-ride bbn-muted">{R ? "Same ride as today" : "…"}</span>
+          <span className="bbn-pick-ride bbn-muted">…</span>
         ))}
       </button>
     );
   };
   return (
     <div className="bbn-pick" role="radiogroup" aria-label="Which network">
-      {row(false, "Today", T, plan.share?.today, false)}
+      {row(false, "Today's Bike Network", T, plan.share?.today, false)}
       {plan.data && row(true, `With ${planName(plan.view.tool)}`, P, plan.share?.plan, gains)}
     </div>
   );
