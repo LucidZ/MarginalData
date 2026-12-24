@@ -15,15 +15,15 @@ import {
   useSeedLayer,
   type FixStage,
   type NetworkView,
+  type SeedStage,
   type Pick,
 } from "./networkLayers";
 import { usePins, useRouteLayers, useVias, type Slots, type ViaEdit } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
-import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
-import NetworkPanel, { growMax } from "./NetworkPanel";
+import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, M_PER_MI, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
+import NetworkPanel, { TOOL_ORDER, growMax, type MethodStats } from "./NetworkPanel";
 import RoutePanel, { type GraphStatus, type PlanInfo, type StopsInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
-import Notes, { type NoteId } from "./Notes";
 import About from "./About";
 import Term from "./Term";
 import Explainer, { EXPLAIN, EXPLAIN_MI, EXPLAIN_TOOL, explainSteps, type ExplainStep } from "./Explainer";
@@ -215,11 +215,9 @@ export default function App() {
   const [planOn, setPlanOn] = useState(true);
   const [explaining, setExplaining] = useState<ExplainStep | null>(null); // a method's "how it works" card
   const [exStep, setExStep] = useState(0); // the card's step
-  // Notes cover the panel (explainer card or network panel), which comes back as it was on close
-  const [notes, setNotes] = useState<{ focus: NoteId | null } | null>(null);
   // An explainer returns to the panel as it was, on the method it explained
   const beforeExplain = useRef<{ view: NetworkView; tool: ToolId } | null>(null);
-  const [seedStage, setSeedStage] = useState<0 | 1 | 2>(0); // Grow card: its seed points, then its mesh
+  const [seedStage, setSeedStage] = useState<SeedStage>(0); // Grow card: its points and mesh, then the mesh weighted by trips
   const [fixStage, setFixStage] = useState<FixStage>(0); // Fix card: contact points, then candidate gaps, then fade
   const [tourN, setTourN] = useState<number | null>(null); // Fix/Link cards: recommendations drawn so far (null = all)
   useEffect(() => {
@@ -273,6 +271,17 @@ export default function App() {
     return graph.connectedShare(graph.planMask(recEdges.slice(0, n)));
   }, [graph, data, view, recEdges, growMi]);
   const planShare = growShare ?? fullPlanShare;
+  // The network pane's row per method: its new miles, and how much of the network they'd join up
+  const methodStats = useMemo(() => {
+    const out: Partial<Record<ToolId, MethodStats>> = {};
+    if (!data || !showNetwork) return out;
+    for (const tool of TOOL_ORDER) {
+      const f = planFeatures(data, { ...view, tool });
+      const m = f.reduce((s, p) => s + ("link_length" in p ? p.link_length : p.length), 0);
+      out[tool] = { mi: isGrow(tool) ? view.mi : m / M_PER_MI, share: graph ? graph.connectedShare(graph.planMask(f.map((p) => graph.D.plan?.[p.g] ?? []))) : null };
+    }
+    return out;
+  }, [data, graph, view, showNetwork]);
   const routes = mask ? planned : today;
   // How far today's route strays from the planned one: the dashed line only shows where it does
   const todayOff = useMemo(() => {
@@ -613,7 +622,7 @@ export default function App() {
     if (hasRide) rootRef.current?.querySelector(".bbn-panel-body")?.scrollTo({ top: 0 });
   }, [hasRide]);
   useEffect(() => () => cancelAnimationFrame(growRaf.current), []);
-  useLayoutEffect(() => measurePeek.current(), [routes, planOn, profile, pane, notes, explaining, graphStatus, data, todayShare, rootH]);
+  useLayoutEffect(() => measurePeek.current(), [routes, planOn, profile, pane, explaining, graphStatus, data, todayShare, rootH]);
   useEffect(() => {
     if (!map) return;
     // The user took over the map (drag, pinch, wheel, zoom buttons); a tap that drops a pin changes the pins anyway
@@ -638,13 +647,13 @@ export default function App() {
     framed.current = true;
     fitCity();
   });
-  // Esc leaves ⓘ and the network pane (the explainer and notes handle their own)
+  // Esc leaves ⓘ and the network pane (the explainer handles its own)
   useEffect(() => {
-    if (pane === "main" || notes || explaining !== null) return;
+    if (pane === "main" || explaining !== null) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPane("main");
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pane, notes, explaining]);
+  }, [pane, explaining]);
   // The map key doubles as the layer switcher (Google Maps-style): each row turns its lines on and off,
   // and the plan's row names it, with ⓘ for how its method works and (Grow) the build-order slider. No
   // checkbox on the plan row: the Today/Plan switch decides whether it shows (in Today the row greys out
@@ -695,11 +704,10 @@ export default function App() {
     </div>
   );
 
-  // The card's home view (route search + ride card); the route icon returns here from ⓘ, the network pane, Notes or an explainer
-  const atRide = pane === "main" && !notes && explaining === null;
+  // The card's home view (route search + ride card); the route icon returns here from ⓘ, the network pane or an explainer
+  const atRide = pane === "main" && explaining === null;
   const goRide = () => {
     setPane("main");
-    setNotes(null);
     if (explaining !== null) closeExplain();
   };
 
@@ -732,7 +740,7 @@ export default function App() {
               <NetworkIcon />
             </button>
           </div>
-          {pane === "main" && !notes && explaining === null && !(pins[0] && pins[1]) && (
+          {pane === "main" && explaining === null && !(pins[0] && pins[1]) && (
             <p className="bbn-lede">
               This tool compares Boulder's <b className="bbn-blue">protected bike network today</b> in blue to the network if we
               built <b className="bbn-green">{grow && shownView.mi ? `the next ${shownView.mi} miles of protected paths` : "the protected paths"}</b>{" "}
@@ -741,9 +749,7 @@ export default function App() {
               from Copenhagen.
             </p>
           )}
-          {notes && data ? (
-            <Notes data={data} focus={notes.focus} close={() => setNotes(null)} />
-          ) : explaining !== null && data ? (
+          {explaining !== null && data ? (
             <Explainer
               id={explaining}
               step={exStep}
@@ -751,28 +757,23 @@ export default function App() {
               go={(i) => goExplain(explaining, i, i > exStep)}
               n={tourN}
               close={closeExplain}
-              notes={(focus) => setNotes({ focus })}
               data={data}
             />
           ) : pane === "about" ? (
-            <>
-              <About notes={() => setNotes({ focus: null })} />
-              <button className="bbn-btn" onClick={() => setPane("main")}>Done</button>
-            </>
+            <About />
           ) : pane === "network" ? (
-            <div className="bbn-settings">
+            <div className="bbn-network">
               {data && (
                 <NetworkPanel
                   data={data}
                   view={view}
                   setView={setView}
+                  stats={methodStats}
                   selected={selected}
                   onPick={pick}
                   explain={explain}
-                  notes={() => setNotes({ focus: null })}
                 />
               )}
-              <button className="bbn-btn" onClick={() => setPane("main")}>Done</button>
             </div>
           ) : (
             <>

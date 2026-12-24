@@ -97,12 +97,12 @@ html.bbn-shell .site-footer {
   color: #fff;
 }
 
+/* Section heads read like the ride card's own ("Rider preference") */
 .bbn-panel h2 {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--bbn-muted);
-  margin: 16px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bbn-ink);
+  margin: 14px 0 4px;
 }
 
 .bbn-panel p {
@@ -223,20 +223,6 @@ html.bbn-shell .site-footer {
   width: 100%;
 }
 
-.bbn-list {
-  margin: 4px 0;
-  padding-left: 22px;
-}
-
-.bbn-list li {
-  margin: 2px 0;
-}
-
-/* Buttons are inline-block, which puts the list number on their last line; top-align instead */
-.bbn-list .bbn-link {
-  vertical-align: top;
-}
-
 .bbn-nowrap {
   white-space: nowrap;
 }
@@ -247,17 +233,6 @@ html.bbn-shell .site-footer {
   gap: 8px;
   font-size: 15px;
   margin-bottom: 4px;
-}
-
-.bbn-list li.bbn-sel {
-  background: var(--bbn-soft);
-  border-radius: 4px;
-  outline: 1px solid var(--bbn-line);
-}
-
-.bbn-list li.bbn-sel .bbn-link {
-  font-weight: 600;
-  color: var(--bbn-ink);
 }
 
 .bbn-adv {
@@ -574,23 +549,13 @@ html.bbn-shell .site-footer {
   height: 2px;
 }
 
-/* ⓘ and ⚙ views */
-.bbn-about ul {
-  margin: 0 0 8px;
-  padding-left: 18px;
-}
-
-.bbn-about li {
-  margin: 3px 0;
-}
-
-.bbn-about,
-.bbn-settings {
+/* ⓘ view */
+.bbn-about {
   margin-top: 8px;
 }
 
-.bbn-settings > h2:first-child {
-  margin-top: 4px;
+.bbn-panel .bbn-about p {
+  margin-bottom: 6px;
 }
 
 /* The ride's class bar, one per switch row */
@@ -792,8 +757,9 @@ html.bbn-shell .site-footer {
 }
 
 .bbn-delta {
+  display: block;
+  margin-top: 6px;
   font-variant-numeric: tabular-nums;
-  margin: 6px 0;
 }
 
 .bbn-delta b {
@@ -1214,16 +1180,16 @@ b.bbn-green {
   }
 }
 
-/* Tour */
+/* "How it works" cards */
 .bbn-btn-go {
-  background: var(--bbn-link);
-  border-color: var(--bbn-link);
+  background: var(--bbn-ink);
+  border-color: var(--bbn-ink);
   color: #fff;
   font-weight: 600;
 }
 
 .bbn-btn-go:hover:not(:disabled) {
-  background: #174f8c;
+  background: #3a3a3d;
 }
 
 .bbn-btn:disabled {
@@ -1241,89 +1207,142 @@ b.bbn-green {
   align-items: baseline;
 }
 
+/* Room for the longest step (a title and four lines), so Back and Next never move under the pointer */
+.bbn-tour-step {
+  min-height: 104px;
+}
+
 .bbn-panel .bbn-tour h2 {
   font-size: 15px;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--bbn-ink);
   margin: 6px 0 4px;
-}
-
-.bbn-panel .bbn-tour-ask {
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-
-/* One step's text: min height so Back/Next don't jump much between short and long steps */
-.bbn-tour-step {
-  min-height: 4.5em;
-}
-
-.bbn-tour-count {
-  margin-top: 8px;
-}
-
-.bbn-tour-cite {
-  border-top: 1px solid var(--bbn-line);
-  padding-top: 8px;
-  margin-top: 12px !important;
 }
 
 .bbn-tour-nav {
   position: sticky;
-  bottom: -24px; /* the panel body's bottom padding */
+  bottom: -14px; /* the panel body's bottom padding */
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  margin: 4px -16px 0;
-  padding: 2px 16px 14px;
+  margin: 0 -16px -14px;
+  padding: 6px 16px 14px;
+  border-radius: 0 0 12px 12px; /* it covers the card's bottom corners */
   background: var(--bbn-bg);
 }
 
 .bbn-tour-nav .bbn-btn {
-  margin-top: 8px;
-}
-
-.bbn-tour-nav .bbn-btn {
+  min-width: 64px;
+  margin: 0;
   padding: 6px 14px;
 }
 
-/* Network pane: one card per method; the picked one is outlined */
-.bbn-methods {
+/* One dot per step, hollow like the Rider preference stops, filled for the current one */
+.bbn-tour-dots {
+  display: flex;
+}
+
+.bbn-tour-dots button {
   display: grid;
-  gap: 6px;
+  place-items: center;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
 }
 
-.bbn-method {
-  border: 1px solid var(--bbn-line);
-  border-radius: 8px;
-  padding: 7px 10px 8px;
+.bbn-tour-dots i {
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #b4b4ba;
 }
 
-.bbn-method.on {
+.bbn-tour-dots button:hover i {
+  border-color: var(--bbn-muted);
+}
+
+.bbn-tour-dots .on i {
   border-color: var(--bbn-ink);
-  background: var(--bbn-soft);
+  background: var(--bbn-ink);
 }
 
-.bbn-method .bbn-method-pick {
-  margin: 0;
+/* The dots say it on screen; this is for screen readers */
+.bbn-tour-count {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.bbn-method p {
-  margin: 3px 0 4px 20px;
+.bbn-network {
+  margin-top: 10px;
 }
 
-.bbn-method .bbn-link {
-  margin-left: 20px;
+/* Network pane: the switch's rows with a line on what each method builds, then the picked one's table */
+.bbn-pick-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--bbn-muted);
 }
 
-/* Notes */
-.bbn-panel .bbn-notes h3 {
+.bbn-watch {
+  margin: 2px 0 10px;
+}
+
+.bbn-picks th:first-child {
+  padding-left: 0;
+  text-align: left;
   font-size: 13px;
-  margin: 14px 0 4px;
+  font-weight: 600;
   color: var(--bbn-ink);
-  scroll-margin-top: 8px;
+}
+
+.bbn-picks-label {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+/* The map's rank badges, as the table's row numbers */
+.bbn-picks-label .bbn-rank {
+  flex: none;
+  box-sizing: border-box;
+  font-style: normal;
+  box-shadow: none;
+  cursor: default;
+}
+
+.bbn-picks tr.on td {
+  font-weight: 600;
+}
+
+.bbn-picks tr.on .bbn-link {
+  color: var(--bbn-ink);
+}
+
+.bbn-short {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--bbn-line);
+}
+
+.bbn-short summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.bbn-short p:first-of-type {
+  margin-top: 6px;
+}
+
+.bbn-panel .bbn-cite {
+  margin: 8px 0 0;
 }
 
 /* Rider preference: one row under the ride's table once a route is plotted, fixed stops most protected → most direct */

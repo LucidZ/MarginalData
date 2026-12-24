@@ -4,7 +4,7 @@ import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { type NetworkView } from "./networkLayers";
-import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, fmtLen, planName, fmtMi, rideMin } from "./style";
+import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, fmtLen, DEFAULT_TOOL, PLAN_NAME, planName, fmtMi, rideMin } from "./style";
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
 import SearchBox from "./SearchBox";
 import Term from "./Term";
@@ -202,7 +202,7 @@ function PlanSwitch({ plan, T, P, classes, pickRef }: {
   return (
     <div ref={pickRef} className="bbn-pick" role="radiogroup" aria-label="Which network the map shows">
       {row(false, "Today's Bike Network", T, plan.share?.today)}
-      {plan.data && row(true, `With ${planName(plan.view.tool)}`, P, plan.share?.plan)}
+      {plan.data && row(true, plan.view.tool === DEFAULT_TOOL ? `With ${PLAN_NAME}` : planName(plan.view.tool), P, plan.share?.plan)}
     </div>
   );
 }

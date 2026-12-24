@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import type { Feature, Geometry } from "geojson";
-import { DEFAULT_VERSION, type NetworkData, type ToolId, type ToolProps, type VersionId } from "./types";
+import { DEFAULT_VERSION, type GrowProps, type NetworkData, type ToolId, type ToolProps, type VersionId } from "./types";
 import { CRASH_COLOR, CLASS_COLOR, M_PER_MI, REC_DARK, TOOLS, toolTooltip } from "./style";
 import { midpoint } from "./streetview";
 
@@ -41,13 +41,16 @@ export function planFeatures(data: NetworkData, view: NetworkView): ToolProps[] 
 
 /**
  * Grow's explainer card: GrowBikeNet's seed points and the straight-line mesh joining them.
- * stage 1 = points, 2 = points + mesh. Each Grow link's key is its two seed ids, so every link is
+ * stage 1 = points + mesh, 2 = the mesh lines widen by the trips that use them (what Grow ranks by). Each Grow link's key is its two seed ids, so every link is
  * one mesh edge; an edge's gray line goes away once its routed link is inside the build budget. The
  * mesh edges Grow drops (their route adds no new path) fade out together when building starts: the
  * output doesn't say where in the order they fell.
  */
 const seedAt = (data: NetworkData, id: string) => L.latLng(data.seeds[id][1], data.seeds[id][0]);
 const MESH = { color: "#555", weight: 1.2, opacity: 0.6 };
+/** A mesh line's width for its trips, once stage 2 weighs them. */
+const tripWeight = (trips: number, most: number) => 0.5 + (8 * trips) / most;
+export type SeedStage = 0 | 1 | 2;
 const meshOpacity = (p: ToolProps, mi: number) => (inBudget("grow_existing", p, mi) ? 0 : MESH.opacity);
 
 /** Fade canvas layers in (CSS can't reach them): `set(k)` styles one at k = 0..1 after its delay. */
@@ -88,21 +91,22 @@ function dotsFromCenter(map: L.Map, lls: L.LatLng[], radius: number) {
   return { group, markers: pts.map((q) => q.m), stop };
 }
 
-export function useSeedLayer(map: L.Map | null, data: NetworkData | null, stage: 0 | 1 | 2, mi: number) {
+export function useSeedLayer(map: L.Map | null, data: NetworkData | null, stage: SeedStage, mi: number) {
   const mesh = useRef<{ p: ToolProps; line: L.Polyline }[]>([]);
   const covered = useRef<L.Polyline[]>([]);
+  const trips = useRef<{ line: L.Polyline; w: number }[]>([]);
   const miNow = useRef(mi);
   miNow.current = mi;
-  const dots = stage >= 1, lines = stage >= 2, building = mi > 0;
+  const lines = stage >= 1, weighed = stage >= 2, building = mi > 0;
 
   useEffect(() => {
-    if (!map || !data || !dots) return;
+    if (!map || !data || !lines) return;
     const { group, stop } = dotsFromCenter(map, Object.keys(data.seeds).map((id) => seedAt(data, id)), 3.5);
     return () => {
       stop();
       group.remove();
     };
-  }, [map, data, dots]);
+  }, [map, data, lines]);
 
   useEffect(() => {
     if (!map || !data || !lines) return;
@@ -114,8 +118,14 @@ export function useSeedLayer(map: L.Map | null, data: NetworkData | null, stage:
     covered.current = data.mesh_covered.map(([a, b]) =>
       L.polyline([seedAt(data, a), seedAt(data, b)], { ...MESH, interactive: false }).addTo(group),
     );
+    const most = Math.max(1, ...mesh.current.map((e) => (e.p as GrowProps).trips), ...data.mesh_covered.map((c) => c[2]));
+    trips.current = [
+      ...mesh.current.map((e) => ({ line: e.line, w: tripWeight((e.p as GrowProps).trips, most) })),
+      ...covered.current.map((line, i) => ({ line, w: tripWeight(data.mesh_covered[i][2], most) })),
+    ];
+    // After the dots, which spread from the middle of town over the first ~900 ms
     const stop = fadeIn<{ p: ToolProps | null; line: L.Polyline }>(
-      [...mesh.current.map((e) => ({ x: e, delay: 0 })), ...covered.current.map((line) => ({ x: { p: null, line }, delay: 0 }))],
+      [...mesh.current.map((e) => ({ x: e, delay: 800 })), ...covered.current.map((line) => ({ x: { p: null, line }, delay: 800 }))],
       ({ p, line }, k) => line.setStyle({ opacity: k * (p ? meshOpacity(p, miNow.current) : miNow.current > 0 ? 0 : MESH.opacity) }),
     );
     return () => {
@@ -123,8 +133,20 @@ export function useSeedLayer(map: L.Map | null, data: NetworkData | null, stage:
       group.remove();
       mesh.current = [];
       covered.current = [];
+      trips.current = [];
     };
   }, [map, data, lines]);
+
+  useEffect(() => {
+    if (!weighed) return;
+    const all = trips.current;
+    const stop = fadeIn(all.map((x) => ({ x, delay: 0 })), ({ line, w }, k) => line.setStyle({ weight: MESH.weight + (w - MESH.weight) * k }), 900);
+    // Back to before the count (the card's Back): even lines again
+    return () => {
+      stop();
+      for (const { line } of all) line.setStyle({ weight: MESH.weight });
+    };
+  }, [weighed, lines]);
 
   useEffect(() => {
     if (!building || !covered.current.length) return;

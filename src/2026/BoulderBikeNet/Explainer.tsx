@@ -1,12 +1,11 @@
 // "How it works" cards, one per method, opened from the network pane or the map key's ⓘ. Each is a short stepper:
-// one or two sentences per step, each step one stage of how its tool reaches its picks on the map (Next plays it,
-// Back jumps). App.tsx sets the map from explainSteps(), this renders the card. (The guided tour these came from was dropped
-// 2026-12-11: Lucas found it a crutch for a page that should explain itself.)
+// a title, a sentence or two and one map stage per step (Next plays it, Back and the dots jump). App.tsx sets the
+// map from explainSteps(), this renders the card. Every card ends on the method's ranking: what it counts, then its
+// first pick. Sources and shortcomings are in the network pane.
 import { useEffect, type ReactNode } from "react";
 import { DEFAULT_VERSION, type FixProps, type GrowProps, type LinkProps, type NetworkData, type ToolId } from "./types";
-import { toolFeatures, type FixStage } from "./networkLayers";
+import { toolFeatures, type FixStage, type SeedStage } from "./networkLayers";
 import { TOOLS, fmtLen, fmtMi, toolName } from "./style";
-import type { NoteId } from "./Notes";
 
 export type ExplainStep = "extend" | "fix" | "link";
 export const EXPLAIN: Partial<Record<ToolId, ExplainStep>> = { grow_existing: "extend", fix: "fix", link: "link" };
@@ -15,11 +14,11 @@ export const EXPLAIN_TOOL: Record<ExplainStep, ToolId> = { extend: "grow_existin
 
 /**
  * One step of a card: the map it ends on. App.tsx sets it; Next plays `play` from the previous step's end (Grow's
- * miles or Fix/Link's picks counting up), Back and reduced motion jump straight to the end.
+ * miles or Fix/Link's picks counting up), Back, the dots and reduced motion jump straight to the end.
  */
 export interface ExStep {
   id: string; // which text to show
-  seed: 0 | 1 | 2; // Grow: its seed points, then its mesh
+  seed: SeedStage; // Grow: its points and mesh, then the mesh weighted by trips
   fix: FixStage; // Fix: contact points, then candidate gaps, then fade
   mi: number; // Grow: build order shown
   n: number | null; // Fix/Link: recommendations drawn (null = all)
@@ -35,17 +34,17 @@ export function explainSteps(card: ExplainStep): ExStep[] {
   switch (card) {
     case "extend":
       return [
-        { ...S, id: "dots", seed: 1, mi: 0 },
-        { ...S, id: "mesh", seed: 2, mi: 0 },
+        { ...S, id: "points", seed: 1, mi: 0 },
+        { ...S, id: "trips", seed: 2, mi: 0 },
         { ...S, id: "build", seed: 2, play: { ms: 2400 } },
-        { ...S, id: "example", seed: 2, at: 1 },
+        { ...S, id: "first", seed: 2, at: 1 },
       ];
     case "fix":
       return [
         { ...S, id: "dots", fix: 1, n: 0 },
         { ...S, id: "gaps", fix: 2, n: 0 },
         { ...S, id: "picks", fix: 2, play: { ms: 2400 } },
-        { ...S, id: "example", fix: 3, at: 1 },
+        { ...S, id: "first", fix: 3, at: 1 },
       ];
     case "link":
       // Connections slow at first: the early ones join the most path
@@ -57,17 +56,19 @@ export function explainSteps(card: ExplainStep): ExStep[] {
   }
 }
 
-interface Paper {
+export interface Paper {
   authors: string;
+  short: string;
   title: string;
   venue: string;
   doi: string;
   tool: string;
 }
 
-const PAPERS: Record<ExplainStep, Paper> = {
+export const PAPERS: Record<ExplainStep, Paper> = {
   extend: {
     authors: "Szell, Mimar, Perlman, Ghoshal & Sinatra",
+    short: "Szell et al. 2022",
     title: "Growing urban bicycle networks",
     venue: "Scientific Reports, 2022",
     doi: "10.1038/s41598-022-10783-y",
@@ -75,6 +76,7 @@ const PAPERS: Record<ExplainStep, Paper> = {
   },
   fix: {
     authors: "Vybornova, Cunha, Gühnemann & Szell",
+    short: "Vybornova et al. 2023",
     title: "Automated detection of missing links in bicycle networks",
     venue: "Geographical Analysis, 2023",
     doi: "10.1111/gean.12324",
@@ -82,6 +84,7 @@ const PAPERS: Record<ExplainStep, Paper> = {
   },
   link: {
     authors: "Natera Orozco, Battiston, Iñiguez & Szell",
+    short: "Natera Orozco et al. 2020",
     title: "Data-driven strategies for optimal bicycle network growth",
     venue: "Royal Society Open Science, 2020",
     doi: "10.1098/rsos.201130",
@@ -89,19 +92,96 @@ const PAPERS: Record<ExplainStep, Paper> = {
   },
 };
 
-const ext = { target: "_blank", rel: "noopener noreferrer" } as const;
+type StepText = { title: string; body: ReactNode };
+
+/** The words for one step. `n`: Link's connections drawn so far (null = all). */
+function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number | null): StepText | undefined {
+  const feats = toolFeatures(data, DEFAULT_VERSION, EXPLAIN_TOOL[card]);
+  if (card === "extend") {
+    const p = feats[0] as GrowProps | undefined;
+    const trips = data.mesh_trips.toLocaleString();
+    return ({
+      points: {
+        title: "Lay out points",
+        body: `GrowBikeNet spreads ${Object.keys(data.seeds).length} points over town, about a mile apart and closer along today's paths, and links each to its neighbors.`,
+      },
+      trips: {
+        title: "Count the trips",
+        body: `It takes the shortest trip between every two points, ${trips} in all, and counts how many use each link. Thicker lines carry more trips.`,
+      },
+      build: {
+        title: "Build the busiest first",
+        body: "Links get built in order of trips, in green, along real streets. A link that would add no new path is skipped.",
+      },
+      first: {
+        title: "Its first pick",
+        body: p && `${toolName(p)}, ${fmtLen(p.length)} of new path. ${p.trips} of the ${trips} trips use it, more than any other link.`,
+      },
+    } as Record<string, StepText>)[sid];
+  }
+  if (card === "fix") {
+    const f = feats as FixProps[], g = f[0];
+    return ({
+      dots: { title: "Find where paths meet streets", body: "FixBikeNet marks every spot where a protected path meets a street." },
+      gaps: {
+        title: "Find the gaps",
+        body: `It follows the shortest street route between spots less than half a mile apart. If none of it is protected, that's a gap: ${data.fix_stages.n.toLocaleString()} of them, in gray.`,
+      },
+      picks: {
+        title: "Count the rides",
+        body: `It simulates short rides from 300 random spots and counts how many run along each gap. The ${f.length} busiest are its picks, in green.`,
+      },
+      first: { title: "Its first pick", body: g && `${toolName(g)}, a ${fmtLen(g.length)} gap between two protected paths, carries the most of those rides.` },
+    } as Record<string, StepText>)[sid];
+  }
+  const f = feats as LinkProps[], p = f[0], base = data.link_base;
+  const k = f.findIndex((q) => q.share_after >= 80);
+  const km = f.slice(0, k + 1).reduce((m, q) => m + q.link_length, 0);
+  const shown = n ?? f.length; // connections drawn so far
+  // LinkBikeNet's own share: it leaves out pieces no street reaches, so it runs higher than the page's "% connected"
+  const share = shown === 0 ? base.share : (f[shown - 1]?.share_after ?? base.share);
+  const count = (
+    <span className="bbn-delta" aria-live="off">
+      <b>{Math.round(share)}%</b> of that length joined after {shown} link{shown === 1 ? "" : "s"}
+    </span>
+  );
+  return ({
+    pieces: {
+      title: "Find the pieces",
+      body: `LinkBikeNet finds ${base.pieces} separate pieces of protected path that streets could join. The biggest, in dark blue, holds ${Math.round(base.share)}% of their length.`,
+    },
+    first: {
+      title: "Join the closest",
+      body: (
+        <>
+          It joins the biggest piece to whichever is closest, by the shortest street route.
+          {p && ` Its first link is only ${fmtLen(p.link_length)}: two mapped paths that almost touch.`}
+        </>
+      ),
+    },
+    repeat: {
+      title: "Repeat",
+      body: (
+        <>
+          Then it joins the next closest, and the next.{k >= 0 && ` ${k + 1} links, ${fmtMi(km)} mi in all, get it to 80%.`}
+          {count}
+        </>
+      ),
+    },
+  } as Record<string, StepText>)[sid];
+}
+
 interface Props {
   id: ExplainStep;
   step: number;
   steps: ExStep[];
-  go: (step: number) => void; // Back / Next
+  go: (step: number) => void; // Back / Next / a dot
   n: number | null; // Fix/Link animation: recommendations drawn so far (null = all)
   close: () => void;
-  notes: (id: NoteId) => void; // open the Notes at a tool's section
   data: NetworkData;
 }
 
-export default function Explainer({ id, step, steps, go, n, close, notes, data }: Props) {
+export default function Explainer({ id, step, steps, go, n, close, data }: Props) {
   const last = step === steps.length - 1;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -115,150 +195,32 @@ export default function Explainer({ id, step, steps, go, n, close, notes, data }
     return () => window.removeEventListener("keydown", onKey);
   }, [close, go, step, last]);
 
-  const feats = (t: "grow_existing" | "fix" | "link") => toolFeatures(data, DEFAULT_VERSION, t);
   const sid = steps[step]?.id ?? "";
-  const byStep = (o: Record<string, ReactNode>) => o[sid];
-  let title = "";
-  let ask = "";
-  let body: ReactNode = null;
-  switch (id) {
-    case "extend": {
-      const p = feats("grow_existing")[0] as GrowProps | undefined;
-      title = "Where to build next";
-      ask = "Which new paths would the most trips across town use?";
-      body = byStep({
-        dots: (
-          <p>
-            GrowBikeNet starts with a grid of points over town (the dots), about a mile apart, plus one every half mile along
-            today's paths.
-          </p>
-        ),
-        mesh: <p>It links each point to its neighbors (gray lines), so a trip between any two points can follow the links.</p>,
-        build: (
-          <>
-            <p>
-              It finds the shortest trip between every pair of points. The links those trips use most get built first, in green,
-              routed on real streets. Links that would add no new path fade away.
-            </p>
-            <p className="bbn-muted bbn-small">The first {EXPLAIN_MI} mi of its build order.</p>
-          </>
-        ),
-        example: (
-          <>
-            {p && (
-              <p>
-                {/* The data name is the streets the link touches */}
-                <b>For example:</b> the first link it would build is {fmtLen(p.length)} of new protected path ({toolName(p)}).
-              </p>
-            )}
-            <p className="bbn-muted bbn-small">
-              Note: painted lanes and quiet streets help too, but these tools only count protected paths.
-            </p>
-          </>
-        ),
-      });
-      break;
-    }
-    case "fix": {
-      const f = feats("fix") as FixProps[];
-      const g = f[0];
-      title = TOOLS.fix.label;
-      ask = "Which gaps between paths would the most short rides use?";
-      body = byStep({
-        dots: <p>FixBikeNet puts a dot everywhere a protected path meets a street.</p>,
-        gaps: (
-          <p>
-            For any two dots less than half a mile apart, it follows the street between them. Where none of that street is
-            protected, it's a gap: {data.fix_stages.n.toLocaleString()} of them, in gray.
-          </p>
-        ),
-        picks: (
-          <p>
-            It simulates short rides, up to about 1.5 miles from 300 random spots, and ranks the gaps by how much of that riding
-            runs along them. The {f.length} busiest are its picks, in green.
-          </p>
-        ),
-        example: g && (
-          <p>
-            <b>For example:</b> {toolName(g)}, a {fmtLen(g.length)} gap between two protected paths, tops its list.
-          </p>
-        ),
-      });
-      break;
-    }
-    case "link": {
-      const f = feats("link") as LinkProps[];
-      const p = f[0];
-      const k = f.findIndex((q) => q.share_after >= 80);
-      const km = f.slice(0, k + 1).reduce((m, q) => m + q.link_length, 0);
-      const base = data.link_base;
-      const shown = n ?? f.length; // connections drawn so far
-      const share = shown === 0 ? base.share : (f[shown - 1]?.share_after ?? base.share);
-      const delta = (
-        <div className="bbn-delta" aria-live="off">
-          In one network: {Math.round(base.share)}% today → <b>{Math.round(share)}%</b>
-          {shown > 0 && ` after ${shown} connection${shown > 1 ? "s" : ""}`}
-        </div>
-      );
-      title = TOOLS.link.label;
-      ask = "What's the shortest way to join Boulder's paths into one network?";
-      body = byStep({
-        pieces: (
-          <p>
-            Boulder's protected paths come in {base.pieces} separate pieces. The biggest (dark blue) holds {Math.round(base.share)}%
-            of the path; the rest are pale blue.
-          </p>
-        ),
-        first: (
-          <>
-            <p>
-              LinkBikeNet joins the biggest piece to whichever piece is closest, by the shortest street route, busy or quiet.
-              {p && ` Its first connection is ${toolName(p)} (${fmtLen(p.link_length)}): many early ones are places where two mapped paths almost touch.`}
-            </p>
-            {delta}
-          </>
-        ),
-        repeat: (
-          <>
-            <p>
-              Then it repeats with the new biggest piece and the next closest. Any piece a connection crosses joins too.
-              {k >= 0 && ` ${k + 1} connections (${fmtMi(km)} mi) get it to 80%.`}
-            </p>
-            {delta}
-          </>
-        ),
-      });
-      break;
-    }
-  }
-  const paper = PAPERS[id];
-  const note: NoteId = id === "extend" ? "grow" : id;
+  const text = stepText(id, sid, data, n);
 
   return (
     <section className="bbn-tour" aria-label="How it works">
       <div className="bbn-tour-head">
-        <span className="bbn-muted bbn-small">How it works</span>
+        <span className="bbn-muted bbn-small">{TOOLS[EXPLAIN_TOOL[id]].label}</span>
         <button className="bbn-link bbn-small" onClick={close}>Close</button>
       </div>
-      <h2>{title}</h2>
-      {/* The question opens the card; the notes link and the source close it */}
-      {step === 0 && <p className="bbn-tour-ask">{ask}</p>}
-      <div className="bbn-tour-step" key={`${id}-${sid}`}>{body}</div>
-      {last && (
-        <>
-          <p className="bbn-muted bbn-small">
-            Where it falls short: <button className="bbn-link bbn-small" onClick={() => notes(note)}>read my notes</button>.
-          </p>
-          <p className="bbn-muted bbn-small bbn-tour-cite">
-            {paper.tool}, from BikeNetKit (IT University of Copenhagen), based on {paper.authors},{" "}
-            <a href={`https://doi.org/${paper.doi}`} {...ext}>{paper.title}</a>, {paper.venue}.
-          </p>
-        </>
-      )}
+      {/* A fixed height, so Back and Next stay put from step to step */}
+      <div className="bbn-tour-step" key={`${id}-${sid}`}>
+        <h2>{text?.title}</h2>
+        <p>{text?.body}</p>
+      </div>
       {/* Stuck to the bottom of the panel, so Back/Next stay in reach on a half-open phone sheet */}
       <div className="bbn-tour-nav">
         <button className="bbn-btn" onClick={() => go(step - 1)} disabled={step === 0}>Back</button>
-        <span className="bbn-muted bbn-small bbn-tour-count" aria-live="polite">{step + 1} of {steps.length}</span>
+        <span className="bbn-tour-dots">
+          {steps.map((s, i) => (
+            <button key={s.id} className={i === step ? "on" : undefined} aria-label={`Step ${i + 1}`} aria-current={i === step ? "step" : undefined}
+              onClick={() => i !== step && go(i)}>
+              <i />
+            </button>
+          ))}
+        </span>
+        <span className="bbn-tour-count" aria-live="polite">{step + 1} of {steps.length}</span>
         {last ? (
           <button className="bbn-btn bbn-btn-go" onClick={close}>Done</button>
         ) : (

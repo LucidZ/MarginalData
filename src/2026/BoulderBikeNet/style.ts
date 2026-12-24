@@ -42,12 +42,12 @@ export const CLASS_DEF: Partial<Record<BikeClass, ClassDef>> = {
 export const REC_COLOR = "#16a34a";
 export const REC_DARK = "#0f6b30"; // agree: stretches every method picked
 
-// Plain-language names first; the BikeNetKit tool name goes in the description
+// desc: how it ranks, read after its miles ("20 mi, busiest links across town first"). Plain-language names; the BikeNetKit tool is named in the "how it works" cards and the pane's source line
 export const TOOLS: Record<ToolId, { label: string; listTitle: string; desc: string; color: string }> = {
   grow_existing: {
     label: "Grow from what's there",
-    listTitle: "First 10 links to build",
-    desc: "GrowBikeNet, extending what exists: adds protected links one at a time, most useful first, starting from Boulder's current paths.",
+    listTitle: "First to build",
+    desc: "busiest links across town first",
     color: REC_COLOR,
   },
   grow: {
@@ -57,15 +57,15 @@ export const TOOLS: Record<ToolId, { label: string; listTitle: string; desc: str
     color: REC_COLOR,
   },
   fix: {
-    label: "Close the gaps between paths",
-    listTitle: "Top 10 gaps",
-    desc: "FixBikeNet: short missing pieces between protected paths, ranked by how much riding they'd unlock.",
+    label: "Close the gaps",
+    listTitle: "Top gaps",
+    desc: "busiest short gaps first",
     color: REC_COLOR,
   },
   link: {
-    label: "Connect isolated pieces",
-    listTitle: "First 10 connections",
-    desc: "LinkBikeNet: the shortest links that join stranded stretches of path to the main network.",
+    label: "Connect the pieces",
+    listTitle: "First to join",
+    desc: "shortest links first",
     color: REC_COLOR,
   },
   agree: {
@@ -88,9 +88,9 @@ export const TOOL_PKG: Record<ToolId, string> = {
 };
 
 /** The one name for the suggested network, everywhere on the page. The default method (Grow) is just
- *  "BikeNetKit's plan"; another method chosen under ⚙ is named in brackets. */
+ *  "BikeNetKit's plan"; another method picked in the network pane is named in brackets. */
 export const PLAN_NAME = "BikeNetKit's plan";
-const PLAN_VARIANT: Partial<Record<ToolId, string>> = { grow: "From scratch", fix: "Fix", link: "Link", agree: "Agree" };
+const PLAN_VARIANT: Partial<Record<ToolId, string>> = { grow: "From scratch", fix: "gaps", link: "pieces", agree: "Agree" };
 export const planName = (tool: ToolId) => (PLAN_VARIANT[tool] ? `${PLAN_NAME} (${PLAN_VARIANT[tool]})` : PLAN_NAME);
 export const NEW_LINK_LABEL = `New protected link (${PLAN_NAME})`;
 

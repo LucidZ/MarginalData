@@ -33,6 +33,7 @@ from shapely.ops import linemerge
 sys.path.insert(0, str(Path(__file__).parent))
 import build_commute_proto as proto  # noqa: E402
 import build_preview_map as bpm  # noqa: E402
+import mesh_trips  # noqa: E402
 import route_test as rt  # noqa: E402
 import route_time  # noqa: E402
 
@@ -241,6 +242,7 @@ def network(work, g):
     out["crashes"] = compact(json.loads(crashes[["year", "severity", "geometry"]].to_json(drop_id=True)))
     out["seeds"] = grow_seeds(work)
     out["mesh_covered"] = mesh_covered(work)
+    mesh_trips.add_trips(out, work)  # needs mesh_trips.py run first
     out["fix_stages"] = fix_stages(work)
     return out
 

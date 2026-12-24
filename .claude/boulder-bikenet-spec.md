@@ -617,3 +617,18 @@ protected layer carries w (1 = sidewalk/path open to bikes, lighter blue) and s 
 connectedness counts protected + sidewalk classes (61% -> 80%); sidewalk preference removed, folded into route
 styles (shared path/sidewalk: direct 1.05, balanced 1.6, cautious 1). Diff-vs-default view code removed.
 Full record and remaining departures: `.claude/boulder-bikenet-assumptions-audit.md`.
+
+### Network pane, steppers and ⓘ brought in line with the route panel (2026-12-24)
+- **Network pane** uses the route panel's parts: the gray switch with one row per method (miles + ranking rule, "% connected" on the
+  page's own metric), then a table for the picked method with the map's rank badges. Grow has a **Trips** column (what it ranks by).
+  "Where it falls short" is a fold per method (Notes view dropped, text shortened); source line under it. No Done buttons: the title icons
+  are the tabs. Only the picked method has "Watch how it works", so watching one no longer switches the plan's method.
+- **Steppers:** title + one or two sentences + one map stage; fixed height so Back/Next stay put; dots jump. Grow is now points + mesh ->
+  **count trips** (mesh width = trips) -> build busiest first -> first pick (233 of 1,830 trips).
+- **Trip counts:** `scripts/boulder_bikenet/mesh_trips.py` reruns GrowBikeNet 0.17.1 up to its ranking (edge betweenness, unnormalized) and
+  writes `trips` on each Grow link, a third item on each `mesh_covered` pair, and `mesh_trips` into network.json. All 107 kept links match the
+  saved run; the busiest dropped link has 196. `export_site_data.py` calls `add_trips`, so run mesh_trips.py before a full export.
+- Link's stepper share (70% -> 100%) is LinkBikeNet's own and leaves out pieces no street reaches, so it differs from the page's % connected.
+- **ⓘ** cut from ~250 to ~90 words: class definitions live on their dotted terms, method limits in the network pane.
+- Non-default plan names: "BikeNetKit's plan (gaps)" / "(pieces)", without "With", so the number fits the switch row.
+- Tests: `bikenet-methods-check.mjs` replaces fixlink-check and notes-check.

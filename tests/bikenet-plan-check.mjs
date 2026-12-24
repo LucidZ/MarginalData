@@ -70,10 +70,10 @@ await page.screenshot({ path: `${out}/p1-network-ranks.png` });
 await page.keyboard.press("Escape");
 await page.waitForTimeout(400);
 console.log("rank badges after Esc:", await page.locator(".bbn-rank").count(), "(want 0)");
-const label = { grow_existing: "Grow from what's there", fix: "Close the gaps between paths", link: "Connect isolated pieces" };
+const label = { grow_existing: "Grow from what's there", fix: "Close the gaps", link: "Connect the pieces" };
 const method = async (tool) => {
   await settings();
-  await page.getByRole("radio", { name: label[tool] }).check();
+  await page.getByRole("radio", { name: label[tool] }).click();
   await page.keyboard.press("Escape");
 };
 const clear = async () => {
@@ -92,7 +92,7 @@ for (let i = 0; i < RIDES.length; i++) {
   console.log(`\n${name}`);
   if (i === 0) {
     await settings();
-    const opts = await page.locator(".bbn-settings input[type=radio]").count();
+    const opts = await page.locator(".bbn-network .bbn-pick-row").count();
     console.log("  plan methods:", opts === 3 ? "3 OK" : `FAIL: ${opts}, expected 3`);
     await page.keyboard.press("Escape");
   }
@@ -101,6 +101,8 @@ for (let i = 0; i < RIDES.length; i++) {
     await page.waitForTimeout(250);
     const head = flat(await page.locator(".bbn-pick, .bbn-head-line").allInnerTexts().then((t) => t.join(" / ")));
     const plan = flat(await page.locator(".bbn-split").innerText().catch(() => ""));
+    const over = await page.locator(".bbn-pick-head").evaluateAll((els) => els.some((e) => e.scrollWidth > e.clientWidth));
+    if (over) console.log(`  FAIL ${tool}: a switch row's label and number don't fit`);
     console.log(`  ${tool}: ${head} || ${plan.slice(0, 200)}`);
   }
   await method("grow_existing");

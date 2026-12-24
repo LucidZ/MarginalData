@@ -93,10 +93,10 @@ await page.locator(".bbn-pref").screenshot({ path: `${out}/4f-preference-row.png
 check(await page.getByRole("button", { name: /^Options/ }).count() === 0, "no Options button (the preference row is enough)");
 check(/^Distance [\d.]+ mi [\d.]+ mi$/.test((await page.locator(".bbn-split-dist").innerText()).replace(/\s+/g, " ")), "distance heads the split table, today and plan");
 check(/^Riding time \d+ min \d+ min$/.test((await page.locator(".bbn-split-time").innerText()).replace(/\s+/g, " ")), "riding time row, today and plan");
-check(await page.locator(".bbn-split-two th.sel", { hasText: "Today" }).count() === 1, "Today column outlined while Today is picked");
-await page.locator(".bbn-split-two th button", { hasText: "Plan" }).click(); // the column header picks its network
-check(await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).getAttribute("aria-checked") === "true", "Plan header picks the plan in the switch");
-check(await page.locator(".bbn-split-two th.sel", { hasText: "Plan" }).count() === 1, "Plan column outlined once picked");
+// The table isn't a control (55ca5f4): the switch picks the network, the table bolds its column
+check(await page.locator(".bbn-split-two th.sel", { hasText: "Today" }).count() === 1, "Today column bold while Today is picked");
+await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
+check(await page.locator(".bbn-split-two th.sel", { hasText: "Plan" }).count() === 1, "Plan column bold once the plan is picked");
 await page.getByRole("radio", { name: /^Today/ }).click();
 check(await page.locator(".bbn-ride").getByText("not the City of Boulder").count() === 0, "no whose-plan note on the ride card");
 check(await page.getByRole("button", { name: "The sidewalk" }).count() === 0, "sidewalk preference removed (folded into rider preference)");
@@ -170,32 +170,32 @@ await page.screenshot({ path: `${out}/5-route-pins.png` });
 await page.getByRole("button", { name: "About this map" }).click();
 const about = (await page.locator(".bbn-about").innerText()).replace(/\s+/g, " ");
 console.log("about:", about.slice(0, 200));
-check(about.includes("With BikeNetKit's plan") && !about.includes("plan built"), "About uses the plan's name");
+check(about.split(" ").length < 110 && about.includes("Connected") && about.includes("Riding time"), `About is short and defines the page's numbers (${about.split(" ").length} words)`);
 await page.screenshot({ path: `${out}/5a-about.png` });
-await page.getByRole("button", { name: "Done" }).click();
+await page.getByRole("button", { name: "Back to your route" }).click();
 
 // Network pane: the whole plan on the map, its list; a list click selects it (no Street View card)
 await clear();
 await page.getByRole("button", { name: "How the plan is picked" }).click();
-await page.waitForSelector(".bbn-list li");
+await page.waitForSelector(".bbn-picks tbody tr");
 check(await page.locator(".bbn-maplegend-range").count() === 1, "map key (and its slider) stays up in the network pane");
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/6-network.png` });
-await page.locator(".bbn-list").first().locator("li button").first().click();
+await page.locator(".bbn-picks tbody button").first().click();
 await page.waitForTimeout(1000);
 check(await page.locator(".bbn-photo").count() === 0, "list click opens no Street View card");
 await page.screenshot({ path: `${out}/7-network-selected.png` });
 
-console.log("selected list item:", await page.locator(".bbn-list li.bbn-sel").textContent());
+console.log("selected list item:", await page.locator(".bbn-picks tr.on").innerText());
 
 // The three methods only (scratch, agree and the data versions were cut for the MVP)
-const methods = await page.locator(".bbn-settings input[type=radio]").evaluateAll((rs) => rs.map((r) => r.parentElement.textContent.trim()));
+const methods = await page.locator(".bbn-network .bbn-pick-label").allTextContents();
 console.log("network methods:", methods.join(" | "), methods.length === 3 ? "OK" : "FAIL: expected 3");
-await page.getByRole("radio", { name: "Close the gaps between paths" }).check();
+await page.getByRole("radio", { name: "Close the gaps" }).click();
 await page.waitForTimeout(500);
-console.log("fix list:", (await page.locator(".bbn-list").innerText()).replace(/\s+/g, " ").slice(0, 120));
+console.log("fix list:", (await page.locator(".bbn-picks tbody").innerText()).replace(/\s+/g, " ").slice(0, 120));
 await page.screenshot({ path: `${out}/8-advanced-fix.png` });
-await page.getByRole("radio", { name: "Grow from what's there" }).check();
+await page.getByRole("radio", { name: "Grow from what's there" }).click();
 
 
 // ---- Phone ----

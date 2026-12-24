@@ -18,6 +18,7 @@ const check = (ok, what) => {
 async function run(name, vp, touch) {
   const page = await browser.newPage({ viewport: vp, hasTouch: touch, isMobile: touch });
   page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
+  page.setDefaultTimeout(4000); // state() looks for a card that is often rightly missing
   const cdp = touch ? await page.context().newCDPSession(page) : null;
   await page.goto(`${base}/2026/BoulderBikeNet`);
   await page.waitForSelector(".bbn-peg-btn");
