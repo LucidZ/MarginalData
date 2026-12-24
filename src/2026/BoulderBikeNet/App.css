@@ -444,27 +444,14 @@ html.bbn-shell .site-footer {
   margin-top: 2px;
 }
 
-.bbn-info {
-  border: none;
-  background: none;
-  /* Padding widens the tap target on phones; the negative margin keeps the layout unchanged */
-  padding: 8px;
-  margin: -8px -8px -8px -4px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--bbn-link);
-  cursor: pointer;
-  line-height: 1;
-}
-
 /* The map key: a fixed spot top-right (the card is top-left, zoom and Street View bottom-right); its rows switch layers on and off */
 .bbn-maplegend {
   position: absolute;
   top: 12px;
   right: 12px;
   z-index: 1000;
-  width: max-content;
-  min-width: 220px;
+  box-sizing: border-box;
+  width: 252px; /* fits the longest row; fixed, so switching methods or moving the slider never resizes it */
   background: rgba(255, 255, 255, 0.96);
   border-radius: 8px;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.14);
@@ -505,14 +492,6 @@ html.bbn-shell .site-footer {
 
 .bbn-maplegend-sub.off .bbn-sw {
   opacity: 0.4;
-}
-
-/* The plan row has no checkbox (the Today/Plan switch decides): indent it to line up with the swatches */
-.bbn-maplegend-plan {
-  display: flex;
-  align-items: center;
-  padding-left: 20px;
-  cursor: default;
 }
 
 /* Today picked: the plan's row and slider grey out (still usable: the slider turns the plan back on) */

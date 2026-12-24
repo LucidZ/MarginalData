@@ -636,3 +636,6 @@ Full record and remaining departures: `.claude/boulder-bikenet-assumptions-audit
   ("Algorithm: Close the gaps · Change") were tried and dropped: he wants the route panel kept clean.
 - Tests: `bikenet-methods-check.mjs` replaces fixlink-check and notes-check.
 - The pane opens with a lede in the route panel's style and voice ("This panel compares three algorithms from BikeNetKit ... Where should we build new paths?"), replacing the bare question (Lucas).
+- **Map key (Lucas, after user tests):** ⓘ dropped (each algorithm row has its own "How it works"); "next 0 mi" instead of "none yet"; fixed width in every state;
+  the plan row has a checkbox, which **is** the Today/plan switch (a ride never follows hidden green paths), locked on in the network pane. Turning the plan on
+  under 5 mi (`LOW_MI`) goes back to 20, otherwise the reader's miles stay.

@@ -83,6 +83,8 @@ const INITIAL_VIEW: NetworkView = {
   layers: { protected: true, painted: false, crashes: false },
 };
 
+const LOW_MI = 5; // turning the plan on below this goes back to the default miles (switchPlan)
+
 export default function App() {
   // Map-first app shell: the page itself doesn't scroll (so panel scrolling never drags the map off
   // screen) and the app fills the viewport below the site header. On phones the panel is a bottom
@@ -608,8 +610,12 @@ export default function App() {
     if (on === planOn) return;
     setPlanOn(on);
     stopGrow();
-    if (!on || reducedMotion() || !isGrow(view.tool) || !view.mi) return;
-    const target = view.mi, t0 = performance.now(), ms = 1500;
+    if (!on || !isGrow(view.tool)) return;
+    // Turned on at 0 or a mile or two it would look broken; a number the reader chose otherwise stays
+    const target = view.mi < LOW_MI ? INITIAL_VIEW.mi : view.mi;
+    if (target !== view.mi) setViewRaw({ ...view, mi: target });
+    if (reducedMotion()) return;
+    const t0 = performance.now(), ms = 1500;
     setGrowMi(0);
     const tick = (t: number) => {
       const x = Math.min(1, (t - t0) / ms);
@@ -662,13 +668,13 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [pane, explaining]);
   // The map key doubles as the layer switcher (Google Maps-style): each row turns its lines on and off,
-  // and the plan's row names it, with ⓘ for how its method works and (Grow) the build-order slider. No
-  // checkbox on the plan row: the Today/Plan switch decides whether it shows (in Today the row greys out
-  // rather than going, so the key doesn't jump; moving the slider turns the plan on). Other methods are in the network pane.
+  // and the plan's row names it, with (Grow) the build-order slider. Its checkbox is the Today/Plan switch, not a
+  // layer of its own: a ride never follows green paths that are hidden. Unchecked, the row greys out rather than
+  // going, so the key doesn't jump; moving the slider turns the plan on. Methods are explained in the network pane.
   const grow = isGrow(view.tool);
   const setLayer = (k: keyof NetworkView["layers"], on: boolean) => setView({ ...view, layers: { ...view.layers, [k]: on } });
   // Desktop: the key has one fixed home, the map's top-right corner, clear of the card however tall it grows
-  // Also up in the network pane (its slider sets the plan's miles there); the plan row is never greyed there
+  // Also up in the network pane (its slider sets the plan's miles there), which always draws a plan: checked and locked
   const planRowOn = planOn || showNetwork;
   const legend = routeShown && data && (
     <div className="bbn-maplegend" role="group" aria-label="Map layers">
@@ -692,14 +698,11 @@ export default function App() {
         <i className="bbn-sw bbn-sw-dot" style={{ background: CRASH_COLOR }} />
         Bike crashes 2018–24
       </label>
-      <div className={`bbn-check bbn-maplegend-plan${planRowOn ? "" : " off"}`}>
+      <label className={`bbn-check bbn-maplegend-plan${planRowOn ? "" : " off"}`}>
+        <input type="checkbox" checked={planRowOn} disabled={showNetwork} onChange={(e) => switchPlan(e.target.checked)} />
         <i className="bbn-sw bbn-sw-thick" style={{ background: REC_COLOR }} />
-        <span>{planName(view.tool)}{grow && (shownView.mi || growMi !== null ? <>: next <b className="bbn-maplegend-mi">{shownView.mi}</b>&nbsp;mi</> : ": none yet")}</span>
-        {EXPLAIN[view.tool] && (
-          <button className="bbn-info" onClick={() => explain(view.tool)} aria-label={`How ${planName(view.tool)} is chosen`}
-            title="How it picks these paths">ⓘ</button>
-        )}
-      </div>
+        <span>{planName(view.tool)}{grow && <>: next <b className="bbn-maplegend-mi">{shownView.mi}</b>&nbsp;mi</>}</span>
+      </label>
       {grow && (
         <input type="range" className={`bbn-range bbn-maplegend-range${planRowOn ? "" : " off"}`} aria-label={`Miles of ${planName(view.tool)}`}
           min={0} max={growMax(data, view)} step={0.5} value={Math.min(shownView.mi, growMax(data, view))}

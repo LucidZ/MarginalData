@@ -49,18 +49,41 @@ const key = (await page.locator(".bbn-maplegend").innerText().catch(() => "(none
 console.log("map key:", key);
 check(/BikeNetKit's plan: next 20 mi/.test(key), "key names the plan, with its miles");
 check(!/Suggested/.test(key), "no \"Suggested\" left in the key");
-check(await page.locator(".bbn-maplegend input[type=checkbox]").count() === 3, "plan row has no checkbox (Protected, Painted, Crashes)");
+check(await page.locator(".bbn-maplegend input[type=checkbox]").count() === 4, "four rows switch on and off (Protected, Painted, Crashes, the plan)");
 await page.getByLabel("Bike crashes 2018–24").check();
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/1c-key-crashes.png` });
 await page.getByLabel("Bike crashes 2018–24").uncheck();
-await page.locator(".bbn-maplegend-plan .bbn-info").click();
-await page.waitForTimeout(500);
-check(await page.locator(".bbn-tour[aria-label='How it works']").count() === 1, `key ⓘ opens the how-it-works card ("${await page.locator(".bbn-tour h2").textContent().catch(() => "")}")`);
-await page.screenshot({ path: `${out}/1b-key-info.png` });
-await page.getByRole("button", { name: "Back to your route" }).click();
-await page.waitForTimeout(500);
-check(/BikeNetKit's plan: next 20\s+mi/.test(await page.locator(".bbn-maplegend").innerText()), "closing the card keeps the plan at 20 mi");
+// The plan's checkbox is the Today/plan switch. Turning it on under 5 mi goes back to 20; the key never changes size
+{
+  const plan = page.locator(".bbn-maplegend-plan input"), range = page.locator(".bbn-maplegend-range");
+  const size = async () => { const r = await page.locator(".bbn-maplegend").boundingBox(); return `${Math.round(r.width)}x${Math.round(r.height)}`; };
+  const row = async () => (await page.locator(".bbn-maplegend-plan").innerText()).replace(/\s+/g, " ").trim();
+  const todayOn = async () => await page.getByRole("radio", { name: /^Today/ }).getAttribute("aria-checked") === "true";
+  const full = await size();
+  const flip = async (mi) => {
+    await range.fill(String(mi));
+    const at = [await row(), await size()];
+    await plan.uncheck();
+    check(await todayOn() && await size() === full, `unchecking the plan at ${mi} mi picks Today, key stays ${full}`);
+    await plan.check();
+    await page.waitForTimeout(2000);
+    check(!(await todayOn()), "checking it picks the plan");
+    return at;
+  };
+  const [zero, zeroSize] = await flip(0);
+  check(zero === "BikeNetKit's plan: next 0 mi" && zeroSize === full, `at 0 the key says "${zero}", same size`);
+  check(/next 20 mi/.test(await row()), `turned back on at 0: ${await row()}`);
+  await flip(4.5);
+  check(/next 20 mi/.test(await row()), `turned back on at 4.5: ${await row()}`);
+  await flip(12);
+  check(/next 12 mi/.test(await row()), `turned back on at 12: ${await row()}`);
+  await range.fill("0");
+  await page.getByRole("radio", { name: /^Today/ }).click();
+  await page.getByRole("radio", { name: /^With BikeNetKit's plan/ }).click();
+  await page.waitForTimeout(2000);
+  check(/next 20 mi/.test(await row()), `the route panel's switch does the same: ${await row()}`);
+}
 const card = await page.locator(".bbn-panel").boundingBox();
 console.log(`card ${Math.round(card.width)}x${Math.round(card.height)} at ${Math.round(card.x)},${Math.round(card.y)}`);
 await page.screenshot({ path: `${out}/1-route-empty.png` });
@@ -179,6 +202,7 @@ await clear();
 await page.getByRole("button", { name: "How the plan is picked" }).click();
 await page.waitForSelector(".bbn-picks tbody tr");
 check(await page.locator(".bbn-maplegend-range").count() === 1, "map key (and its slider) stays up in the network pane");
+check(await page.locator(".bbn-maplegend-plan input").isDisabled() && await page.locator(".bbn-maplegend-plan input").isChecked(), "the plan's checkbox is on and locked there");
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/6-network.png` });
 await page.locator(".bbn-picks tbody button").first().click();
