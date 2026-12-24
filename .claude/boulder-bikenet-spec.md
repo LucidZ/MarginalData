@@ -634,6 +634,9 @@ Full record and remaining departures: `.claude/boulder-bikenet-assumptions-audit
   `/about#contact` for feedback (Reddit link to add once the post exists). Icon moved to the far right: the two working views sit together. How-to text cut (hover tips and the
   person button cover it; long-press on phones is no longer explained). **Connected** is defined under the algorithm rows, **Riding time** (10 mph + stops, signals, turns) on a
   dotted term in the ride table (Lucas approved that one change to the route panel).
+- **Usage counts (2026-12-24, `stats.ts`):** Umami events, names only, each at most once per page load: plotted a ride; opened info / algorithms; opened / finished Grow, Fix, Link card
+  (finished = reached its last step); used Grow / Fix / Link plan; used the Street View person; stayed 30 s / 2 min / 5 min (page in view). Never places or routes. They also give Umami a
+  visit length: it measures first event to last, and this page is one page view. Test: `bikenet-stats-check.mjs`.
 - Non-default plan names: "BikeNetKit's plan (gaps)" / "(pieces)", without "With", so the number fits the switch row.
 - **Preview, then use (Lucas's pick):** algorithm rows only preview on the map; "Use this plan" under them makes it the plan (and turns the plan on),
   leaving the pane without it goes back to the one in use (`planTool` in App). Radio dots, a prompt, and naming the pick on the route panel

@@ -25,8 +25,11 @@ import RoutePanel, { type GraphStatus, type PlanInfo, type StopsInfo } from "./R
 import StreetViewPanel from "./StreetViewPanel";
 import About from "./About";
 import Term from "./Term";
+import { count, useStayCount } from "./stats";
 import Explainer, { EXPLAIN, EXPLAIN_MI, EXPLAIN_TOOL, explainSteps, type ExplainStep, type ExStep, type Playing } from "./Explainer";
 import "./App.css";
+
+const CARD_COUNT: Record<ExplainStep, string> = { extend: "Grow", fix: "Fix", link: "Link" }; // in the usage counts (stats.ts)
 
 type Snap = "peek" | "half" | "full"; // phone bottom-sheet stops
 type Pane = "main" | "about" | "network"; // the card's views: the ride, ⓘ and how the plan is picked
@@ -296,6 +299,10 @@ export default function App() {
     return out;
   }, [data, graph, view, showNetwork]);
   const routes = mask ? planned : today;
+  useStayCount();
+  useEffect(() => {
+    if (routes) count("plotted a ride");
+  }, [routes]);
   // How far today's route strays from the planned one: the dashed line only shows where it does
   const todayOff = useMemo(() => {
     const R = planned?.byProfile[profile], T = today?.byProfile[profile];
@@ -452,6 +459,9 @@ export default function App() {
     };
   };
   useStreetViewPeg(map, photo, pegSnap, setPhoto);
+  useEffect(() => {
+    if (photo) count("used the Street View person");
+  }, [photo]);
 
   // Empty-map clicks drop pins, until there are two; then, with an empty stop row open, the stop.
   // Street View is only through the person. On a touch screen, a long press with a ride adds a stop.
@@ -546,6 +556,7 @@ export default function App() {
     const steps = explainSteps(card, data);
     const s = steps[i];
     if (!s) return;
+    if (i === steps.length - 1) count(`finished ${CARD_COUNT[card]} card`);
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
     clearTimeout(exDone.current);
@@ -626,6 +637,7 @@ export default function App() {
   const explain = (tool: ToolId) => {
     const step = EXPLAIN[tool];
     if (!step) return;
+    count(`opened ${CARD_COUNT[step]} card`);
     if (phone) setSnap("half");
     beforeExplain.current = view;
     goExplain(step, 0, true);
@@ -773,7 +785,9 @@ export default function App() {
   };
   // ⓘ and the network icon close an open explainer too: the network icon goes back to the algorithms it came from
   const togglePane = (p: Pane) => {
-    setPane(pane === p && explaining === null ? "main" : p);
+    const closing = pane === p && explaining === null;
+    if (!closing) count(p === "about" ? "opened info" : "opened algorithms");
+    setPane(closing ? "main" : p);
     if (explaining !== null) closeExplain();
   };
 
@@ -843,6 +857,7 @@ export default function App() {
                   explain={explain}
                   inUse={view.tool === planTool}
                   use={() => {
+                    count(`used ${CARD_COUNT[EXPLAIN[view.tool]!]} plan`);
                     setPlanTool(view.tool);
                     setPlanOn(true);
                   }}
