@@ -1,5 +1,4 @@
-import type { ReactNode } from "react";
-import type { LinkProps, NetworkData, ToolId } from "./types";
+import type { NetworkData, ToolId } from "./types";
 import { M_PER_MI, TOOLS, toolLength, toolName } from "./style";
 import { featureKey, toolFeatures, type NetworkView, type Pick } from "./networkLayers";
 import { EXPLAIN, PAPERS } from "./Explainer";
@@ -32,17 +31,6 @@ export function growMax(data: NetworkData, view: NetworkView) {
   return all.length ? Math.ceil((2 * (all[all.length - 1] as { length_cumulative: number }).length_cumulative) / M_PER_MI) / 2 : 70;
 }
 
-/** Where a method's picks go wrong on Boulder. */
-function fallsShort(data: NetworkData, tool: ToolId): ReactNode {
-  if (tool === "fix")
-    return "It only upgrades streets cars can drive, so it never suggests a new crossing, like the tunnel under Broadway north of Table Mesa. Its simulated rides also start anywhere, not where people actually ride from.";
-  if (tool === "link") {
-    const f = toolFeatures(data, "authors", "link") as LinkProps[];
-    return `It joins pieces by distance, not by the trips a link would serve. ${f.filter((q) => q.link_length < 10).length} of its ${f.length} links are under 33 ft, which can be a seam in the map rather than a gap on the ground.`;
-  }
-  return "Every point counts the same, so a trip between two quiet corners of town weighs as much as a trip to CU. Placing the points where people go, like campus, Pearl Street and schools, would aim it at real trips.";
-}
-
 /**
  * The network pane (header's network icon): how the green paths get picked. Built like the route panel: the same
  * switch, one row per method with its headline number, then a table about the picked one. The whole plan is on
@@ -61,26 +49,30 @@ export default function NetworkPanel({ data, view, setView, stats, selected, onP
         {TOOL_ORDER.filter((t) => data.tools[view.version][t]).map((t) => {
           const on = t === tool, s = stats[t];
           return (
-            <button key={t} role="radio" aria-checked={on} className={`bbn-pick-row${on ? " on" : ""}`}
-              onClick={() => !on && setView({ ...view, tool: t })}>
-              <span className="bbn-pick-head">
-                <span className="bbn-pick-label">{TOOLS[t].label}</span>
-                {s && s.share !== null && (
-                  <span className="bbn-pick-net" title="Share of the protected paths that join up into one network">
-                    <b className="bbn-up">{Math.round(100 * s.share)}%</b> connected
-                  </span>
-                )}
-              </span>
-              <span className="bbn-pick-desc">{s && `${Math.round(s.mi)} mi, `}{TOOLS[t].desc}</span>
-            </button>
+            <div key={t} className="bbn-pick-item">
+              <button role="radio" aria-checked={on} className={`bbn-pick-row${on ? " on" : ""}`}
+                onClick={() => !on && setView({ ...view, tool: t })}>
+                <span className="bbn-pick-head">
+                  <span className="bbn-pick-label">{TOOLS[t].label}</span>
+                  {s && s.share !== null && (
+                    <span className="bbn-pick-net" title="Share of the protected paths that join up into one network">
+                      <b className="bbn-up">{Math.round(100 * s.share)}%</b> connected
+                    </span>
+                  )}
+                </span>
+                <span className="bbn-pick-desc">{s && `${Math.round(s.mi)} mi, `}{TOOLS[t].desc}</span>
+              </button>
+              {/* In every row, over its corner (a button can't hold a button): each method has its own card, and
+                  watching one doesn't pick it */}
+              {EXPLAIN[t] && (
+                <button className="bbn-link bbn-how" onClick={() => explain(t)} aria-label={`How it works: ${TOOLS[t].label}`}>
+                  ▶ How it works
+                </button>
+              )}
+            </div>
           );
         })}
       </div>
-      {ex && (
-        <button className="bbn-link bbn-watch" onClick={() => explain(tool)} aria-label={`Watch how ${TOOLS[tool].label.toLowerCase()} works`}>
-          ▶ Watch how it works
-        </button>
-      )}
 
       <table className="bbn-split bbn-picks">
         <thead>
@@ -118,11 +110,6 @@ export default function NetworkPanel({ data, view, setView, stats, selected, onP
         </tbody>
       </table>
 
-      <details className="bbn-short" key={tool}>
-        <summary>Where it falls short</summary>
-        <p>{fallsShort(data, tool)}</p>
-        <p>Like the other two, it counts only protected paths, though painted lanes and quiet streets help too.</p>
-      </details>
       {paper && (
         <p className="bbn-muted bbn-small bbn-cite">
           {paper.tool}, based on{" "}

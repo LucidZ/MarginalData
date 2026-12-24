@@ -1,7 +1,7 @@
 // "How it works" cards, one per method, opened from the network pane or the map key's ⓘ. Each is a short stepper:
 // a title, a sentence or two and one map stage per step (Next plays it, Back and the dots jump). App.tsx sets the
-// map from explainSteps(), this renders the card. Every card ends on the method's ranking: what it counts, then its
-// first pick. Sources and shortcomings are in the network pane.
+// map from explainSteps(), this renders the card. Every card runs from what the method counts, to its
+// first pick, to where it falls short on Boulder. Sources are in the network pane.
 import { useEffect, type ReactNode } from "react";
 import { DEFAULT_VERSION, type FixProps, type GrowProps, type LinkProps, type NetworkData, type ToolId } from "./types";
 import { toolFeatures, type FixStage, type SeedStage } from "./networkLayers";
@@ -38,6 +38,7 @@ export function explainSteps(card: ExplainStep): ExStep[] {
         { ...S, id: "trips", seed: 2, mi: 0 },
         { ...S, id: "build", seed: 2, play: { ms: 2400 } },
         { ...S, id: "first", seed: 2, at: 1 },
+        { ...S, id: "short", seed: 1 }, // even lines again: every point counts the same
       ];
     case "fix":
       return [
@@ -45,6 +46,7 @@ export function explainSteps(card: ExplainStep): ExStep[] {
         { ...S, id: "gaps", fix: 2, n: 0 },
         { ...S, id: "picks", fix: 2, play: { ms: 2400 } },
         { ...S, id: "first", fix: 3, at: 1 },
+        { ...S, id: "short", fix: 3 },
       ];
     case "link":
       // Connections slow at first: the early ones join the most path
@@ -52,6 +54,7 @@ export function explainSteps(card: ExplainStep): ExStep[] {
         { ...S, id: "pieces", n: 0 },
         { ...S, id: "first", n: 1, at: 1 },
         { ...S, id: "repeat", play: { ms: 4000, ease: (x) => x * x } },
+        { ...S, id: "short" },
       ];
   }
 }
@@ -92,6 +95,7 @@ export const PAPERS: Record<ExplainStep, Paper> = {
   },
 };
 
+const SHORT = "Where it falls short";
 type StepText = { title: string; body: ReactNode };
 
 /** The words for one step. `n`: Link's connections drawn so far (null = all). */
@@ -117,6 +121,10 @@ function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number |
         title: "Its first pick",
         body: p && `${toolName(p)}, ${fmtLen(p.length)} of new path. ${p.trips} of the ${trips} trips use it, more than any other link.`,
       },
+      short: {
+        title: SHORT,
+        body: "Every point counts the same, so a trip between two quiet corners of town weighs as much as a trip to CU. Points at campus, Pearl Street and schools would aim it at real trips.",
+      },
     } as Record<string, StepText>)[sid];
   }
   if (card === "fix") {
@@ -132,6 +140,10 @@ function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number |
         body: `It simulates short rides from 300 random spots and counts how many run along each gap. The ${f.length} busiest are its picks, in green.`,
       },
       first: { title: "Its first pick", body: g && `${toolName(g)}, a ${fmtLen(g.length)} gap between two protected paths, carries the most of those rides.` },
+      short: {
+        title: SHORT,
+        body: "It only upgrades streets cars can drive, so it never suggests a new crossing, like the tunnel under Broadway. Its rides also start anywhere, not where people really ride from.",
+      },
     } as Record<string, StepText>)[sid];
   }
   const f = feats as LinkProps[], p = f[0], base = data.link_base;
@@ -168,6 +180,10 @@ function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number |
         </>
       ),
     },
+    short: {
+      title: SHORT,
+      body: `It goes by distance, not by the trips a link would serve. ${f.filter((q) => q.link_length < 10).length} of its ${f.length} links are under 33 ft, which can be a seam in the map rather than a gap on the ground.`,
+    },
   } as Record<string, StepText>)[sid];
 }
 
@@ -201,7 +217,7 @@ export default function Explainer({ id, step, steps, go, n, close, data }: Props
   return (
     <section className="bbn-tour" aria-label="How it works">
       <div className="bbn-tour-head">
-        <span className="bbn-muted bbn-small">{TOOLS[EXPLAIN_TOOL[id]].label}</span>
+        <span className="bbn-muted bbn-small">How it works: {TOOLS[EXPLAIN_TOOL[id]].label}</span>
         <button className="bbn-link bbn-small" onClick={close}>Close</button>
       </div>
       {/* A fixed height, so Back and Next stay put from step to step */}

@@ -14,7 +14,7 @@ export default function About() {
       <p>To send your ride another way, drag its line, or long-press the map on a phone.</p>
       <p>Drag the person at the bottom right onto a street to see it in Street View.</p>
       <h2>The numbers</h2>
-      <p><b>Connected</b> is the share of protected paths that join into one network.</p>
+      <p><b>Connected</b> is the share of protected paths that join into one network. Painted lanes don't count.</p>
       <p><b>Riding time</b> assumes {SPEED_MPH} mph, plus time lost at stops, signals and turns.</p>
       <p className="bbn-muted bbn-small">Your searches and routes stay in your browser.</p>
     </div>

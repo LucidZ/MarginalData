@@ -17,7 +17,7 @@ const check = (ok, what) => {
   if (!ok) failed++;
 };
 const flat = (s) => s.replace(/\s+/g, " ").trim();
-const METHODS = { grow: ["Grow from what's there", 4], fix: ["Close the gaps", 4], link: ["Connect the pieces", 3] };
+const METHODS = { grow: ["Grow from what's there", 5], fix: ["Close the gaps", 5], link: ["Connect the pieces", 4] };
 
 async function run(tag, viewport, m) {
   const [name, steps] = METHODS[m], id = `${tag} ${m}`;
@@ -38,10 +38,19 @@ async function run(tag, viewport, m) {
     const trips = (await page.locator(".bbn-picks tbody td:nth-child(2)").allInnerTexts()).map(Number);
     check(trips[0] > 0 && trips.every((n, i) => !i || n <= trips[i - 1]), `${id}: trips fall in rank order (${trips.join(" ")})`);
   }
-  await page.locator(".bbn-short summary").click();
-  check((await page.locator(".bbn-short p").first().innerText()).length > 40, `${id}: "Where it falls short" opens`);
 
-  await page.getByRole("button", { name: /^Watch how/ }).click();
+  // Each row has its own card. Watch it with another method picked: that must not change the plan
+  check(await page.locator(".bbn-how").count() === 3, `${id}: every method has its own "How it works"`);
+  const fits = await page.locator(".bbn-pick-item").evaluateAll((els) => els.every((e) => {
+    const r = document.createRange();
+    r.selectNodeContents(e.querySelector(".bbn-pick-desc"));
+    return r.getBoundingClientRect().right <= e.querySelector(".bbn-how").getBoundingClientRect().left;
+  }));
+  check(fits, `${id}: the link clears the row's text`);
+  const other = METHODS[m === "grow" ? "fix" : "grow"][0];
+  await page.getByRole("radio", { name: other }).click();
+  await page.getByRole("button", { name: `How it works: ${name}` }).click();
+  check(flat(await page.locator(".bbn-tour-head").innerText()).includes(name), `${id}: the card names its method`);
   await page.waitForTimeout(500);
   const next = page.getByRole("button", { name: "Next", exact: true }), back = page.getByRole("button", { name: "Back", exact: true });
   const navY = async () => Math.round((await back.boundingBox()).y);
@@ -49,11 +58,12 @@ async function run(tag, viewport, m) {
   const ys = [];
   for (let i = 1; i <= steps; i++) {
     if (i > 1) await next.click();
-    await page.waitForTimeout(i === 1 ? 1500 : m === "link" ? 4600 : 2900);
+    await page.waitForTimeout(i === 1 ? 1500 : m === "link" && i === 3 ? 4600 : i === 3 ? 2900 : 1500);
     ys.push(await navY());
     console.log(`     ${id} ${await step()}: ${flat(await page.locator(".bbn-tour-step").innerText())}`);
     await page.screenshot({ path: `${out}/method-${tag}-${m}-${i}.png` });
   }
+  check(await page.locator(".bbn-tour h2").innerText() === "Where it falls short", `${id}: ends on where it falls short`);
   check(new Set(ys).size === 1, `${id}: Back/Next stay put (${ys.join(" ")})`);
   check(!(await next.count()) && await page.getByRole("button", { name: "Done", exact: true }).count() === 1, `${id}: the last step has Done`);
   await back.click();
@@ -66,7 +76,7 @@ async function run(tag, viewport, m) {
   if (m === "link") await page.keyboard.press("Escape");
   else await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.waitForTimeout(500);
-  check(await page.locator(".bbn-tour").count() === 0 && await picked() === name, `${id}: closing returns to the pane, same method`);
+  check(await page.locator(".bbn-tour").count() === 0 && await picked() === other, `${id}: closing returns to the pane, plan unchanged (${other})`);
   check(!errors.length, `${id}: no page errors ${errors.join(" | ")}`);
   await page.close();
 }

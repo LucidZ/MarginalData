@@ -1291,8 +1291,21 @@ b.bbn-green {
   color: var(--bbn-muted);
 }
 
-.bbn-watch {
-  margin: 2px 0 10px;
+.bbn-pick-item {
+  position: relative;
+}
+
+/* On the row's second line, at its right end; the padding is the tap target */
+.bbn-how {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.bbn-picks {
+  margin-top: 12px;
 }
 
 .bbn-picks th:first-child {
@@ -1324,21 +1337,6 @@ b.bbn-green {
 
 .bbn-picks tr.on .bbn-link {
   color: var(--bbn-ink);
-}
-
-.bbn-short {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--bbn-line);
-}
-
-.bbn-short summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.bbn-short p:first-of-type {
-  margin-top: 6px;
 }
 
 .bbn-panel .bbn-cite {

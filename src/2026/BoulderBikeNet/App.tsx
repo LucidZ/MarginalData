@@ -215,8 +215,8 @@ export default function App() {
   const [planOn, setPlanOn] = useState(true);
   const [explaining, setExplaining] = useState<ExplainStep | null>(null); // a method's "how it works" card
   const [exStep, setExStep] = useState(0); // the card's step
-  // An explainer returns to the panel as it was, on the method it explained
-  const beforeExplain = useRef<{ view: NetworkView; tool: ToolId } | null>(null);
+  // An explainer returns to the panel as it was: watching a method doesn't make it the plan
+  const beforeExplain = useRef<NetworkView | null>(null);
   const [seedStage, setSeedStage] = useState<SeedStage>(0); // Grow card: its points and mesh, then the mesh weighted by trips
   const [fixStage, setFixStage] = useState<FixStage>(0); // Fix card: contact points, then candidate gaps, then fade
   const [tourN, setTourN] = useState<number | null>(null); // Fix/Link cards: recommendations drawn so far (null = all)
@@ -571,10 +571,10 @@ export default function App() {
     const step = EXPLAIN[tool];
     if (!step) return;
     if (phone) setSnap("half");
-    beforeExplain.current = { view, tool };
+    beforeExplain.current = view;
     goExplain(step, 0, true);
   };
-  // Closing an explainer keeps the panel's settings and shows the method it explained
+  // Closing an explainer puts the plan back as it was
   const closeExplain = () => {
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
@@ -586,10 +586,7 @@ export default function App() {
     setSelected(null);
     const back = beforeExplain.current;
     beforeExplain.current = null;
-    if (back && data) {
-      const v = back.view;
-      setViewRaw(data.tools[v.version][back.tool] ? { ...v, tool: back.tool } : v);
-    }
+    if (back) setViewRaw(back);
     if (pins[0] || pins[1]) frame(pins[0], pins[1]);
     else fitCity();
   };
