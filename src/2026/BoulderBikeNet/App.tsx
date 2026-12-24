@@ -797,13 +797,14 @@ export default function App() {
               title="Back to your route" onClick={goRide}>
               <RouteIcon />
             </button>
-            <button className={`bbn-icon${pane === "about" ? " on" : ""}`} aria-label="About this map" aria-pressed={pane === "about"}
-              title="About this map" onClick={() => togglePane("about")}>
-              <InfoIcon />
-            </button>
+            {/* The two working views side by side; the page's own story last */}
             <button className={`bbn-icon${pane === "network" ? " on" : ""}`} aria-label="How the plan is picked" aria-pressed={pane === "network"}
               title="How the green paths are picked" onClick={() => togglePane("network")}>
               <NetworkIcon />
+            </button>
+            <button className={`bbn-icon${pane === "about" ? " on" : ""}`} aria-label="About this map" aria-pressed={pane === "about"}
+              title="About this map" onClick={() => togglePane("about")}>
+              <InfoIcon />
             </button>
           </div>
           {pane === "main" && explaining === null && !(pins[0] && pins[1]) && (

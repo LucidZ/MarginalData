@@ -629,7 +629,11 @@ Full record and remaining departures: `.claude/boulder-bikenet-assumptions-audit
   writes `trips` on each Grow link, a third item on each `mesh_covered` pair, and `mesh_trips` into network.json. All 107 kept links match the
   saved run; the busiest dropped link has 196. `export_site_data.py` calls `add_trips`, so run mesh_trips.py before a full export.
 - Link's stepper share (70% -> 100%) is LinkBikeNet's own and leaves out pieces no street reaches, so it differs from the page's % connected.
-- **ⓘ** cut from ~250 to ~90 words: class definitions live on their dotted terms, method limits in the network pane.
+- **ⓘ** cut from ~250 to ~90 words: class definitions live on their dotted terms, method limits in the network pane. **Replaced 2026-12-24, next line.**
+- **ⓘ is now Lucas's note, not a manual (2026-12-24):** why it exists, "all algorithms are wrong, but some are useful", not the City's plan, may have mistakes, map data's month,
+  `/about#contact` for feedback (Reddit link to add once the post exists). Icon moved to the far right: the two working views sit together. How-to text cut (hover tips and the
+  person button cover it; long-press on phones is no longer explained). **Connected** is defined under the algorithm rows, **Riding time** (10 mph + stops, signals, turns) on a
+  dotted term in the ride table (Lucas approved that one change to the route panel).
 - Non-default plan names: "BikeNetKit's plan (gaps)" / "(pieces)", without "With", so the number fits the switch row.
 - **Preview, then use (Lucas's pick):** algorithm rows only preview on the map; "Use this plan" under them makes it the plan (and turns the plan on),
   leaving the pane without it goes back to the one in use (`planTool` in App). Radio dots, a prompt, and naming the pick on the route panel

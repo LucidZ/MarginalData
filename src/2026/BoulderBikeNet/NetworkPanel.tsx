@@ -81,6 +81,7 @@ export default function NetworkPanel({ data, view, setView, stats, selected, onP
           );
         })}
       </div>
+      <p className="bbn-muted bbn-small"><b>Connected</b>: share of protected paths that join up.</p>
 
       {/* The rows only preview. One slot, same size either way, so nothing moves; aria-disabled keeps the focus */}
       <div className="bbn-use">

@@ -193,7 +193,15 @@ await page.screenshot({ path: `${out}/5-route-pins.png` });
 await page.getByRole("button", { name: "About this map" }).click();
 const about = (await page.locator(".bbn-about").innerText()).replace(/\s+/g, " ");
 console.log("about:", about.slice(0, 200));
-check(about.split(" ").length < 110 && about.includes("Connected") && about.includes("Riding time"), `About is short and defines the page's numbers (${about.split(" ").length} words)`);
+check(about.split(" ").length < 125 && about.includes("isn't the City's plan") && about.includes("There may be mistakes"), `About is short, and says whose plan this isn't (${about.split(" ").length} words)`);
+check((await page.locator(".bbn-title button").evaluateAll((b) => b.map((x) => x.getAttribute("aria-label")))).join() === "Back to your route,How the plan is picked,About this map", "ⓘ is the last icon");
+{
+  const [note] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name: "send me a note" }).click()]);
+  await note.locator("#contact").waitFor();
+  await note.waitForTimeout(500);
+  check(await note.locator("#contact").evaluate((h) => h.getBoundingClientRect().top < innerHeight - 200), "its note link opens the contact form, on screen, in a new tab");
+  await note.close();
+}
 await page.screenshot({ path: `${out}/5a-about.png` });
 await page.getByRole("button", { name: "Back to your route" }).click();
 

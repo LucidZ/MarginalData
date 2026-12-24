@@ -4,7 +4,7 @@ import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { type NetworkView } from "./networkLayers";
-import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, fmtLen, DEFAULT_TOOL, PLAN_NAME, planName, fmtMi, rideMin } from "./style";
+import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, fmtLen, DEFAULT_TOOL, PLAN_NAME, planName, fmtMi, rideMin, SPEED_MPH } from "./style";
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
 import SearchBox from "./SearchBox";
 import Term from "./Term";
@@ -117,7 +117,7 @@ function SplitTable({ R, T, P, on, classes }: {
           {cells((x) => `${fmtMi(x.m)} mi`)}
         </tr>
         <tr className="bbn-split-time">
-          <td>Riding time</td>
+          <td><Term def={{ text: `Assumes ${SPEED_MPH} mph, plus time lost at stops, signals and turns.` }}>Riding time</Term></td>
           {cells((x) => `${rideMin(x.sec)} min`)}
         </tr>
         {rows.map((k) => {

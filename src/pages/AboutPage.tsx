@@ -1,6 +1,11 @@
+import { useEffect } from "react";
 import ContactForm from "../components/ContactForm";
 
 export default function AboutPage() {
+  // /about#contact: the page renders after the browser has looked for the anchor
+  useEffect(() => {
+    if (window.location.hash === "#contact") document.getElementById("contact")?.scrollIntoView();
+  }, []);
   return (
     <div className="page-content">
       <h1>About</h1>
@@ -54,7 +59,7 @@ export default function AboutPage() {
         .
       </p>
 
-      <h2>Contact</h2>
+      <h2 id="contact">Contact</h2>
       <ContactForm />
     </div>
   );
