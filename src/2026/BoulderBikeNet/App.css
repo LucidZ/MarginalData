@@ -425,10 +425,48 @@ html.bbn-shell .site-footer {
   }
 }
 
-.bbn-split-note td {
+/* A term with a definition behind it (Term): dotted underline, not an ⓘ */
+.bbn-term {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--bbn-muted);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.bbn-term:hover,
+.bbn-term[aria-expanded="true"] {
+  text-decoration-color: currentColor;
+}
+
+.bbn-term-pop {
+  position: fixed;
+  z-index: 5000;
+  max-width: 240px;
+  padding: 7px 10px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
   font-size: 12px;
+  font-weight: normal;
+  line-height: 1.4;
+  white-space: normal;
+  color: #222;
+}
+
+.bbn-term-pop figure {
+  margin: -1px -4px 6px;
+}
+
+.bbn-term-pop img {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+}
+
+.bbn-term-pop figcaption {
+  font-size: 10px;
   color: var(--bbn-muted);
-  padding: 0 0 6px 20px;
+  margin-top: 2px;
 }
 
 .bbn-info {

@@ -20,6 +20,23 @@ export const CLASS_LABEL: Record<BikeClass, string> = {
   dismount: "Walk your bike (no riding)",
 };
 
+/** What a class means, one sentence, behind its dotted underline (Term) in the ride table and the map key:
+ *  one source so both say the same thing. Only classes whose name doesn't explain itself. img: an optional
+ *  photo of one (free-licensed, credited). */
+export interface ClassDef {
+  text: string;
+  img?: { src: string; alt: string; credit: string };
+}
+export const CLASS_DEF: Partial<Record<BikeClass, ClassDef>> = {
+  protected: { text: "A bike path or track kept apart from cars by a curb, posts or open ground." },
+  "shared path/sidewalk": {
+    text: "BikeNetKit counts these as protected, but they're shared with people on foot and cross driveways and crosswalks, so expect to slow down.",
+  },
+  painted: { text: "A lane on the road marked off for bikes with paint only, right next to moving cars." },
+  "path/sidewalk (untagged)": { text: "OpenStreetMap doesn't say whether bikes are allowed here." },
+  dismount: { text: "Dismount zones and no-bikes paths: walk your bike there." },
+};
+
 // One color for every recommendation method: distinct from protected blue, painted amber,
 // and crash magenta. Lightness ladder: protected blue (dark) < green (mid) < painted amber (light).
 export const REC_COLOR = "#16a34a";

@@ -19,12 +19,13 @@ import {
 } from "./networkLayers";
 import { usePins, useRouteLayers, useVias, type Slots, type ViaEdit } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
-import { CLASS_COLOR, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
+import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
 import NetworkPanel, { growMax } from "./NetworkPanel";
 import RoutePanel, { type GraphStatus, type PlanInfo, type StopsInfo } from "./RoutePanel";
 import StreetViewPanel from "./StreetViewPanel";
 import Notes, { type NoteId } from "./Notes";
 import About from "./About";
+import Term from "./Term";
 import Explainer, { EXPLAIN, EXPLAIN_MI, EXPLAIN_TOOL, explainSteps, type ExplainStep } from "./Explainer";
 import "./App.css";
 
@@ -658,17 +659,17 @@ export default function App() {
       <label className="bbn-check">
         <input type="checkbox" checked={view.layers.protected} onChange={(e) => setLayer("protected", e.target.checked)} />
         <i className="bbn-sw" style={{ background: CLASS_COLOR.protected }} />
-        Protected paths today
+        <span><Term def={CLASS_DEF.protected!}>Protected paths</Term> today</span>
       </label>
       {/* BikeNetKit counts these as protected too; the lighter shade says they're shared with people walking */}
       <div className={`bbn-check bbn-maplegend-sub${view.layers.protected ? "" : " off"}`}>
         <i className="bbn-sw" style={{ background: CLASS_COLOR["shared path/sidewalk"] }} />
-        <span>{CLASS_LABEL["shared path/sidewalk"]}</span>
+        <span><Term def={CLASS_DEF["shared path/sidewalk"]!}>{CLASS_LABEL["shared path/sidewalk"]}</Term></span>
       </div>
       <label className="bbn-check">
         <input type="checkbox" checked={view.layers.painted} onChange={(e) => setLayer("painted", e.target.checked)} />
         <i className="bbn-sw bbn-sw-thin" style={{ background: CLASS_COLOR.painted }} />
-        Painted bike lanes
+        <Term def={CLASS_DEF.painted!}>Painted bike lanes</Term>
       </label>
       <label className="bbn-check">
         <input type="checkbox" checked={view.layers.crashes} onChange={(e) => setLayer("crashes", e.target.checked)} />

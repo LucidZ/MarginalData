@@ -4,9 +4,10 @@ import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { type NetworkView } from "./networkLayers";
-import { CLASS_COLOR, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, fmtLen, planName, fmtMi, rideMin } from "./style";
+import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, fmtLen, planName, fmtMi, rideMin } from "./style";
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
 import SearchBox from "./SearchBox";
+import Term from "./Term";
 
 export type GraphStatus = "loading" | "error" | "ready";
 
@@ -76,21 +77,12 @@ function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] }) {
     </span>
   );
 }
-/** Small print behind a row's ⓘ: only the classes that need explaining. */
-const NOTE: Partial<Record<BikeClass, string>> = {
-  "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot and cross driveways and crosswalks, so expect to slow down.",
-  "path/sidewalk (untagged)":
-    "OpenStreetMap doesn't say whether bikes are allowed here.",
-  dismount: "Dismount zones and no-bikes paths: walk your bike there.",
-};
-
 /** The ride's distance, time and split by class, in the bar's order (new protected links right after
  *  protected). Once the plan is loaded, always today and the plan side by side; the network picked in the
  *  switch above is the bold column. The switch is the only control: the columns don't pick. */
 function SplitTable({ R, T, P, on, classes }: {
   R: RouteResult; T?: RouteResult; P?: RouteResult; on: boolean; classes: BikeClass[];
 }) {
-  const [open, setOpen] = useState<BikeClass | null>(null);
   const share = (x: RouteResult, key: BikeClass | "new") =>
     key === "new" ? x.planned : key === "protected" ? x.by.protected - x.planned : x.by[key];
   const keys = classes.flatMap((c) => (c === "protected" ? ["protected", "new"] : [c]) as (BikeClass | "new")[]);
@@ -129,25 +121,17 @@ function SplitTable({ R, T, P, on, classes }: {
           {cells((x) => `${rideMin(x.sec)} min`)}
         </tr>
         {rows.map((k) => {
-          const note = k !== "new" ? NOTE[k] : undefined;
+          const def = k !== "new" ? CLASS_DEF[k] : undefined;
           const label = k === "new" ? "New protected link" : CLASS_LABEL[k];
-          const cut = label.lastIndexOf(" ") + 1;
-          return [
+          const len = share(S, k);
+          return (
             <tr key={k}>
               <td>
                 <div className="bbn-split-label">
                   <i className="bbn-sw" style={{ background: k === "new" ? REC_COLOR : CLASS_COLOR[k] }} />
                   <span>
-                    {note ? (
-                      <>
-                        {/* The last word and the ⓘ wrap together, so the ⓘ never sits on a line alone */}
-                        {label.slice(0, cut)}
-                        <span className="bbn-nowrap">
-                          {label.slice(cut)}
-                          <button className="bbn-info" aria-expanded={open === k} aria-label="What this means"
-                            onClick={() => setOpen(open === k ? null : (k as BikeClass))}>ⓘ</button>
-                        </span>
-                      </>
+                    {def ? (
+                      <Term def={def} lead={len >= 50 && <>{fmtLen(len)} on this ride. </>}>{label}</Term>
                     ) : label}
                   </span>
                 </div>
@@ -156,18 +140,8 @@ function SplitTable({ R, T, P, on, classes }: {
                 const m = share(x, k);
                 return m >= 0.005 * x.m ? pct(m, x.m) : "–";
               })}
-            </tr>,
-            open === k && note && (
-              // The note sits under the label only, beside the two number columns
-              <tr key={`${k}-note`} className="bbn-split-note">
-                <td colSpan={two ? 1 : 2}>
-                  {share(S, k) >= 50 && <>{fmtLen(share(S, k))} on this ride. </>}
-                  {note}
-                </td>
-                {two && cells(() => null)}
-              </tr>
-            ),
-          ];
+            </tr>
+          );
         })}
       </tbody>
     </table>
