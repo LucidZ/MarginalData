@@ -16,7 +16,8 @@ import {
   type NetworkView,
   type Pick,
 } from "./networkLayers";
-import { FIRST_MS, useGrowLayer, type GrowFx, type SeedStage } from "./growLayer";
+import { glide } from "./glide";
+import { useGrowLayer, type GrowFx, type SeedStage } from "./growLayer";
 import { usePins, useRouteLayers, useVias, type Slots, type ViaEdit } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
 import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, M_PER_MI, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
@@ -82,7 +83,7 @@ const INITIAL_VIEW: NetworkView = {
   layers: { protected: true, painted: false, crashes: false },
 };
 
-const HOLD_MS = 2000; // a Grow step's map holds still this long, so reading and watching don't compete
+const HOLD_MS = 2000; // a Grow step's map holds still this long once it's framed, so reading and watching don't compete
 const LOW_MI = 5; // turning the plan on below this goes back to the default miles (switchPlan)
 
 export default function App() {
@@ -167,7 +168,6 @@ export default function App() {
   const [pane, setPane] = useState<Pane>("main");
   // The network pane draws the whole plan, interactive (rank badges, tooltips, clicks select)
   const showNetwork = pane === "network";
-  const togglePane = (p: Pane) => setPane((cur) => (cur === p ? "main" : p));
   // The page opens on the plan, drawn at the default miles (no grow-in on load)
   const [view, setViewRaw] = useState<NetworkView>(INITIAL_VIEW);
   const [selected, setSelected] = useState<number | null>(null); // geometry index of the highlighted rec
@@ -232,7 +232,6 @@ export default function App() {
   const [seedStage, setSeedStage] = useState<SeedStage>(0); // Grow card: its points and mesh, then the mesh weighted by trips
   const [growFx, setGrowFx] = useState<GrowFx | null>(null); // Grow card: what's moving on them
   const [playing, setPlaying] = useState<Playing | null>(null); // Grow card: where the step's animation is, for its replay ring
-  const [faint, setFaint] = useState(false); // Grow card: today's paths step back
   const [fixStage, setFixStage] = useState<FixStage>(0); // Fix card: contact points, then candidate gaps, then fade
   const [tourN, setTourN] = useState<number | null>(null); // Fix/Link cards: recommendations drawn so far (null = all)
   useEffect(() => {
@@ -353,7 +352,7 @@ export default function App() {
   const glance = routeShown && !showNetwork;
   // Flipping Today -> plan grows the plan in from 0 (drawing only: routing and the numbers use view.mi)
   const shownView = growMi === null ? view : { ...view, mi: growMi };
-  useNetworkLayers(map, data, shownView, selected, true, select, glance && !planOn ? 0 : tourN, glance, glance && !!(pins[0] && pins[1]), faint);
+  useNetworkLayers(map, data, shownView, selected, true, select, glance && !planOn ? 0 : tourN, glance, glance && !!(pins[0] && pins[1]), explaining === "extend");
   useGrowLayer(map, data, seedStage, view.mi, growFx);
   useFixLayer(map, data, fixStage);
   useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
@@ -528,9 +527,16 @@ export default function App() {
   const exTimer = useRef(0);
   const exDone = useRef(0);
   // Core of town (the city boundary also takes in outlying open space and the reservoir)
-  const fitCity = () => map?.fitBounds(L.latLngBounds([39.978, -105.285], [40.06, -105.212]), reveal());
+  const CITY = L.latLngBounds([39.978, -105.285], [40.06, -105.212]);
+  const fitCity = () => map?.fitBounds(CITY, reveal());
+  // Grow's card frames a step at a pace the eye can follow. Returns the ms it takes.
+  const glideToStep = (s: ExStep) => {
+    const p = s.at && data ? toolFeatures(data, DEFAULT_VERSION, "grow_existing")[s.at - 1] : null;
+    if (!map || !data) return 0;
+    return glide(map, p ? L.geoJSON(data.geoms[p.g]).getBounds() : CITY, { ...(p && { maxZoom: 17 }), ...reveal() });
+  };
   // Set a card's step on the map. Played (Next, or opening the card): start from the previous step's end and animate
-  // its miles or picks up to this one's, after a pause if the step has a length (`ms`, Grow). Otherwise (Back, reduced
+  // its miles or picks up to this one's. A step with a length (`ms`, Grow) first frames the map, then pauses. Otherwise (Back, reduced
   // motion) land on the step's end.
   const goExplain = (card: ExplainStep, i: number, play: boolean, replay = false) => {
     if (!data) return;
@@ -555,27 +561,26 @@ export default function App() {
       setPlaying(s.ms && !reducedMotion() ? "done" : null);
       return showStep(card, s, prev, played);
     }
-    // Hold on the previous step's end while the reader starts on the text (a replay only takes a beat), then play
+    // Move the map to where the step plays, still on the previous step's end, and hold there while the reader starts on
+    // the text. Then play. A replay is already there and only takes a beat.
     setPlaying("wait");
     setSeedStage(prev?.seed ?? 0);
     setGrowFx(null);
-    setFaint(!!(prev ?? s).faint);
     setViewRaw((v) => ({ ...v, mi: (prev ?? s).mi }));
     setTourN((prev ?? s).n);
-    if (!prev || replay) fitCity();
+    const moving = glideToStep(s);
     exTimer.current = window.setTimeout(() => {
       setPlaying("play");
       exDone.current = window.setTimeout(() => setPlaying("done"), s.ms);
       showNow.current(card, s, prev, true); // the latest one: opening a card moves the phone's sheet, and framing follows it
-    }, replay ? 500 : HOLD_MS);
+    }, moving + (replay ? 500 : HOLD_MS));
   };
   const showStep = (card: ExplainStep, s: ExStep, prev: ExStep | undefined, played: boolean) => {
     if (!data) return;
     const tool = EXPLAIN_TOOL[card];
     setSeedStage(s.seed);
     setFixStage(s.fix);
-    setFaint(!!s.faint);
-    setGrowFx(played ? (s.fx ?? null) : s.fx === "trips" && !reducedMotion() ? "trickle" : null);
+    setGrowFx((played && s.fx) || null);
     const total = toolFeatures(data, DEFAULT_VERSION, tool).length;
     const setEnd = () => {
       setViewRaw((v) => (v.mi === s.mi ? v : { ...v, mi: s.mi }));
@@ -584,25 +589,20 @@ export default function App() {
     if (s.at) {
       const p = toolFeatures(data, DEFAULT_VERSION, tool)[s.at - 1];
       if (p && prev && played && s.fx === "first") {
-        // On the whole town the busiest line turns green, then it bends onto its streets as the map zooms in
-        fitCity();
-        setTourN(0);
-        setViewRaw((v) => ({ ...v, mi: prev.mi }));
+        // The busiest line turns green and bends onto its streets, then the plan's own drawing of it takes over
         exTimer.current = window.setTimeout(() => {
-          fitPick(p);
-          exTimer.current = window.setTimeout(() => {
-            setEnd();
-            setGrowFx(null);
-          }, FIRST_MS.bend);
-        }, FIRST_MS.turn);
+          setEnd();
+          setGrowFx(null);
+        }, s.ms);
         return;
       }
       setEnd();
-      if (p && s.fx === "first") fitPick(p); // the only pick drawn: no highlight needed
+      if (card === "extend") glideToStep(s); // the only pick drawn: no highlight needed
       else if (p) pick({ tool, p, rank: s.at });
       return;
     }
-    fitCity();
+    if (card === "extend") glideToStep(s);
+    else fitCity();
     if (!played || !s.play || !prev) return setEnd();
     // Count from the previous step's end up to this one's, over ms (ease: share of the way by share of time)
     const { ms, ease = (x: number) => x } = s.play;
@@ -642,7 +642,6 @@ export default function App() {
     clearTimeout(exDone.current);
     setExplaining(null);
     setPlaying(null);
-    setFaint(false);
     setSeedStage(0);
     setGrowFx(null);
     setFixStage(0);
@@ -775,6 +774,11 @@ export default function App() {
   const atRide = pane === "main" && explaining === null;
   const goRide = () => {
     setPane("main");
+    if (explaining !== null) closeExplain();
+  };
+  // ⓘ and the network icon close an open explainer too: the network icon goes back to the algorithms it came from
+  const togglePane = (p: Pane) => {
+    setPane(pane === p && explaining === null ? "main" : p);
     if (explaining !== null) closeExplain();
   };
 

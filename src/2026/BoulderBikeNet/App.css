@@ -1180,10 +1180,9 @@ b.bbn-green {
   margin-top: 8px;
 }
 
-.bbn-tour-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+.bbn-tour-close {
+  display: block;
+  margin-bottom: 10px;
 }
 
 /* Room for the longest step (a title and four lines), so Back and Next never move under the pointer */
@@ -1192,41 +1191,24 @@ b.bbn-green {
 }
 
 .bbn-panel .bbn-tour h2 {
-  font-size: 15px;
-  margin: 0;
+  margin: 0 0 2px;
 }
 
-/* The replay button follows the title (clear of Close) without making its line taller */
-.bbn-tour-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0 4px; /* on the row, not the h2, so it still collapses into the text's margin */
-}
-
-.bbn-replay {
+/* The current step's dot, while its map moves or can be replayed (Explainer's ReplayRing) */
+.bbn-tour-dots .bbn-replay {
   position: relative;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  margin: -3px 0 -5px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
   color: var(--bbn-muted);
-  cursor: pointer;
 }
 
-/* A bigger target for thumbs, mostly sideways: Close is just above */
+/* Easier to hit, without crowding the dots beside it */
 .bbn-replay::after {
   content: "";
   position: absolute;
-  inset: -5px -10px -8px;
+  inset: -8px 0;
 }
 
-.bbn-replay.done,
-.bbn-replay:hover {
+.bbn-tour-dots .bbn-replay.done,
+.bbn-tour-dots .bbn-replay:hover {
   color: var(--bbn-ink);
 }
 

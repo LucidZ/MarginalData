@@ -52,7 +52,7 @@ async function run(tag, viewport, m) {
   const other = METHODS[m === "grow" ? "fix" : "grow"][0];
   await page.getByRole("radio", { name: other }).click();
   await page.getByRole("button", { name: `How it works: ${name}` }).click();
-  check(flat(await page.locator(".bbn-tour-head").innerText()).includes(name), `${id}: the card names its method`);
+  check(flat(await page.locator(".bbn-tour-close").innerText()).includes(name), `${id}: the card names its method`);
   await page.waitForTimeout(500);
   const next = page.getByRole("button", { name: "Next", exact: true }), back = page.getByRole("button", { name: "Back", exact: true });
   const navY = async () => Math.round((await back.boundingBox()).y);
@@ -67,6 +67,8 @@ async function run(tag, viewport, m) {
     await page.screenshot({ path: `${out}/method-${tag}-${m}-${i}.png` });
   }
   check(await page.locator(".bbn-tour h2").innerText() === "Potential shortcomings", `${id}: ends on its potential shortcomings`);
+  const sizes = await page.locator(".bbn-tour").evaluate((el) => [...new Set([...el.querySelectorAll("button, h2, p, p *")].filter((e) => e.textContent.trim()).map((e) => getComputedStyle(e).fontSize))]);
+  check(sizes.length === 1, `${id}: one text size under the panel's title (${sizes.join(" ")})`);
   check(new Set(ys).size === 1, `${id}: Back/Next stay put (${ys.join(" ")})`);
   check(await page.locator(".bbn-replay").count() === 0, `${id}: nothing to replay on the last step`);
   check(!(await next.count()) && await page.getByRole("button", { name: "Done", exact: true }).count() === 1, `${id}: the last step has Done`);
@@ -78,9 +80,17 @@ async function run(tag, viewport, m) {
   await page.keyboard.press("ArrowRight");
   check(await step() === `2 of ${steps}`, `${id}: arrow keys step`);
   if (m === "link") await page.keyboard.press("Escape");
-  else await page.getByRole("button", { name: "Close", exact: true }).click();
+  else if (m === "fix") await page.getByRole("button", { name: "How the plan is picked" }).click(); // the header icon
+  else await page.getByRole("button", { name: `Close ${name}` }).click();
   await page.waitForTimeout(500);
   check(await page.locator(".bbn-tour").count() === 0 && await picked() === other, `${id}: closing returns to the pane, plan unchanged (${other})`);
+  if (m === "fix") {
+    await page.getByRole("button", { name: `How it works: ${name}` }).click();
+    await page.getByRole("button", { name: "About this map" }).click();
+    check(await page.locator(".bbn-tour").count() === 0 && await page.getByRole("button", { name: "About this map" }).getAttribute("aria-pressed") === "true", `${id}: ⓘ closes the card and opens About`);
+    await page.getByRole("button", { name: "How the plan is picked" }).click();
+    check(await picked() === METHODS.grow[0], `${id}: the pane is back on the plan in use`);
+  }
   // Rows only preview: leaving without "Use this plan" goes back to Grow; with it, the pick stays
   if (m !== "grow") {
     const use = page.getByRole("button", { name: "Use this plan" }), route = page.getByRole("button", { name: "Back to your route" });

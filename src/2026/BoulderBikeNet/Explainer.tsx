@@ -21,8 +21,7 @@ export interface ExStep {
   id: string; // which text to show
   seed: SeedStage; // Grow: its points and mesh, then the mesh weighted by trips
   fx?: GrowFx; // Grow: what moves on it when the step is played
-  ms?: number; // Grow: how long the step moves for. It waits for the reader first and can be replayed
-  faint?: boolean; // today's paths step back, so the method's own drawing stands out
+  ms?: number; // Grow: how long the step moves for. It frames the map and waits for the reader first, and can be replayed
   fix: FixStage; // Fix: contact points, then candidate gaps, then fade
   mi: number; // Grow: build order shown
   n: number | null; // Fix/Link: recommendations drawn (null = all)
@@ -38,9 +37,9 @@ export function explainSteps(card: ExplainStep): ExStep[] {
   switch (card) {
     case "extend":
       return [
-        { ...S, id: "points", seed: 1, mi: 0, ms: LAND_MS, faint: true },
-        { ...S, id: "trips", seed: 2, mi: 0, fx: "trips", ms: TRIPS_MS, faint: true },
-        { ...S, id: "first", seed: 2, mi: FIRST_MI, fx: "first", ms: FIRST_MS.turn + FIRST_MS.bend, at: 1, faint: true },
+        { ...S, id: "points", seed: 1, mi: 0, ms: LAND_MS },
+        { ...S, id: "trips", seed: 2, mi: 0, fx: "trips", ms: TRIPS_MS },
+        { ...S, id: "first", seed: 2, mi: FIRST_MI, fx: "first", ms: FIRST_MS.turn + FIRST_MS.bend, at: 1 },
         { ...S, id: "build", seed: 2, ms: 5300, play: { ms: 5000, ease: (x) => x ** 1.7 } }, // slow at first, so the order shows
         { ...S, id: "short", seed: 2 },
       ];
@@ -194,24 +193,21 @@ function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number |
 /** Where a step's animation is: holding still while the reader starts on the text, moving, or over. */
 export type Playing = "wait" | "play" | "done";
 
-/** One small button that is both the animation's progress (its ring fills) and its replay. */
-function Replay({ playing, ms, replay }: { playing: Playing; ms: number; replay: () => void }) {
-  const label = playing === "wait" ? "Play now" : "Replay";
+/** The current step's dot when its map moves: the animation's progress (its ring fills) and its replay in one. */
+function ReplayRing({ playing, ms }: { playing: Playing; ms: number }) {
   return (
-    <button className={`bbn-replay ${playing}`} onClick={replay} aria-label={label} title={label}>
-      <svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">
-        <circle cx="14" cy="14" r="12" className="bbn-replay-track" />
-        {playing === "play" && <circle cx="14" cy="14" r="12" pathLength={1} className="bbn-replay-fill" style={{ animationDuration: `${ms}ms` }} />}
-        {playing === "wait" ? (
-          <path d="M11.5 9.3v9.4l7.2-4.7z" fill="currentColor" />
-        ) : (
-          <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M18.9 14a4.9 4.9 0 1 1-1.5-3.5" />
-            <path d="M18.6 8.1v2.9h-2.9" />
-          </g>
-        )}
-      </svg>
-    </button>
+    <svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">
+      <circle cx="14" cy="14" r="12" className="bbn-replay-track" />
+      {playing === "play" && <circle cx="14" cy="14" r="12" pathLength={1} className="bbn-replay-fill" style={{ animationDuration: `${ms}ms` }} />}
+      {playing === "wait" ? (
+        <path d="M11.5 9.3v9.4l7.2-4.7z" fill="currentColor" />
+      ) : (
+        <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18.9 14a4.9 4.9 0 1 1-1.5-3.5" />
+          <path d="M18.6 8.1v2.9h-2.9" />
+        </g>
+      )}
+    </svg>
   );
 }
 
@@ -243,31 +239,34 @@ export default function Explainer({ id, step, steps, go, playing, replay, n, clo
 
   const sid = steps[step]?.id ?? "";
   const text = stepText(id, sid, data, n);
+  const name = TOOLS[EXPLAIN_TOOL[id]].label;
 
   return (
     <section className="bbn-tour" aria-label="How it works">
-      <div className="bbn-tour-head">
-        <span className="bbn-muted bbn-small">How it works: {TOOLS[EXPLAIN_TOOL[id]].label}</span>
-        <button className="bbn-link bbn-small" onClick={close}>Close</button>
-      </div>
+      {/* Names the card and leaves it. The header's icons do too (App) */}
+      <button className="bbn-link bbn-tour-close" onClick={close} aria-label={`Close ${name}`} title="Back to the algorithms">
+        <span aria-hidden="true">‹</span> {name}
+      </button>
       {/* A fixed height, so Back and Next stay put from step to step */}
       <div className="bbn-tour-step" key={`${id}-${sid}`}>
-        <div className="bbn-tour-title">
-          <h2>{text?.title}</h2>
-          {playing && <Replay playing={playing} ms={steps[step]?.ms ?? 0} replay={replay} />}
-        </div>
+        <h2>{text?.title}</h2>
         <p>{text?.body}</p>
       </div>
       {/* Stuck to the bottom of the panel, so Back/Next stay in reach on a half-open phone sheet */}
       <div className="bbn-tour-nav">
         <button className="bbn-btn" onClick={() => go(step - 1)} disabled={step === 0}>Back</button>
         <span className="bbn-tour-dots">
-          {steps.map((s, i) => (
-            <button key={s.id} className={i === step ? "on" : undefined} aria-label={`Step ${i + 1}`} aria-current={i === step ? "step" : undefined}
-              onClick={() => i !== step && go(i)}>
-              <i />
-            </button>
-          ))}
+          {steps.map((s, i) => {
+            const on = i === step;
+            const label = !on || !playing ? `Step ${i + 1}` : playing === "wait" ? "Play now" : "Replay";
+            return (
+              <button key={s.id} className={on ? `on${playing ? ` bbn-replay ${playing}` : ""}` : undefined} aria-label={label}
+                title={on && playing ? label : undefined} aria-current={on ? "step" : undefined}
+                onClick={() => (!on ? go(i) : playing && replay())}>
+                {on && playing ? <ReplayRing playing={playing} ms={s.ms ?? 0} /> : <i />}
+              </button>
+            );
+          })}
         </span>
         <span className="bbn-tour-count" aria-live="polite">{step + 1} of {steps.length}</span>
         {last ? (

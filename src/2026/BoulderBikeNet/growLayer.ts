@@ -10,13 +10,13 @@ import { dotsFromCenter, fadeIn, inBudget, toolFeatures } from "./networkLayers"
 /** 1 = points + mesh, 2 = the mesh lines widen by the trips that use them (what Grow ranks by). */
 export type SeedStage = 0 | 1 | 2;
 /**
- * What moves on top of a stage. trips: all of them ride the mesh once, widening it as they go, then a trickle;
- * trickle: just that; first: the busiest line turns green and bends onto its streets.
+ * What moves on top of a stage. trips: all of them ride the mesh once, widening it as they go; first: the busiest
+ * line turns green and bends onto its streets.
  */
-export type GrowFx = "trips" | "trickle" | "first";
+export type GrowFx = "trips" | "first";
 /** ms the points take to land and link up, and all the trips to ride (the card's replay ring fills by these). */
 export const LAND_MS = 2400, TRIPS_MS = 8600;
-/** ms the first pick takes to turn green, then to bend onto its streets (App.tsx zooms in between). */
+/** ms the first pick takes to turn green, then to bend onto its streets. */
 export const FIRST_MS = { turn: 900, bend: 1200 };
 /** Miles that draw only the first pick (it's 0.7 mi long and a link shows once the budget reaches its start). */
 export const FIRST_MI = 0.5;
@@ -95,8 +95,8 @@ function allTrips(data: NetworkData, edges: Edge[]): Trip[] {
   return trips;
 }
 
-/** A canvas over the map, redrawn every frame until stopped. `at` = where a point is on it now. */
-function drawOver(map: L.Map, draw: (ctx: CanvasRenderingContext2D, at: (ll: L.LatLng) => L.Point, t: number) => void): () => void {
+/** A canvas over the map, redrawn every frame until stopped or `draw` says it's over (true). `at` = where a point is on it now. */
+function drawOver(map: L.Map, draw: (ctx: CanvasRenderingContext2D, at: (ll: L.LatLng) => L.Point, t: number) => boolean): () => void {
   const canvas = L.DomUtil.create("canvas", "bbn-trips", map.getContainer());
   const ctx = canvas.getContext("2d")!;
   // Blank while the map zooms: Leaflet scales its own layers with CSS then, and this one would sit still
@@ -113,25 +113,26 @@ function drawOver(map: L.Map, draw: (ctx: CanvasRenderingContext2D, at: (ll: L.L
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, x, y);
     ctx.globalAlpha = zooming ? 0 : 1;
-    draw(ctx, (ll) => map.latLngToContainerPoint(ll), Math.max(0, t - t0));
-    raf = requestAnimationFrame(tick);
+    if (draw(ctx, (ll) => map.latLngToContainerPoint(ll), Math.max(0, t - t0))) stop();
+    else raf = requestAnimationFrame(tick);
   };
-  raf = requestAnimationFrame(tick);
-  return () => {
+  const stop = () => {
     cancelAnimationFrame(raf);
     map.off("zoomstart", zoomOn).off("zoomend", zoomOff);
     canvas.remove();
   };
+  raf = requestAnimationFrame(tick);
+  return stop;
 }
 
-/** Dots riding the mesh. `all`: every trip once (one on its own, a few, then the rest, ~8 s), each line widening as
- * they cross it; then, or without `all` at once, a trickle that keeps going until the step is left. */
-function rideTrips(map: L.Map, data: NetworkData, edges: Edge[], all: boolean): () => void {
+/** Dots riding the mesh: every trip once (one on its own, a few, then the rest, ~8 s), each line widening as they
+ * cross it. Then the dots are gone and the lines stay as wide as they got. */
+function rideTrips(map: L.Map, data: NetworkData, edges: Edge[]): () => void {
   const trips = allTrips(data, edges);
   const most = Math.max(1, ...edges.map((e) => e.trips));
   const ids = Object.keys(data.seeds), lls = ids.map((id) => seedAt(data, id));
-  const MS_PER_M = 0.24, FEW = 6, TRICKLE_MS = 230;
-  const rides = !all ? [] : trips.map((trip, i) => {
+  const MS_PER_M = 0.24, FEW = 6;
+  let live = trips.map((trip, i) => {
     const rest = (i - FEW) / Math.max(1, trips.length - FEW);
     const pace = MS_PER_M * (i === 0 ? 1 : i < FEW ? 0.8 : 0.6);
     const start = i === 0 ? 400 : i < FEW ? 2300 + 180 * i : 3900 + 3400 * Math.sqrt(rest);
@@ -143,17 +144,9 @@ function rideTrips(map: L.Map, data: NetworkData, edges: Edge[], all: boolean): 
       crossed: 0, // edges counted so far
     };
   });
-  const over = all ? TRIPS_MS : 0;
   const count = edges.map(() => 0);
-  let settled = false, sent = 0;
-  let live: typeof rides = rides;
   return drawOver(map, (ctx, at, t) => {
     const xy = new Map(ids.map((id, i) => [id, at(lls[i])]));
-    if (t > over) {
-      // A trip every so often, for whoever was still reading the card
-      while (sent * TRICKLE_MS < t - over)
-        live.push({ trip: trips[(sent * 7) % trips.length], start: over + sent++ * TRICKLE_MS, pace: MS_PER_M, r: 3, crossed: Infinity });
-    }
     ctx.fillStyle = TRIP_COLOR;
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 1;
@@ -172,14 +165,14 @@ function rideTrips(map: L.Map, data: NetworkData, edges: Edge[], all: boolean): 
       if (q.r > 2.5) ctx.stroke();
       return true;
     });
-    if (settled) return;
     // Lines start even, thin out, then widen with every dot across them; they end on Grow's own counts
     const thin = MESH.weight + (THIN - MESH.weight) * Math.min(1, t / 400);
-    settled = t >= over;
+    const over = t >= TRIPS_MS;
     edges.forEach((e, i) => {
-      const weight = settled ? weightOf(e.trips, most) : thin + (WIDEST * count[i]) / most;
-      if (Math.abs(weight - (e.line.options.weight ?? 0)) > 0.02 || settled) e.line.setStyle({ weight });
+      const weight = over ? weightOf(e.trips, most) : thin + (WIDEST * count[i]) / most;
+      if (Math.abs(weight - (e.line.options.weight ?? 0)) > 0.02 || over) e.line.setStyle({ weight });
     });
+    return over;
   });
 }
 const weightOf = (trips: number, most: number) => THIN + (WIDEST * trips) / most;
@@ -261,7 +254,7 @@ export function useGrowLayer(map: L.Map | null, data: NetworkData | null, stage:
     if (!map || !data || !on) return;
     const most = Math.max(1, ...edges.current.map((e) => e.trips));
     if (fx !== "trips") for (const e of edges.current) e.line.setStyle({ weight: weighed ? weightOf(e.trips, most) : MESH.weight });
-    if (fx === "trips" || fx === "trickle") return rideTrips(map, data, edges.current, fx === "trips");
+    if (fx === "trips") return rideTrips(map, data, edges.current);
     const first = edges.current[0]; // Grow's own order
     if (fx !== "first" || !first?.p) return;
     const stop = bendFirst(map, data, first, weightOf(first.trips, most));
