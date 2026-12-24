@@ -1025,6 +1025,25 @@ b.bbn-green {
   pointer-events: auto;
 }
 
+/* Hover: the person tips over on its feet, ready to be picked up (as in Street View) */
+.bbn-peg-btn .bbn-peg-man,
+.bbn-peg-stand .bbn-peg-man {
+  transform-origin: 50% 92%; /* feet: y 22 of 24 */
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bbn-peg-btn:hover .bbn-peg-man,
+.bbn-peg-stand .bbn-peg-man:hover {
+  transform: rotate(-18deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bbn-peg-btn .bbn-peg-man,
+  .bbn-peg-stand .bbn-peg-man {
+    transition: none;
+  }
+}
+
 .bbn-peg-shadow {
   position: absolute;
   left: 22px;
