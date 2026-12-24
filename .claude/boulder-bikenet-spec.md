@@ -637,6 +637,9 @@ Full record and remaining departures: `.claude/boulder-bikenet-assumptions-audit
 - **Usage counts (2026-12-24, `stats.ts`):** Umami events, names only, each at most once per page load: plotted a ride; opened info / algorithms; opened / finished Grow, Fix, Link card
   (finished = reached its last step); used Grow / Fix / Link plan; used the Street View person; stayed 30 s / 2 min / 5 min (page in view). Never places or routes. They also give Umami a
   visit length: it measures first event to last, and this page is one page view. Test: `bikenet-stats-check.mjs`.
+- **Homepage card + link preview (2026-12-24):** BikeNet is in `routes.ts` (no longer unlisted). Still = `public/og/boulder-bike-net.jpg` (`PREVIEW_URL=<dev server> npm run og -- --only=/2026/BoulderBikeNet`),
+  hover video = `public/og/boulder-bike-net.mp4` (`node scripts/capture-bikenet.mjs <dev server> --card`): B dragged in a loop, the still is its first frame. Without `--card` it records
+  the whole page for sharing. Encoder: `scripts/frames-to-mp4.mjs` (Playwright's Chromium; no ffmpeg here). Set `date` in routes.ts to launch day.
 - Non-default plan names: "BikeNetKit's plan (gaps)" / "(pieces)", without "With", so the number fits the switch row.
 - **Preview, then use (Lucas's pick):** algorithm rows only preview on the map; "Use this plan" under them makes it the plan (and turns the plan on),
   leaving the pane without it goes back to the one in use (`planTool` in App). Radio dots, a prompt, and naming the pick on the route panel

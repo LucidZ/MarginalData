@@ -9,9 +9,6 @@ import Header from "./components/Header";
 import Footer from "./components/Footer";
 import { ROUTES } from "./routes";
 
-// Work in progress, deliberately not in ROUTES (every ROUTES entry lands on the homepage feed).
-const BoulderBikeNet = lazy(() => import("./2026/BoulderBikeNet"));
-
 // Unlisted: reachable by URL, kept out of ROUTES (and so out of the homepage
 // feed and static-page generation).
 const FlagScratchPad = lazy(() => import("./2026/FlagColors/ScratchPad"));
@@ -47,7 +44,6 @@ function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/about" element={<AboutPage />} />
-            <Route path="/2026/BoulderBikeNet" element={<BoulderBikeNet />} />
             <Route path="/2026/I70Crossfilter" element={<I70Crossfilter />} />
             <Route path="/2026/I70Traffic" element={<I70Traffic />} />
             <Route path="/2026/I70Widgets" element={<I70Widgets />} />

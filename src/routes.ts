@@ -287,4 +287,16 @@ export const ROUTES: RouteEntry[] = [
     date: "2026-11-09",
     note: "I-70 on a ski weekend seems to get worse every year, so I wanted to see what thirty years of hourly counts at the Eisenhower Tunnel actually say: more cars, or the same cars at different times?",
   },
+  {
+    path: "/2026/BoulderBikeNet",
+    title: "Where Should Boulder Build Its Next Bike Paths? — Marginal Data",
+    description:
+      "Plot a bike ride across Boulder, then see how it would change if the city built the protected paths that three open-source algorithms suggest.",
+    component: () => import("./2026/BoulderBikeNet"),
+    group: "Explorers & Simulators",
+    image: "/og/boulder-bike-net.jpg",
+    video: "/og/boulder-bike-net.mp4",
+    date: "2026-12-24",
+    note: "I came across BikeNetKit and was curious what its tools would suggest for Boulder. Once I'd run them, I wanted a more hands-on way to explore the recommendations: drag either end of a ride around town and watch it change.",
+  },
 ];
