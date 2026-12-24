@@ -263,7 +263,15 @@ export default function App() {
   const mask = planOnRoute ? planMask : undefined;
   // The switch's network number: how much of the protected network joins up, today and with the plan
   const todayShare = useMemo(() => (graph ? graph.connectedShare() : null), [graph]);
-  const planShare = useMemo(() => (graph && planMask ? graph.connectedShare(planMask) : null), [graph, planMask]);
+  const fullPlanShare = useMemo(() => (graph && planMask ? graph.connectedShare(planMask) : null), [graph, planMask]);
+  // While the plan grows in after a Today -> plan flip, the plan's number counts up with the map: the real
+  // share at each half mile drawn (it steps where a new link joins pieces), from today's at 0 mi
+  const growShare = useMemo(() => {
+    if (!graph || !data || growMi === null) return null;
+    const n = planFeatures(data, { ...view, mi: growMi }).length;
+    return graph.connectedShare(graph.planMask(recEdges.slice(0, n)));
+  }, [graph, data, view, recEdges, growMi]);
+  const planShare = growShare ?? fullPlanShare;
   const routes = mask ? planned : today;
   // How far today's route strays from the planned one: the dashed line only shows where it does
   const todayOff = useMemo(() => {
