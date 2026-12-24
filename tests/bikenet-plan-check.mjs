@@ -74,6 +74,9 @@ const label = { grow_existing: "Grow from what's there", fix: "Close the gaps", 
 const method = async (tool) => {
   await settings();
   await page.getByRole("radio", { name: label[tool] }).click();
+  // Rows only preview; the button makes it the plan (absent when it already is)
+  const use = page.getByRole("button", { name: "Use this plan" });
+  if (await use.count()) await use.click();
   await page.keyboard.press("Escape");
 };
 const clear = async () => {

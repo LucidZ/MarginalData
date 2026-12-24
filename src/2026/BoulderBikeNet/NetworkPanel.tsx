@@ -18,6 +18,8 @@ interface Props {
   selected: number | null;
   onPick: (pick: Pick | null) => void;
   explain: (tool: ToolId) => void; // open a method's "how it works" card
+  inUse: boolean; // the method shown is the plan's, not just a preview
+  use: () => void; // make it the plan's
 }
 
 // Grow from what's there is the page's method; the other two are for people who want to compare.
@@ -34,9 +36,9 @@ export function growMax(data: NetworkData, view: NetworkView) {
 /**
  * The network pane (header's network icon): how the green paths get picked. Built like the route panel: the same
  * switch, one row per method with its headline number, then a table about the picked one. The whole plan is on
- * the map, interactive, while this is open. Miles are set by the map key's slider.
+ * the map, interactive, while this is open. Picking a row previews it; "Use this plan" keeps it for the ride. Miles are set by the map key's slider.
  */
-export default function NetworkPanel({ data, view, setView, stats, selected, onPick, explain }: Props) {
+export default function NetworkPanel({ data, view, setView, stats, selected, onPick, explain, inUse, use }: Props) {
   const tool = view.tool;
   const feats = toolFeatures(data, view.version, tool).slice(0, 10);
   const ex = EXPLAIN[tool];
@@ -44,7 +46,13 @@ export default function NetworkPanel({ data, view, setView, stats, selected, onP
 
   return (
     <>
-      <p className="bbn-prompt">How should the new paths be picked?</p>
+      {/* Same voice and look as the route panel's opening text (App) */}
+      <p className="bbn-lede">
+        This panel compares three algorithms from{" "}
+        <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning tools
+        from Copenhagen. Each gives an alternative answer to the question "Where should we build{" "}
+        <b className="bbn-green">new paths</b>?"
+      </p>
       <div className="bbn-pick" role="radiogroup" aria-label="Plan method">
         {TOOL_ORDER.filter((t) => data.tools[view.version][t]).map((t) => {
           const on = t === tool, s = stats[t];
@@ -72,6 +80,13 @@ export default function NetworkPanel({ data, view, setView, stats, selected, onP
             </div>
           );
         })}
+      </div>
+
+      {/* The rows only preview. One slot, same size either way, so nothing moves; aria-disabled keeps the focus */}
+      <div className="bbn-use">
+        <button className={`bbn-btn${inUse ? "" : " bbn-btn-go"}`} aria-disabled={inUse} onClick={() => !inUse && use()}>
+          {inUse ? "✓ Plan in use" : "Use this plan"}
+        </button>
       </div>
 
       <table className="bbn-split bbn-picks">

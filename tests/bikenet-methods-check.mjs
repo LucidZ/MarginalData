@@ -47,6 +47,8 @@ async function run(tag, viewport, m) {
     return r.getBoundingClientRect().right <= e.querySelector(".bbn-how").getBoundingClientRect().left;
   }));
   check(fits, `${id}: the link clears the row's text`);
+  const over = await page.locator(".bbn-network .bbn-pick-head").evaluateAll((els) => els.map((e) => e.scrollWidth - e.clientWidth));
+  check(over.every((x) => x <= 0), `${id}: names and numbers fit their rows (${over.join(" ")})`);
   const other = METHODS[m === "grow" ? "fix" : "grow"][0];
   await page.getByRole("radio", { name: other }).click();
   await page.getByRole("button", { name: `How it works: ${name}` }).click();
@@ -77,6 +79,30 @@ async function run(tag, viewport, m) {
   else await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.waitForTimeout(500);
   check(await page.locator(".bbn-tour").count() === 0 && await picked() === other, `${id}: closing returns to the pane, plan unchanged (${other})`);
+  // Rows only preview: leaving without "Use this plan" goes back to Grow; with it, the pick stays
+  if (m !== "grow") {
+    const use = page.getByRole("button", { name: "Use this plan" }), route = page.getByRole("button", { name: "Back to your route" });
+    const pane = page.getByRole("button", { name: "How the plan is picked" });
+    const planRow = async () => flat(await page.locator('.bbn-pick .bbn-pick-label:has-text("BikeNetKit")').innerText());
+    check(await use.count() === 0, `${id}: Grow is in use, no button`);
+    await page.getByRole("radio", { name }).click();
+    check(await use.count() === 1, `${id}: a preview offers "Use this plan"`);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${out}/method-${tag}-${m}-preview.png` });
+    if (m === "fix") await page.keyboard.press("Escape");
+    else await route.click();
+    check(await planRow() === "With BikeNetKit's plan", `${id}: leaving a preview keeps the plan`);
+    await pane.click();
+    check(await picked() === METHODS.grow[0], `${id}: the pane reopens on the plan in use`);
+    await page.getByRole("radio", { name }).click();
+    await use.click();
+    check(await page.getByText("✓ Plan in use").count() === 1, `${id}: the button says it's in use`);
+    await page.waitForTimeout(400);
+    check(await page.locator(".bbn-picks tbody tr").count() === 10 && await page.locator(".bbn-picks").isVisible(), `${id}: the table stays`);
+    await page.screenshot({ path: `${out}/method-${tag}-${m}-used.png` });
+    await route.click();
+    check(/\((gaps|pieces)\)/.test(await planRow()), `${id}: "Use this plan" sticks (${await planRow()})`);
+  }
   check(!errors.length, `${id}: no page errors ${errors.join(" | ")}`);
   await page.close();
 }

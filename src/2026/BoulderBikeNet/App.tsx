@@ -217,6 +217,16 @@ export default function App() {
   const [exStep, setExStep] = useState(0); // the card's step
   // An explainer returns to the panel as it was: watching a method doesn't make it the plan
   const beforeExplain = useRef<NetworkView | null>(null);
+  // The method the plan uses. In the network pane view.tool is only a preview: "Use this plan" keeps it, leaving
+  // the pane without that puts this one back.
+  const [planTool, setPlanTool] = useState<ToolId>(DEFAULT_TOOL);
+  useLayoutEffect(() => {
+    if (pane === "network") return;
+    if (explaining !== null) {
+      // An open "how it works" card is drawing its own view: fix what it goes back to instead
+      if (beforeExplain.current) beforeExplain.current = { ...beforeExplain.current, tool: planTool };
+    } else setViewRaw((v) => (v.tool === planTool ? v : { ...v, tool: planTool }));
+  }, [pane]); // eslint-disable-line react-hooks/exhaustive-deps
   const [seedStage, setSeedStage] = useState<SeedStage>(0); // Grow card: its points and mesh, then the mesh weighted by trips
   const [fixStage, setFixStage] = useState<FixStage>(0); // Fix card: contact points, then candidate gaps, then fade
   const [tourN, setTourN] = useState<number | null>(null); // Fix/Link cards: recommendations drawn so far (null = all)
@@ -769,6 +779,11 @@ export default function App() {
                   selected={selected}
                   onPick={pick}
                   explain={explain}
+                  inUse={view.tool === planTool}
+                  use={() => {
+                    setPlanTool(view.tool);
+                    setPlanOn(true);
+                  }}
                 />
               )}
             </div>

@@ -1279,10 +1279,6 @@ b.bbn-green {
   white-space: nowrap;
 }
 
-.bbn-network {
-  margin-top: 10px;
-}
-
 /* Network pane: the switch's rows with a line on what each method builds, then the picked one's table */
 .bbn-pick-desc {
   display: block;
@@ -1302,6 +1298,28 @@ b.bbn-green {
   bottom: 0;
   padding: 8px 10px;
   font-size: 12px;
+}
+
+/* "Use this plan": under the rows, or held at the sheet's bottom edge when they run past it (phone) */
+.bbn-use {
+  position: sticky;
+  bottom: -14px; /* the panel body's bottom padding */
+  z-index: 1;
+  padding: 2px 0 4px;
+  background: var(--bbn-bg);
+}
+
+.bbn-use .bbn-btn {
+  width: 100%;
+  margin: 0;
+  padding: 7px 10px;
+}
+
+.bbn-use .bbn-btn[aria-disabled="true"] {
+  border-color: transparent;
+  background: none;
+  color: var(--bbn-muted);
+  cursor: default;
 }
 
 .bbn-picks {

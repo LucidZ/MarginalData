@@ -631,4 +631,8 @@ Full record and remaining departures: `.claude/boulder-bikenet-assumptions-audit
 - Link's stepper share (70% -> 100%) is LinkBikeNet's own and leaves out pieces no street reaches, so it differs from the page's % connected.
 - **ⓘ** cut from ~250 to ~90 words: class definitions live on their dotted terms, method limits in the network pane.
 - Non-default plan names: "BikeNetKit's plan (gaps)" / "(pieces)", without "With", so the number fits the switch row.
+- **Preview, then use (Lucas's pick):** algorithm rows only preview on the map; "Use this plan" under them makes it the plan (and turns the plan on),
+  leaving the pane without it goes back to the one in use (`planTool` in App). Radio dots, a prompt, and naming the pick on the route panel
+  ("Algorithm: Close the gaps · Change") were tried and dropped: he wants the route panel kept clean.
 - Tests: `bikenet-methods-check.mjs` replaces fixlink-check and notes-check.
+- The pane opens with a lede in the route panel's style and voice ("This panel compares three algorithms from BikeNetKit ... Where should we build new paths?"), replacing the bare question (Lucas).
