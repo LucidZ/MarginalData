@@ -4,6 +4,8 @@ GrowBikeNet links its seed points into a mesh, takes the shortest trip between e
 counts how many use each link (edge betweenness); the links with the most trips get built first. Its output
 keeps that score only for the links it builds. This reruns the tool up to the ranking to get every link,
 including the ones it drops because they add no new path, and checks the kept ones against the saved run.
+It also keeps each link's length along the streets, which is what "shortest" goes by: the page's step 2 replays
+the trips with it, and straight-line lengths would send them down the wrong links.
 
     python -I scripts/boulder_bikenet/mesh_trips.py <repo_root>      (py3.12 env with growbikenet 0.17.1)
 
@@ -25,12 +27,15 @@ def pair(a, b):
 
 
 def add_trips(out, work, version="authors"):
-    """Put the counts into the site data: `trips` on each Grow link, a third item on each mesh_covered pair."""
+    """Put the counts and lengths into the site data: `trips` and `mesh_m` (meters along the streets) on each Grow
+    link, a third and fourth item on each mesh_covered pair."""
     D = json.loads((Path(work) / "authors" / "mesh_trips.json").read_text())
-    trips = {pair(a, b): n for a, b, n in D["links"]}
+    trips = {pair(a, b): n for a, b, n, _ in D["links"]}
+    meters = {pair(a, b): m for a, b, _, m in D["links"]}
     for p in out["tools"][version]["grow_existing"]["features"]:
-        p["trips"] = round(trips[pair(*p["key"].split("-"))])
-    out["mesh_covered"] = [[c[0], c[1], round(trips[pair(c[0], c[1])])] for c in out["mesh_covered"]]
+        k = pair(*p["key"].split("-"))
+        p["trips"], p["mesh_m"] = round(trips[k]), meters[k]
+    out["mesh_covered"] = [[c[0], c[1], round(trips[pair(c[0], c[1])]), meters[pair(c[0], c[1])]] for c in out["mesh_covered"]]
     out["mesh_trips"] = D["trips"]
 
 
@@ -56,6 +61,7 @@ def main(root):
     def rank(ordering, B, weight):
         found["n"] = B.number_of_nodes()
         found["links"] = nx.edge_betweenness_centrality(B, weight=weight, normalized=False)
+        found["meters"] = {pair(a, b): m for a, b, m in B.edges(data=weight)}
         raise Ranked
 
     module._gbn_compute_edge_metrics = rank
@@ -73,7 +79,7 @@ def main(root):
         assert abs(links[pair(a, b)] - score * n * (n - 1) / 2) < 1e-6, "differs from the saved run"
     print(f"{n} points, {n * (n - 1) // 2} trips, {len(links)} links ({len(saved)} built), all match the saved run")
 
-    D = {"points": n, "trips": n * (n - 1) // 2, "links": [[str(a), str(b), round(c, 2)] for (a, b), c in sorted(links.items())]}
+    D = {"points": n, "trips": n * (n - 1) // 2, "links": [[str(a), str(b), round(c, 2), round(found["meters"][a, b], 1)] for (a, b), c in sorted(links.items())]}
     (work / "authors" / "mesh_trips.json").write_text(json.dumps(D))
     site = root / "public" / "data" / "boulder-bikenet" / "network.json"
     out = json.loads(site.read_text())

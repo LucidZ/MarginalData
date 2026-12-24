@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useJsonData } from "../../hooks/useJsonData";
-import { PREFERENCES, DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type ToolId } from "./types";
+import { PREFERENCES, DEFAULT_VERSION, type GraphData, type NetworkData, type PhotoTarget, type ProfileId, type ToolId, type ToolProps } from "./types";
 import { BikeGraph, type LatLng } from "./routing";
 import { type PegSnap, useStreetViewPeg } from "./streetViewPeg";
 import {
@@ -12,12 +12,11 @@ import {
   useFixLayer,
   useLinkPieces,
   useNetworkLayers,
-  useSeedLayer,
   type FixStage,
   type NetworkView,
-  type SeedStage,
   type Pick,
 } from "./networkLayers";
+import { FIRST_MS, useGrowLayer, type GrowFx, type SeedStage } from "./growLayer";
 import { usePins, useRouteLayers, useVias, type Slots, type ViaEdit } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
 import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, M_PER_MI, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
@@ -26,7 +25,7 @@ import RoutePanel, { type GraphStatus, type PlanInfo, type StopsInfo } from "./R
 import StreetViewPanel from "./StreetViewPanel";
 import About from "./About";
 import Term from "./Term";
-import Explainer, { EXPLAIN, EXPLAIN_MI, EXPLAIN_TOOL, explainSteps, type ExplainStep } from "./Explainer";
+import Explainer, { EXPLAIN, EXPLAIN_MI, EXPLAIN_TOOL, explainSteps, type ExplainStep, type ExStep, type Playing } from "./Explainer";
 import "./App.css";
 
 type Snap = "peek" | "half" | "full"; // phone bottom-sheet stops
@@ -83,6 +82,7 @@ const INITIAL_VIEW: NetworkView = {
   layers: { protected: true, painted: false, crashes: false },
 };
 
+const HOLD_MS = 2000; // a Grow step's map holds still this long, so reading and watching don't compete
 const LOW_MI = 5; // turning the plan on below this goes back to the default miles (switchPlan)
 
 export default function App() {
@@ -230,6 +230,9 @@ export default function App() {
     } else setViewRaw((v) => (v.tool === planTool ? v : { ...v, tool: planTool }));
   }, [pane]); // eslint-disable-line react-hooks/exhaustive-deps
   const [seedStage, setSeedStage] = useState<SeedStage>(0); // Grow card: its points and mesh, then the mesh weighted by trips
+  const [growFx, setGrowFx] = useState<GrowFx | null>(null); // Grow card: what's moving on them
+  const [playing, setPlaying] = useState<Playing | null>(null); // Grow card: where the step's animation is, for its replay ring
+  const [faint, setFaint] = useState(false); // Grow card: today's paths step back
   const [fixStage, setFixStage] = useState<FixStage>(0); // Fix card: contact points, then candidate gaps, then fade
   const [tourN, setTourN] = useState<number | null>(null); // Fix/Link cards: recommendations drawn so far (null = all)
   useEffect(() => {
@@ -350,8 +353,8 @@ export default function App() {
   const glance = routeShown && !showNetwork;
   // Flipping Today -> plan grows the plan in from 0 (drawing only: routing and the numbers use view.mi)
   const shownView = growMi === null ? view : { ...view, mi: growMi };
-  useNetworkLayers(map, data, shownView, selected, true, select, glance && !planOn ? 0 : tourN, glance, glance && !!(pins[0] && pins[1]));
-  useSeedLayer(map, data, seedStage, view.mi);
+  useNetworkLayers(map, data, shownView, selected, true, select, glance && !planOn ? 0 : tourN, glance, glance && !!(pins[0] && pins[1]), faint);
+  useGrowLayer(map, data, seedStage, view.mi, growFx);
   useFixLayer(map, data, fixStage);
   useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
   usePins(map, pins, movePin, routeShown);
@@ -512,26 +515,31 @@ export default function App() {
   };
 
   // List click: highlight it on the map and frame it
+  const fitPick = (p: ToolProps) => {
+    if (map && data) map.fitBounds(L.geoJSON(data.geoms[p.g]).getBounds(), { maxZoom: 17, ...reveal() });
+  };
   const pick = (k: Pick | null) => {
     setSelected(k ? k.p.g : null);
-    if (!k || !map || !data) return;
-    map.fitBounds(L.geoJSON(data.geoms[k.p.g]).getBounds(), { maxZoom: 17, ...reveal() });
+    if (k) fitPick(k.p);
   };
 
   // Explainer cards: each step sets the map from scratch (explainSteps), so Back and Next land on the same picture
   const anim = useRef(0);
   const exTimer = useRef(0);
+  const exDone = useRef(0);
   // Core of town (the city boundary also takes in outlying open space and the reservoir)
   const fitCity = () => map?.fitBounds(L.latLngBounds([39.978, -105.285], [40.06, -105.212]), reveal());
   // Set a card's step on the map. Played (Next, or opening the card): start from the previous step's end and animate
-  // its miles or picks up to this one's. Otherwise (Back, reduced motion) land on the step's end.
-  const goExplain = (card: ExplainStep, i: number, play: boolean) => {
+  // its miles or picks up to this one's, after a pause if the step has a length (`ms`, Grow). Otherwise (Back, reduced
+  // motion) land on the step's end.
+  const goExplain = (card: ExplainStep, i: number, play: boolean, replay = false) => {
     if (!data) return;
     const steps = explainSteps(card);
     const s = steps[i];
     if (!s) return;
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
+    clearTimeout(exDone.current);
     stopGrow();
     setPhoto(null);
     setSelected(null);
@@ -541,22 +549,61 @@ export default function App() {
       setViewRaw({ ...INITIAL_VIEW, tool, mi: s.mi, layers: { ...INITIAL_VIEW.layers, protected: card !== "link" } });
     setExplaining(card);
     setExStep(i);
+    const played = play && !reducedMotion();
+    const prev = steps[i - 1];
+    if (!s.ms || !played) {
+      setPlaying(s.ms && !reducedMotion() ? "done" : null);
+      return showStep(card, s, prev, played);
+    }
+    // Hold on the previous step's end while the reader starts on the text (a replay only takes a beat), then play
+    setPlaying("wait");
+    setSeedStage(prev?.seed ?? 0);
+    setGrowFx(null);
+    setFaint(!!(prev ?? s).faint);
+    setViewRaw((v) => ({ ...v, mi: (prev ?? s).mi }));
+    setTourN((prev ?? s).n);
+    if (!prev || replay) fitCity();
+    exTimer.current = window.setTimeout(() => {
+      setPlaying("play");
+      exDone.current = window.setTimeout(() => setPlaying("done"), s.ms);
+      showNow.current(card, s, prev, true); // the latest one: opening a card moves the phone's sheet, and framing follows it
+    }, replay ? 500 : HOLD_MS);
+  };
+  const showStep = (card: ExplainStep, s: ExStep, prev: ExStep | undefined, played: boolean) => {
+    if (!data) return;
+    const tool = EXPLAIN_TOOL[card];
     setSeedStage(s.seed);
     setFixStage(s.fix);
+    setFaint(!!s.faint);
+    setGrowFx(played ? (s.fx ?? null) : s.fx === "trips" && !reducedMotion() ? "trickle" : null);
     const total = toolFeatures(data, DEFAULT_VERSION, tool).length;
-    const prev = steps[i - 1];
     const setEnd = () => {
       setViewRaw((v) => (v.mi === s.mi ? v : { ...v, mi: s.mi }));
       setTourN(s.n);
     };
     if (s.at) {
-      setEnd();
       const p = toolFeatures(data, DEFAULT_VERSION, tool)[s.at - 1];
-      if (p) pick({ tool, p, rank: s.at });
+      if (p && prev && played && s.fx === "first") {
+        // On the whole town the busiest line turns green, then it bends onto its streets as the map zooms in
+        fitCity();
+        setTourN(0);
+        setViewRaw((v) => ({ ...v, mi: prev.mi }));
+        exTimer.current = window.setTimeout(() => {
+          fitPick(p);
+          exTimer.current = window.setTimeout(() => {
+            setEnd();
+            setGrowFx(null);
+          }, FIRST_MS.bend);
+        }, FIRST_MS.turn);
+        return;
+      }
+      setEnd();
+      if (p && s.fx === "first") fitPick(p); // the only pick drawn: no highlight needed
+      else if (p) pick({ tool, p, rank: s.at });
       return;
     }
     fitCity();
-    if (!play || !s.play || !prev || reducedMotion()) return setEnd();
+    if (!played || !s.play || !prev) return setEnd();
     // Count from the previous step's end up to this one's, over ms (ease: share of the way by share of time)
     const { ms, ease = (x: number) => x } = s.play;
     const n0 = prev.n ?? total, n1 = s.n ?? total;
@@ -579,6 +626,8 @@ export default function App() {
     };
     anim.current = requestAnimationFrame(tick);
   };
+  const showNow = useRef(showStep);
+  showNow.current = showStep;
   const explain = (tool: ToolId) => {
     const step = EXPLAIN[tool];
     if (!step) return;
@@ -590,8 +639,12 @@ export default function App() {
   const closeExplain = () => {
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);
+    clearTimeout(exDone.current);
     setExplaining(null);
+    setPlaying(null);
+    setFaint(false);
     setSeedStage(0);
+    setGrowFx(null);
     setFixStage(0);
     setTourN(null);
     setPhoto(null);
@@ -602,7 +655,11 @@ export default function App() {
     if (pins[0] || pins[1]) frame(pins[0], pins[1]);
     else fitCity();
   };
-  useEffect(() => () => cancelAnimationFrame(anim.current), []);
+  useEffect(() => () => {
+    cancelAnimationFrame(anim.current);
+    clearTimeout(exTimer.current);
+    clearTimeout(exDone.current);
+  }, []);
 
   // Grow on switch: flipping Today -> plan draws the plan from 0 up to the slider's miles (~1.5 s), the map
   // key counting up with it. Any slider move, pin or "how it works" card stops it on the full miles.
@@ -765,6 +822,8 @@ export default function App() {
               step={exStep}
               steps={explainSteps(explaining)}
               go={(i) => goExplain(explaining, i, i > exStep)}
+              playing={playing}
+              replay={() => goExplain(explaining, exStep, true, true)}
               n={tourN}
               close={closeExplain}
               data={data}

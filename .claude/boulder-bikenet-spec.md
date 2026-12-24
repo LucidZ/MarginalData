@@ -639,3 +639,15 @@ Full record and remaining departures: `.claude/boulder-bikenet-assumptions-audit
 - **Map key (Lucas, after user tests):** ⓘ dropped (each algorithm row has its own "How it works"); "next 0 mi" instead of "none yet"; fixed width in every state;
   the plan row has a checkbox, which **is** the Today/plan switch (a ride never follows hidden green paths), locked on in the network pane. Turning the plan on
   under 5 mi (`LOW_MI`) goes back to 20, otherwise the reader's miles stay.
+- **Grow's card moves (Lucas, 2026-12-24: he missed step 2's widening the first time).** `growLayer.ts` (moved out of networkLayers.ts). Today's paths fade on steps 1-3
+  (`faint`), they were the loudest thing on the map. 1: points land from the middle of town with one ripple each (not a constant pulse: that reads as "click me").
+  2: every one of the 1,830 trips rides the mesh once as an orange dot (one, a few, the rest, ~8 s) and each line widens as dots cross it, then a trickle.
+  3 and 4 swapped (his idea): the busiest line turns green and bends onto its streets as the map zooms in, then the rest get built. 5: still (points
+  that ripple beside numbered badges look clickable, Lucas).
+  Last step of all three cards renamed "Potential shortcomings". Fix and Link otherwise unchanged. Reduced motion: end states only.
+- **Wait and replay (Lucas: "I can either read the explanation or look at the animation"):** each moving Grow step holds still for 2 s (`HOLD_MS`) on the previous step's end,
+  then plays. One round button after the title is both progress (its ring fills over the step's `ms`) and replay; pressed during the wait it plays now. Not looped: constant
+  motion fights the text, and steps 3 and 4 would keep undoing themselves. Fix and Link don't have it yet.
+- **Trip lengths:** "shortest" goes by street length, so `mesh_trips.py` also exports meters per link (`mesh_m`, fourth item of `mesh_covered`). The page's replay matches Grow's
+  count on 147 of 171 links; the rest are ties between equally short trips (off by 20 at most), and the lines settle on Grow's own counts.
+- Test: `bikenet-grow-card-check.mjs`. 60 fps on desktop; 51+ with a phone-size screen and the CPU slowed 4x.

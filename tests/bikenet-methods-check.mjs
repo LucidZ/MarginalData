@@ -60,13 +60,15 @@ async function run(tag, viewport, m) {
   const ys = [];
   for (let i = 1; i <= steps; i++) {
     if (i > 1) await next.click();
-    await page.waitForTimeout(i === 1 ? 1500 : m === "link" && i === 3 ? 4600 : i === 3 ? 2900 : 1500);
+    if (m === "grow" && i < steps) await page.locator(".bbn-replay.done").waitFor({ timeout: 15000 }); // it waits, then plays
+    else await page.waitForTimeout(i === 1 ? 1500 : m === "link" && i === 3 ? 4600 : i === 3 ? 2900 : 1500);
     ys.push(await navY());
     console.log(`     ${id} ${await step()}: ${flat(await page.locator(".bbn-tour-step").innerText())}`);
     await page.screenshot({ path: `${out}/method-${tag}-${m}-${i}.png` });
   }
-  check(await page.locator(".bbn-tour h2").innerText() === "Where it falls short", `${id}: ends on where it falls short`);
+  check(await page.locator(".bbn-tour h2").innerText() === "Potential shortcomings", `${id}: ends on its potential shortcomings`);
   check(new Set(ys).size === 1, `${id}: Back/Next stay put (${ys.join(" ")})`);
+  check(await page.locator(".bbn-replay").count() === 0, `${id}: nothing to replay on the last step`);
   check(!(await next.count()) && await page.getByRole("button", { name: "Done", exact: true }).count() === 1, `${id}: the last step has Done`);
   await back.click();
   check(await step() === `${steps - 1} of ${steps}`, `${id}: Back goes back`);

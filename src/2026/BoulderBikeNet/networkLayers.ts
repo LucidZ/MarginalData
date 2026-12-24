@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import type { Feature, Geometry } from "geojson";
-import { DEFAULT_VERSION, type GrowProps, type NetworkData, type ToolId, type ToolProps, type VersionId } from "./types";
+import { DEFAULT_VERSION, type NetworkData, type ToolId, type ToolProps, type VersionId } from "./types";
 import { CRASH_COLOR, CLASS_COLOR, M_PER_MI, REC_DARK, TOOLS, toolTooltip } from "./style";
 import { midpoint } from "./streetview";
 
@@ -39,22 +39,11 @@ export function planFeatures(data: NetworkData, view: NetworkView): ToolProps[] 
   return toolFeatures(data, view.version, view.tool).filter((p) => inBudget(view.tool, p, view.mi));
 }
 
-/**
- * Grow's explainer card: GrowBikeNet's seed points and the straight-line mesh joining them.
- * stage 1 = points + mesh, 2 = the mesh lines widen by the trips that use them (what Grow ranks by). Each Grow link's key is its two seed ids, so every link is
- * one mesh edge; an edge's gray line goes away once its routed link is inside the build budget. The
- * mesh edges Grow drops (their route adds no new path) fade out together when building starts: the
- * output doesn't say where in the order they fell.
- */
-const seedAt = (data: NetworkData, id: string) => L.latLng(data.seeds[id][1], data.seeds[id][0]);
+/** The gray of a card's candidates, before its picks. */
 const MESH = { color: "#555", weight: 1.2, opacity: 0.6 };
-/** A mesh line's width for its trips, once stage 2 weighs them. */
-const tripWeight = (trips: number, most: number) => 0.5 + (8 * trips) / most;
-export type SeedStage = 0 | 1 | 2;
-const meshOpacity = (p: ToolProps, mi: number) => (inBudget("grow_existing", p, mi) ? 0 : MESH.opacity);
 
 /** Fade canvas layers in (CSS can't reach them): `set(k)` styles one at k = 0..1 after its delay. */
-function fadeIn<T>(items: { x: T; delay: number }[], set: (x: T, k: number) => void, ms = 450): () => void {
+export function fadeIn<T>(items: { x: T; delay: number }[], set: (x: T, k: number) => void, ms = 450): () => void {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     for (const { x } of items) set(x, 1);
     return () => {};
@@ -75,93 +64,40 @@ function fadeIn<T>(items: { x: T; delay: number }[], set: (x: T, k: number) => v
   return () => cancelAnimationFrame(raf);
 }
 
-/** White dots that fade in from the middle of town outward, in their own pane above the recommendation
- * lines (those are re-added on every animation step). */
-function dotsFromCenter(map: L.Map, lls: L.LatLng[], radius: number) {
+/** The pane a card's points draw in, above the recommendation lines (those are re-added on every animation step). */
+function pointPane(map: L.Map) {
   const pane = map.getPane("bbn-seeds") ?? map.createPane("bbn-seeds");
   pane.style.zIndex = "450";
-  const group = L.featureGroup().addTo(map);
-  const c = map.getCenter();
-  const pts = lls.map((ll) => ({
-    m: L.circleMarker(ll, { pane: "bbn-seeds", radius, color: "#333", weight: radius > 3 ? 1.3 : 1, fillColor: "#fff", interactive: false }).addTo(group),
-    d: c.distanceTo(ll),
-  }));
-  const far = Math.max(1, ...pts.map((q) => q.d));
-  const stop = fadeIn(pts.map((q) => ({ x: q.m, delay: (500 * q.d) / far })), (m, k) => m.setStyle({ opacity: k, fillOpacity: k }));
-  return { group, markers: pts.map((q) => q.m), stop };
 }
 
-export function useSeedLayer(map: L.Map | null, data: NetworkData | null, stage: SeedStage, mi: number) {
-  const mesh = useRef<{ p: ToolProps; line: L.Polyline }[]>([]);
-  const covered = useRef<L.Polyline[]>([]);
-  const trips = useRef<{ line: L.Polyline; w: number }[]>([]);
-  const miNow = useRef(mi);
-  miNow.current = mi;
-  const lines = stage >= 1, weighed = stage >= 2, building = mi > 0;
+/** One ring spreading out of each point, fading. */
+function ripples(map: L.Map, at: { ll: L.LatLng; delay: number }[]): () => void {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  pointPane(map);
+  const group = L.featureGroup().addTo(map);
+  const rings = at.map(({ ll, delay }) => ({
+    x: L.circleMarker(ll, { pane: "bbn-seeds", radius: 1, color: "#222", weight: 2, fill: false, interactive: false }).addTo(group),
+    delay,
+  }));
+  const stop = fadeIn(rings, (m, k) => void m.setStyle({ opacity: k ? 0.8 * (1 - k) : 0, radius: 3 + 15 * k }), 1000);
+  return () => {
+    stop();
+    group.remove();
+  };
+}
 
-  useEffect(() => {
-    if (!map || !data || !lines) return;
-    const { group, stop } = dotsFromCenter(map, Object.keys(data.seeds).map((id) => seedAt(data, id)), 3.5);
-    return () => {
-      stop();
-      group.remove();
-    };
-  }, [map, data, lines]);
-
-  useEffect(() => {
-    if (!map || !data || !lines) return;
-    const group = L.featureGroup().addTo(map);
-    mesh.current = toolFeatures(data, DEFAULT_VERSION, "grow_existing").map((p) => {
-      const [a, b] = (p as { key: string }).key.split("-");
-      return { p, line: L.polyline([seedAt(data, a), seedAt(data, b)], { ...MESH, interactive: false }).addTo(group) };
-    });
-    covered.current = data.mesh_covered.map(([a, b]) =>
-      L.polyline([seedAt(data, a), seedAt(data, b)], { ...MESH, interactive: false }).addTo(group),
-    );
-    const most = Math.max(1, ...mesh.current.map((e) => (e.p as GrowProps).trips), ...data.mesh_covered.map((c) => c[2]));
-    trips.current = [
-      ...mesh.current.map((e) => ({ line: e.line, w: tripWeight((e.p as GrowProps).trips, most) })),
-      ...covered.current.map((line, i) => ({ line, w: tripWeight(data.mesh_covered[i][2], most) })),
-    ];
-    // After the dots, which spread from the middle of town over the first ~900 ms
-    const stop = fadeIn<{ p: ToolProps | null; line: L.Polyline }>(
-      [...mesh.current.map((e) => ({ x: e, delay: 800 })), ...covered.current.map((line) => ({ x: { p: null, line }, delay: 800 }))],
-      ({ p, line }, k) => line.setStyle({ opacity: k * (p ? meshOpacity(p, miNow.current) : miNow.current > 0 ? 0 : MESH.opacity) }),
-    );
-    return () => {
-      stop();
-      group.remove();
-      mesh.current = [];
-      covered.current = [];
-      trips.current = [];
-    };
-  }, [map, data, lines]);
-
-  useEffect(() => {
-    if (!weighed) return;
-    const all = trips.current;
-    const stop = fadeIn(all.map((x) => ({ x, delay: 0 })), ({ line, w }, k) => line.setStyle({ weight: MESH.weight + (w - MESH.weight) * k }), 900);
-    // Back to before the count (the card's Back): even lines again
-    return () => {
-      stop();
-      for (const { line } of all) line.setStyle({ weight: MESH.weight });
-    };
-  }, [weighed, lines]);
-
-  useEffect(() => {
-    if (!building || !covered.current.length) return;
-    const lines = covered.current;
-    const stop = fadeIn(lines.map((x) => ({ x, delay: 0 })), (line, k) => line.setStyle({ opacity: (1 - k) * MESH.opacity }), 800);
-    // Back to before building (the card's Back): they're there again
-    return () => {
-      stop();
-      for (const line of lines) line.setStyle({ opacity: MESH.opacity });
-    };
-  }, [building, lines]);
-
-  useEffect(() => {
-    for (const { p, line } of mesh.current) line.setStyle({ opacity: meshOpacity(p, mi) });
-  }, [mi, lines]);
+/** White dots that fade in from the middle outward (`from`, else the map's) over `spread` ms, each with a ripple if asked. */
+export function dotsFromCenter(map: L.Map, lls: L.LatLng[], radius: number, { from = map.getCenter(), spread = 500, ripple = false } = {}) {
+  pointPane(map);
+  const group = L.featureGroup().addTo(map);
+  const pts = lls.map((ll) => ({
+    m: L.circleMarker(ll, { pane: "bbn-seeds", radius, color: "#333", weight: radius > 3 ? 1.3 : 1, fillColor: "#fff", interactive: false }).addTo(group),
+    d: from.distanceTo(ll),
+  }));
+  const far = Math.max(1, ...pts.map((q) => q.d));
+  const stop = fadeIn(pts.map((q) => ({ x: q.m, delay: (spread * q.d) / far })), (m, k) => m.setStyle({ opacity: k, fillOpacity: k }));
+  const still = ripple ? ripples(map, pts.map((q) => ({ ll: q.m.getLatLng(), delay: (spread * q.d) / far }))) : () => {};
+  return { group, markers: pts.map((q) => q.m), stop: () => (stop(), still()) };
 }
 
 export type FixStage = 0 | 1 | 2 | 3;
@@ -269,6 +205,7 @@ export function useNetworkLayers(
   limit: number | null = null, // only the first N recommendations (the Fix and Link cards' animations)
   quiet = false, // the empty page's glance: lines only, no rank badges, clicks fall through to the map (pins)
   under = false, // a ride is plotted over the glance: same colors, thinner lines, so the route's width sets it apart
+  faint = false, // a card is showing something else: today's paths step back
 ) {
   const cb = useRef({ onSelect });
   cb.current = { onSelect };
@@ -356,10 +293,10 @@ export function useNetworkLayers(
     show(ins.crashes, view.layers.crashes);
     // The protected network stays on in route mode, as faint context under the route
     show(ins.protected, view.layers.protected);
-    ins.protected.setStyle(protectedStyle(active ? 0.7 : 0.35, under ? 1.2 : quiet ? 1.5 : active ? 2.2 : 1.6));
+    ins.protected.setStyle(protectedStyle(faint ? 0.2 : active ? 0.7 : 0.35, under ? 1.2 : quiet ? 1.5 : active ? 2.2 : 1.6));
     if (map.hasLayer(ins.protected)) ins.protected.bringToBack();
     return () => {
       group.remove();
     };
-  }, [map, data, view, selected, active, limit, quiet, under]);
+  }, [map, data, view, selected, active, limit, quiet, under, faint]);
 }

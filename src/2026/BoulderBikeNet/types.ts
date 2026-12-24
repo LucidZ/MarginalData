@@ -10,7 +10,7 @@ export type ToolId = "fix" | "link" | "grow" | "grow_existing" | "agree";
 
 export interface FixProps { g: number; key: string; ordering: number; name: string; length: number; benefit: number }
 export interface LinkProps { g: number; ordering: number; link_length: number; share_after: number; streets: string }
-export interface GrowProps { g: number; key: string; ordering: number; streets: string; length: number; length_cumulative: number; trips: number } // trips: of mesh_trips, how many use this link (what Grow ranks by)
+export interface GrowProps { g: number; key: string; ordering: number; streets: string; length: number; length_cumulative: number; trips: number; mesh_m: number } // trips: of mesh_trips, how many use this link (what Grow ranks by); mesh_m: meters along the streets between its two points
 export interface AgreeProps { g: number; ordering: number; n: number; streets: string; length: number }
 export type ToolProps = FixProps | LinkProps | GrowProps | AgreeProps;
 
@@ -29,7 +29,7 @@ export interface NetworkData {
   boundary: FeatureCollection<Geometry>;
   crashes: FeatureCollection<Point, { year: number; severity: string }>;
   seeds: Record<string, [number, number]>; // Extend's seed points (default version) by OSM node id, [lng, lat]
-  mesh_covered: [string, string, number][]; // Extend's mesh edges its output drops (route adds no new path): seed-id pair, trips
+  mesh_covered: [string, string, number, number][]; // Extend's mesh edges its output drops (route adds no new path): seed-id pair, trips, meters along the streets
   mesh_trips: number; // the trips Grow counts: one between every two seed points (mesh_trips.py)
   // Close the gaps' first stages (default version): where protected paths meet streets, and the streets
   // under every candidate gap (n of them), merged into lines; [lng, lat]

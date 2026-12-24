@@ -1,10 +1,11 @@
 // "How it works" cards, one per method, opened from the network pane or the map key's ⓘ. Each is a short stepper:
 // a title, a sentence or two and one map stage per step (Next plays it, Back and the dots jump). App.tsx sets the
 // map from explainSteps(), this renders the card. Every card runs from what the method counts, to its
-// first pick, to where it falls short on Boulder. Sources are in the network pane.
+// first pick, to its potential shortcomings on Boulder. Sources are in the network pane.
 import { useEffect, type ReactNode } from "react";
 import { DEFAULT_VERSION, type FixProps, type GrowProps, type LinkProps, type NetworkData, type ToolId } from "./types";
-import { toolFeatures, type FixStage, type SeedStage } from "./networkLayers";
+import { toolFeatures, type FixStage } from "./networkLayers";
+import { FIRST_MI, FIRST_MS, LAND_MS, TRIPS_MS, type GrowFx, type SeedStage } from "./growLayer";
 import { TOOLS, fmtLen, fmtMi, toolName } from "./style";
 
 export type ExplainStep = "extend" | "fix" | "link";
@@ -19,6 +20,9 @@ export const EXPLAIN_TOOL: Record<ExplainStep, ToolId> = { extend: "grow_existin
 export interface ExStep {
   id: string; // which text to show
   seed: SeedStage; // Grow: its points and mesh, then the mesh weighted by trips
+  fx?: GrowFx; // Grow: what moves on it when the step is played
+  ms?: number; // Grow: how long the step moves for. It waits for the reader first and can be replayed
+  faint?: boolean; // today's paths step back, so the method's own drawing stands out
   fix: FixStage; // Fix: contact points, then candidate gaps, then fade
   mi: number; // Grow: build order shown
   n: number | null; // Fix/Link: recommendations drawn (null = all)
@@ -34,11 +38,11 @@ export function explainSteps(card: ExplainStep): ExStep[] {
   switch (card) {
     case "extend":
       return [
-        { ...S, id: "points", seed: 1, mi: 0 },
-        { ...S, id: "trips", seed: 2, mi: 0 },
-        { ...S, id: "build", seed: 2, play: { ms: 2400 } },
-        { ...S, id: "first", seed: 2, at: 1 },
-        { ...S, id: "short", seed: 1 }, // even lines again: every point counts the same
+        { ...S, id: "points", seed: 1, mi: 0, ms: LAND_MS, faint: true },
+        { ...S, id: "trips", seed: 2, mi: 0, fx: "trips", ms: TRIPS_MS, faint: true },
+        { ...S, id: "first", seed: 2, mi: FIRST_MI, fx: "first", ms: FIRST_MS.turn + FIRST_MS.bend, at: 1, faint: true },
+        { ...S, id: "build", seed: 2, ms: 5300, play: { ms: 5000, ease: (x) => x ** 1.7 } }, // slow at first, so the order shows
+        { ...S, id: "short", seed: 2 },
       ];
     case "fix":
       return [
@@ -95,7 +99,7 @@ export const PAPERS: Record<ExplainStep, Paper> = {
   },
 };
 
-const SHORT = "Where it falls short";
+const SHORT = "Potential shortcomings";
 type StepText = { title: string; body: ReactNode };
 
 /** The words for one step. `n`: Link's connections drawn so far (null = all). */
@@ -113,13 +117,13 @@ function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number |
         title: "Count the trips",
         body: `It takes the shortest trip between every two points, ${trips} in all, and counts how many use each link. Thicker lines carry more trips.`,
       },
-      build: {
-        title: "Build the busiest first",
-        body: "Links get built in order of trips, in green, along real streets. A link that would add no new path is skipped.",
-      },
       first: {
-        title: "Its first pick",
-        body: p && `${toolName(p)}, ${fmtLen(p.length)} of new path. ${p.trips} of the ${trips} trips use it, more than any other link.`,
+        title: "Build the busiest first",
+        body: p && `${p.trips} of the ${trips} trips use this link, more than any other. On real streets it's ${toolName(p)}, ${fmtLen(p.length)} of new path.`,
+      },
+      build: {
+        title: "Then the next busiest",
+        body: "The rest get built in order of trips, in green. A link that would add no new path is skipped.",
       },
       short: {
         title: SHORT,
@@ -187,17 +191,43 @@ function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number |
   } as Record<string, StepText>)[sid];
 }
 
+/** Where a step's animation is: holding still while the reader starts on the text, moving, or over. */
+export type Playing = "wait" | "play" | "done";
+
+/** One small button that is both the animation's progress (its ring fills) and its replay. */
+function Replay({ playing, ms, replay }: { playing: Playing; ms: number; replay: () => void }) {
+  const label = playing === "wait" ? "Play now" : "Replay";
+  return (
+    <button className={`bbn-replay ${playing}`} onClick={replay} aria-label={label} title={label}>
+      <svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">
+        <circle cx="14" cy="14" r="12" className="bbn-replay-track" />
+        {playing === "play" && <circle cx="14" cy="14" r="12" pathLength={1} className="bbn-replay-fill" style={{ animationDuration: `${ms}ms` }} />}
+        {playing === "wait" ? (
+          <path d="M11.5 9.3v9.4l7.2-4.7z" fill="currentColor" />
+        ) : (
+          <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M18.9 14a4.9 4.9 0 1 1-1.5-3.5" />
+            <path d="M18.6 8.1v2.9h-2.9" />
+          </g>
+        )}
+      </svg>
+    </button>
+  );
+}
+
 interface Props {
   id: ExplainStep;
   step: number;
   steps: ExStep[];
   go: (step: number) => void; // Back / Next / a dot
+  playing: Playing | null; // null: nothing to replay (the step doesn't move, or reduced motion)
+  replay: () => void;
   n: number | null; // Fix/Link animation: recommendations drawn so far (null = all)
   close: () => void;
   data: NetworkData;
 }
 
-export default function Explainer({ id, step, steps, go, n, close, data }: Props) {
+export default function Explainer({ id, step, steps, go, playing, replay, n, close, data }: Props) {
   const last = step === steps.length - 1;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -222,7 +252,10 @@ export default function Explainer({ id, step, steps, go, n, close, data }: Props
       </div>
       {/* A fixed height, so Back and Next stay put from step to step */}
       <div className="bbn-tour-step" key={`${id}-${sid}`}>
-        <h2>{text?.title}</h2>
+        <div className="bbn-tour-title">
+          <h2>{text?.title}</h2>
+          {playing && <Replay playing={playing} ms={steps[step]?.ms ?? 0} replay={replay} />}
+        </div>
         <p>{text?.body}</p>
       </div>
       {/* Stuck to the bottom of the panel, so Back/Next stay in reach on a half-open phone sheet */}
