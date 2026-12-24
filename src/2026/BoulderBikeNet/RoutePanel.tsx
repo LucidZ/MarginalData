@@ -57,7 +57,7 @@ interface Props {
 const pct = (x: number, of: number) => `${Math.round((100 * x) / of)}%`;
 /** Small print behind a row's ⓘ: only the classes that need explaining. */
 const NOTE: Partial<Record<BikeClass, string>> = {
-  "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot, so expect to slow down. Fastest and Painted Lanes stay on the road; Protected Paths takes these over painted lanes on big streets.",
+  "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot, so expect to slow down.",
   "path/sidewalk (untagged)":
     "OpenStreetMap doesn't say whether bikes are allowed here.",
   dismount: "Dismount zones and no-bikes paths: walk your bike there.",
