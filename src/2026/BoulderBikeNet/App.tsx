@@ -9,15 +9,14 @@ import {
   isGrow,
   planFeatures,
   toolFeatures,
-  useFixLayer,
-  useLinkPieces,
   useNetworkLayers,
-  type FixStage,
   type NetworkView,
   type Pick,
 } from "./networkLayers";
 import { glide } from "./glide";
-import { useGrowLayer, type GrowFx, type SeedStage } from "./growLayer";
+import { useGrowLayer, type SeedStage } from "./growLayer";
+import { useFixLayer, type FixStage } from "./fixLayer";
+import { biggestJump, useLinkLayer } from "./linkLayer";
 import { usePins, useRouteLayers, useVias, type Slots, type ViaEdit } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
 import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, M_PER_MI, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
@@ -83,7 +82,7 @@ const INITIAL_VIEW: NetworkView = {
   layers: { protected: true, painted: false, crashes: false },
 };
 
-const HOLD_MS = 2000; // a Grow step's map holds still this long once it's framed, so reading and watching don't compete
+const HOLD_MS = 2000; // a card step's map holds still this long once it's framed, so reading and watching don't compete
 const LOW_MI = 5; // turning the plan on below this goes back to the default miles (switchPlan)
 
 export default function App() {
@@ -230,9 +229,9 @@ export default function App() {
     } else setViewRaw((v) => (v.tool === planTool ? v : { ...v, tool: planTool }));
   }, [pane]); // eslint-disable-line react-hooks/exhaustive-deps
   const [seedStage, setSeedStage] = useState<SeedStage>(0); // Grow card: its points and mesh, then the mesh weighted by trips
-  const [growFx, setGrowFx] = useState<GrowFx | null>(null); // Grow card: what's moving on them
-  const [playing, setPlaying] = useState<Playing | null>(null); // Grow card: where the step's animation is, for its replay ring
-  const [fixStage, setFixStage] = useState<FixStage>(0); // Fix card: contact points, then candidate gaps, then fade
+  const [fx, setFx] = useState<ExStep["fx"] | null>(null); // the open card: what's moving on the map
+  const [playing, setPlaying] = useState<Playing | null>(null); // the open card: where the step's animation is, for its replay ring
+  const [fixStage, setFixStage] = useState<FixStage>(0); // Fix card: contact points, then candidate gaps, then the rides on them, then just the picks
   const [tourN, setTourN] = useState<number | null>(null); // Fix/Link cards: recommendations drawn so far (null = all)
   useEffect(() => {
     if (graph) return;
@@ -352,10 +351,13 @@ export default function App() {
   const glance = routeShown && !showNetwork;
   // Flipping Today -> plan grows the plan in from 0 (drawing only: routing and the numbers use view.mi)
   const shownView = growMi === null ? view : { ...view, mi: growMi };
-  useNetworkLayers(map, data, shownView, selected, true, select, glance && !planOn ? 0 : tourN, glance, glance && !!(pins[0] && pins[1]), explaining === "extend");
-  useGrowLayer(map, data, seedStage, view.mi, growFx);
-  useFixLayer(map, data, fixStage);
-  useLinkPieces(map, data, explaining === "link" ? (tourN ?? Infinity) : null);
+  useNetworkLayers(map, data, shownView, selected, true, select, glance && !planOn ? 0 : tourN, glance, glance && !!(pins[0] && pins[1]), explaining === "extend" || explaining === "fix");
+  useGrowLayer(map, data, seedStage, view.mi, fx === "trips" || fx === "first" ? fx : null);
+  useFixLayer(map, data, fixStage, fx === "example" || fx === "rides" ? fx : null);
+  // Link's first step: every piece pale until the biggest one has turned dark
+  const unsorted = exStep === 0 && (playing === "wait" || playing === "play");
+  useLinkLayer(map, data, explaining === "link" ? (unsorted ? -1 : (tourN ?? Infinity)) : null,
+    fx === "biggest" || fx === "reach" || fx === "jump" ? fx : null, explaining === "link" && data !== null && !!explainSteps("link", data)[exStep]?.jump);
   usePins(map, pins, movePin, routeShown);
   // Via points: desktop only (on a phone, dragging the line would fight panning the map). A dropped via
   // sits on the street node the ride is routed through, so the line always passes under it.
@@ -529,18 +531,19 @@ export default function App() {
   // Core of town (the city boundary also takes in outlying open space and the reservoir)
   const CITY = L.latLngBounds([39.978, -105.285], [40.06, -105.212]);
   const fitCity = () => map?.fitBounds(CITY, reveal());
-  // Grow's card frames a step at a pace the eye can follow. Returns the ms it takes.
-  const glideToStep = (s: ExStep) => {
-    const p = s.at && data ? toolFeatures(data, DEFAULT_VERSION, "grow_existing")[s.at - 1] : null;
+  // Frame a card's step, at a pace the eye can follow. Returns the ms it takes.
+  const glideToStep = (card: ExplainStep, s: ExStep) => {
     if (!map || !data) return 0;
-    return glide(map, p ? L.geoJSON(data.geoms[p.g]).getBounds() : CITY, { ...(p && { maxZoom: 17 }), ...reveal() });
+    const p = s.at ? toolFeatures(data, DEFAULT_VERSION, EXPLAIN_TOOL[card])[s.at - 1] : null;
+    const to = p ? L.geoJSON(data.geoms[p.g]).getBounds() : s.jump ? biggestJump(data)?.bounds : null;
+    return glide(map, to ?? CITY, { ...(to && { maxZoom: 17 }), ...reveal() });
   };
   // Set a card's step on the map. Played (Next, or opening the card): start from the previous step's end and animate
-  // its miles or picks up to this one's. A step with a length (`ms`, Grow) first frames the map, then pauses. Otherwise (Back, reduced
+  // its miles or picks up to this one's. A step with a length (`ms`) first frames the map, then pauses. Otherwise (Back, reduced
   // motion) land on the step's end.
   const goExplain = (card: ExplainStep, i: number, play: boolean, replay = false) => {
     if (!data) return;
-    const steps = explainSteps(card);
+    const steps = explainSteps(card, data);
     const s = steps[i];
     if (!s) return;
     cancelAnimationFrame(anim.current);
@@ -551,7 +554,7 @@ export default function App() {
     setSelected(null);
     const tool = EXPLAIN_TOOL[card];
     if (explaining !== card)
-      // Link draws the protected network piece by piece itself (useLinkPieces)
+      // Link draws the protected network piece by piece itself (useLinkLayer)
       setViewRaw({ ...INITIAL_VIEW, tool, mi: s.mi, layers: { ...INITIAL_VIEW.layers, protected: card !== "link" } });
     setExplaining(card);
     setExStep(i);
@@ -565,10 +568,11 @@ export default function App() {
     // the text. Then play. A replay is already there and only takes a beat.
     setPlaying("wait");
     setSeedStage(prev?.seed ?? 0);
-    setGrowFx(null);
+    setFixStage(prev?.fix ?? 0);
+    setFx(null);
     setViewRaw((v) => ({ ...v, mi: (prev ?? s).mi }));
     setTourN((prev ?? s).n);
-    const moving = glideToStep(s);
+    const moving = glideToStep(card, s);
     exTimer.current = window.setTimeout(() => {
       setPlaying("play");
       exDone.current = window.setTimeout(() => setPlaying("done"), s.ms);
@@ -580,36 +584,27 @@ export default function App() {
     const tool = EXPLAIN_TOOL[card];
     setSeedStage(s.seed);
     setFixStage(s.fix);
-    setGrowFx((played && s.fx) || null);
+    setFx((played && s.fx) || null);
     const total = toolFeatures(data, DEFAULT_VERSION, tool).length;
     const setEnd = () => {
       setViewRaw((v) => (v.mi === s.mi ? v : { ...v, mi: s.mi }));
       setTourN(s.n);
     };
-    if (s.at) {
-      const p = toolFeatures(data, DEFAULT_VERSION, tool)[s.at - 1];
-      if (p && prev && played && s.fx === "first") {
-        // The busiest line turns green and bends onto its streets, then the plan's own drawing of it takes over
-        exTimer.current = window.setTimeout(() => {
-          setEnd();
-          setGrowFx(null);
-        }, s.ms);
-        return;
-      }
-      setEnd();
-      if (card === "extend") glideToStep(s); // the only pick drawn: no highlight needed
-      else if (p) pick({ tool, p, rank: s.at });
+    if (played && s.late) {
+      exTimer.current = window.setTimeout(() => {
+        setEnd();
+        setFx(null);
+      }, s.ms);
       return;
     }
-    if (card === "extend") glideToStep(s);
-    else fitCity();
+    glideToStep(card, s);
     if (!played || !s.play || !prev) return setEnd();
     // Count from the previous step's end up to this one's, over ms (ease: share of the way by share of time)
-    const { ms, ease = (x: number) => x } = s.play;
+    const { ms, delay = 300, ease = (x: number) => x } = s.play; // 300: a beat for the eye to move from the card to the map
     const n0 = prev.n ?? total, n1 = s.n ?? total;
     setTourN(n0);
     setViewRaw((v) => ({ ...v, mi: prev.mi }));
-    const t0 = performance.now() + 300; // a beat for the eye to move from the card to the map
+    const t0 = performance.now() + delay;
     const tick = (t: number) => {
       const x = Math.max(0, Math.min(1, (t - t0) / ms));
       const k = ease(x);
@@ -643,7 +638,7 @@ export default function App() {
     setExplaining(null);
     setPlaying(null);
     setSeedStage(0);
-    setGrowFx(null);
+    setFx(null);
     setFixStage(0);
     setTourN(null);
     setPhoto(null);
@@ -824,7 +819,7 @@ export default function App() {
             <Explainer
               id={explaining}
               step={exStep}
-              steps={explainSteps(explaining)}
+              steps={explainSteps(explaining, data)}
               go={(i) => goExplain(explaining, i, i > exStep)}
               playing={playing}
               replay={() => goExplain(explaining, exStep, true, true)}

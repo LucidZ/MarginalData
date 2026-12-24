@@ -17,7 +17,7 @@ const check = (ok, what) => {
   if (!ok) failed++;
 };
 const flat = (s) => s.replace(/\s+/g, " ").trim();
-const METHODS = { grow: ["Grow from what's there", 5], fix: ["Close the gaps", 5], link: ["Connect the pieces", 4] };
+const METHODS = { grow: ["Grow from what's there", 5], fix: ["Close the gaps", 5], link: ["Connect the pieces", 5] };
 
 async function run(tag, viewport, m) {
   const [name, steps] = METHODS[m], id = `${tag} ${m}`;
@@ -60,8 +60,8 @@ async function run(tag, viewport, m) {
   const ys = [];
   for (let i = 1; i <= steps; i++) {
     if (i > 1) await next.click();
-    if (m === "grow" && i < steps) await page.locator(".bbn-replay.done").waitFor({ timeout: 15000 }); // it waits, then plays
-    else await page.waitForTimeout(i === 1 ? 1500 : m === "link" && i === 3 ? 4600 : i === 3 ? 2900 : 1500);
+    if (await page.locator(".bbn-replay").count()) await page.locator(".bbn-replay.done").waitFor({ timeout: 15000 }); // it waits, then plays
+    else await page.waitForTimeout(2300);
     ys.push(await navY());
     console.log(`     ${id} ${await step()}: ${flat(await page.locator(".bbn-tour-step").innerText())}`);
     await page.screenshot({ path: `${out}/method-${tag}-${m}-${i}.png` });

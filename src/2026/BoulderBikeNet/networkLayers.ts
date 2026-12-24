@@ -39,148 +39,6 @@ export function planFeatures(data: NetworkData, view: NetworkView): ToolProps[] 
   return toolFeatures(data, view.version, view.tool).filter((p) => inBudget(view.tool, p, view.mi));
 }
 
-/** The gray of a card's candidates, before its picks. */
-const MESH = { color: "#555", weight: 1.2, opacity: 0.6 };
-
-/** Fade canvas layers in (CSS can't reach them): `set(k)` styles one at k = 0..1 after its delay. */
-export function fadeIn<T>(items: { x: T; delay: number }[], set: (x: T, k: number) => void, ms = 450): () => void {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    for (const { x } of items) set(x, 1);
-    return () => {};
-  }
-  const t0 = performance.now();
-  let raf = 0;
-  const tick = (t: number) => {
-    let done = true;
-    for (const { x, delay } of items) {
-      const k = Math.max(0, Math.min(1, (t - t0 - delay) / ms));
-      if (k < 1) done = false;
-      set(x, k);
-    }
-    if (!done) raf = requestAnimationFrame(tick);
-  };
-  for (const { x } of items) set(x, 0);
-  raf = requestAnimationFrame(tick);
-  return () => cancelAnimationFrame(raf);
-}
-
-/** The pane a card's points draw in, above the recommendation lines (those are re-added on every animation step). */
-function pointPane(map: L.Map) {
-  const pane = map.getPane("bbn-seeds") ?? map.createPane("bbn-seeds");
-  pane.style.zIndex = "450";
-}
-
-/** One ring spreading out of each point, fading. */
-function ripples(map: L.Map, at: { ll: L.LatLng; delay: number }[]): () => void {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
-  pointPane(map);
-  const group = L.featureGroup().addTo(map);
-  const rings = at.map(({ ll, delay }) => ({
-    x: L.circleMarker(ll, { pane: "bbn-seeds", radius: 1, color: "#222", weight: 2, fill: false, interactive: false }).addTo(group),
-    delay,
-  }));
-  const stop = fadeIn(rings, (m, k) => void m.setStyle({ opacity: k ? 0.8 * (1 - k) : 0, radius: 3 + 15 * k }), 1000);
-  return () => {
-    stop();
-    group.remove();
-  };
-}
-
-/** White dots that fade in from the middle outward (`from`, else the map's) over `spread` ms, each with a ripple if asked. */
-export function dotsFromCenter(map: L.Map, lls: L.LatLng[], radius: number, { from = map.getCenter(), spread = 500, ripple = false } = {}) {
-  pointPane(map);
-  const group = L.featureGroup().addTo(map);
-  const pts = lls.map((ll) => ({
-    m: L.circleMarker(ll, { pane: "bbn-seeds", radius, color: "#333", weight: radius > 3 ? 1.3 : 1, fillColor: "#fff", interactive: false }).addTo(group),
-    d: from.distanceTo(ll),
-  }));
-  const far = Math.max(1, ...pts.map((q) => q.d));
-  const stop = fadeIn(pts.map((q) => ({ x: q.m, delay: (spread * q.d) / far })), (m, k) => m.setStyle({ opacity: k, fillOpacity: k }));
-  const still = ripple ? ripples(map, pts.map((q) => ({ ll: q.m.getLatLng(), delay: (spread * q.d) / far }))) : () => {};
-  return { group, markers: pts.map((q) => q.m), stop: () => (stop(), still()) };
-}
-
-export type FixStage = 0 | 1 | 2 | 3;
-
-/**
- * Fix's explainer card: FixBikeNet's first two stages, same look as Grow's seeds and mesh. stage 1 =
- * contact points (where a protected path meets a street), 2 = + the streets under every candidate gap
- * (gray), 3 = both fade out (back to 2 brings them back). Its ranked picks are drawn by useNetworkLayers (`limit` grows them in).
- */
-export function useFixLayer(map: L.Map | null, data: NetworkData | null, stage: FixStage) {
-  const parts = useRef<L.Path[]>([]);
-  const dots = stage >= 1, lines = stage >= 2, out = stage === 3;
-
-  useEffect(() => {
-    if (!map || !data || !dots) return;
-    const { group, markers, stop } = dotsFromCenter(map, data.fix_stages.contacts.map(([x, y]) => L.latLng(y, x)), 2.5);
-    parts.current.push(...markers);
-    return () => {
-      stop();
-      group.remove();
-      parts.current = parts.current.filter((p) => !markers.includes(p as L.CircleMarker));
-    };
-  }, [map, data, dots]);
-
-  useEffect(() => {
-    if (!map || !data || !lines) return;
-    const lls = data.fix_stages.candidates.map((l) => l.map(([x, y]) => L.latLng(y, x)));
-    const line = L.polyline(lls, { ...MESH, interactive: false }).addTo(map);
-    parts.current.push(line);
-    const stop = fadeIn([{ x: line, delay: 0 }], (l, k) => l.setStyle({ opacity: k * MESH.opacity }));
-    return () => {
-      stop();
-      line.remove();
-      parts.current = parts.current.filter((p) => p !== line);
-    };
-  }, [map, data, lines]);
-
-  useEffect(() => {
-    if (!out) return;
-    const show = (x: L.Path, k: number) => x.setStyle(x instanceof L.CircleMarker ? { opacity: k, fillOpacity: k } : { opacity: k * MESH.opacity });
-    const all = [...parts.current];
-    const stop = fadeIn(all.map((x) => ({ x, delay: 0 })), (x, k) => show(x, 1 - k), 800);
-    // Back to before the fade (the card's Back): they're there again
-    return () => {
-      stop();
-      for (const x of all) show(x, 1);
-    };
-  }, [out]);
-}
-
-/** Pieces of the protected network not yet joined to the biggest one, in Link's explainer card. */
-const PIECE = { joined: { color: CLASS_COLOR.protected, weight: 2.6, opacity: 0.95 }, apart: { color: "#9db7d3", weight: 2.2, opacity: 0.95 } };
-
-/**
- * Link's explainer card: today's protected network drawn by piece, the biggest piece in the usual blue
- * and the rest pale, each turning blue once LinkBikeNet's first `n` connections join it. null = off
- * (the regular protected layer shows instead).
- */
-export function useLinkPieces(map: L.Map | null, data: NetworkData | null, n: number | null) {
-  const layer = useRef<L.GeoJSON<{ s: number | null }> | null>(null);
-  const nNow = useRef(n);
-  nNow.current = n;
-  const on = n !== null;
-  // s null: a piece Link never sees (no street in the city reaches it), so it never joins
-  const style = (f?: Feature<Geometry, { s: number | null }>) =>
-    f && f.properties.s != null && f.properties.s <= (nNow.current ?? Infinity) ? PIECE.joined : PIECE.apart;
-
-  useEffect(() => {
-    if (!map || !data || !on) return;
-    const l = L.geoJSON(data.protected, { style, interactive: false }).addTo(map);
-    l.bringToBack(); // under the connections, which are re-added on every step
-    layer.current = l;
-    return () => {
-      l.remove();
-      layer.current = null;
-    };
-  }, [map, data, on]);
-
-  useEffect(() => {
-    layer.current?.setStyle(style);
-  }, [n]);
-}
-
 /** Protected paths: bike paths in the protected blue, sidewalks and paths shared with people walking (w = 1) in the
  * lighter blue. Both count as protected (BikeNetKit's definition); the shade says which is slower and less visible. */
 const protectedStyle = (opacity: number, weight: number) => (f?: Feature<Geometry, { w?: 0 | 1 }>) => ({
@@ -190,8 +48,8 @@ const protectedStyle = (opacity: number, weight: number) => (f?: Feature<Geometr
 });
 
 /** Number badge for the top-10 recommendations, matching the panel list. */
-const rankIcon = (n: number, on: boolean) =>
-  L.divIcon({ className: "", iconSize: [18, 18], iconAnchor: [9, 9], html: `<div class="bbn-rank${on ? " on" : ""}">${n}</div>` });
+export const rankIcon = (n: number, on = false) =>
+  L.divIcon({ className: "", iconSize: [18, 18], iconAnchor: [9, 9], html: `<div class="bbn-rank${on ? " on" : ""}${n > 99 ? " long" : ""}">${n}</div>` });
 
 export const featureKey = (p: ToolProps) => ("key" in p ? p.key : `g${p.g}`);
 

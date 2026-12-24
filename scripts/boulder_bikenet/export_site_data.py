@@ -33,6 +33,7 @@ from shapely.ops import linemerge
 sys.path.insert(0, str(Path(__file__).parent))
 import build_commute_proto as proto  # noqa: E402
 import build_preview_map as bpm  # noqa: E402
+import fix_rides  # noqa: E402
 import mesh_trips  # noqa: E402
 import route_test as rt  # noqa: E402
 import route_time  # noqa: E402
@@ -87,51 +88,6 @@ def mesh_covered(work, version=DEFAULT):
     kept = {(min(int(a), int(b)), max(int(a), int(b))) for a, b in zip(grown.source, grown.target)}
     assert kept <= mesh, "grown links outside the triangulation"
     return [[str(a), str(b)] for a, b in sorted(mesh - kept)]
-
-
-def fix_stages(work, version=DEFAULT, simplify_deg=1.5e-5):
-    """Close the gaps' first two stages, for the tour's Fix step: the contact points (where a protected
-    path meets a street) and the candidate gaps (shortest street route between two contact points under
-    800 m apart, none of it protected, >= 20 m), merged into lines. Reruns FixBikeNet's own steps
-    (fixbikenet.py up to find_actual_gaps, all deterministic) on the network it was given; ranking and
-    declustering then keep 50 of them. Needs the fixbikenet package."""
-    import networkx as nx
-    from fixbikenet import constants as fc, settings as fs, utils as fu
-
-    fs.import_path, fs.silent = str(work / "data") + "/", True
-    fu._validate_settings()
-    g = fu.import_network(f"networks/{version.split('_')[0]}/fix_streets.gpkg")
-    g = ox.simplify_graph(g, edge_attrs_differ=["cycleway", "highway", "cycleway:right", "cycleway:left", "cycleway:both"])
-    g = ox.distance.add_edge_lengths(g)
-    g = fu.assign_pbi_to_edges(g)
-    g.remove_edges_from(fu.find_edges_to_drop(g))
-    G = fu.weigh_edges(nx.Graph(g))
-    nodes = fu.graph_nodes_to_gdf(G)
-    fu._resolve_crs_calculations(nodes)
-    contacts = fu.find_contact_nodes(G)
-    _, paths = fu.find_actual_gaps(G, fu.find_potential_gaps(contacts, nodes.to_crs(fc._CRS_CALCULATIONS), 800), 20)
-    fc._CRS_CALCULATIONS = "auto"  # _resolve_crs_calculations set it; leave the module as found
-    edges = {tuple(sorted(e)) for p in paths for e in zip(p, p[1:])}
-    lines = []
-    for u, v in edges:
-        d = G.edges[u, v]
-        lines.append(d.get("geometry") or LineString([(G.nodes[u]["x"], G.nodes[u]["y"]), (G.nodes[v]["x"], G.nodes[v]["y"])]))
-    merged = linemerge(lines)
-    parts = list(getattr(merged, "geoms", [merged]))
-
-    # Every gap FixBikeNet kept starts and ends on a contact point and runs on candidate streets
-    out = bpm.find(work / tool_source(version, "fix") / "results", bpm.FILES["fix"][0])
-    gaps = gpd.read_file(out, layer="Identified gaps")
-    assert set(gaps.source.astype("int64")) | set(gaps.target.astype("int64")) <= set(contacts), "gap end not a contact point"
-    utm = gaps.estimate_utm_crs()
-    cand = gpd.GeoSeries(parts, crs=4326).to_crs(utm).union_all().buffer(1)
-    assert gaps.to_crs(utm).geometry.within(cand).all(), "kept gap outside the candidates"
-    print(f"fix stages: {len(contacts)} contact points, {len(paths)} candidate gaps, {len(edges)} street edges")
-    return {
-        "contacts": [rounded([G.nodes[n]["x"], G.nodes[n]["y"]]) for n in sorted(contacts)],
-        "candidates": [rounded([list(c) for c in p.simplify(simplify_deg).coords]) for p in parts],
-        "n": len(paths),
-    }
 
 
 def link_steps(work, bike, version=DEFAULT):
@@ -243,7 +199,7 @@ def network(work, g):
     out["seeds"] = grow_seeds(work)
     out["mesh_covered"] = mesh_covered(work)
     mesh_trips.add_trips(out, work)  # needs mesh_trips.py run first
-    out["fix_stages"] = fix_stages(work)
+    out["fix_stages"] = fix_rides.fix_stages(work)
     return out
 
 

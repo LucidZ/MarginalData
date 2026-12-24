@@ -729,6 +729,12 @@ html.bbn-shell .site-footer {
   cursor: pointer;
 }
 
+.bbn-rank.long {
+  width: 26px;
+  margin-left: -4px;
+  border-radius: 9px;
+}
+
 .bbn-rank.on {
   background: #111;
   border-color: #111;

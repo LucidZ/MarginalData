@@ -5,7 +5,8 @@ import { useEffect, useRef } from "react";
 import L from "leaflet";
 import { DEFAULT_VERSION, type GrowProps, type NetworkData } from "./types";
 import { REC_COLOR } from "./style";
-import { dotsFromCenter, fadeIn, inBudget, toolFeatures } from "./networkLayers";
+import { inBudget, toolFeatures } from "./networkLayers";
+import { TRIP_COLOR, cardPane, dotsFromCenter, drawOver, fadeIn } from "./cardAnim";
 
 /** 1 = points + mesh, 2 = the mesh lines widen by the trips that use them (what Grow ranks by). */
 export type SeedStage = 0 | 1 | 2;
@@ -23,7 +24,6 @@ export const FIRST_MI = 0.5;
 
 const MESH = { color: "#444", weight: 1.2, opacity: 0.7 };
 const THIN = 0.5, WIDEST = 8; // a line's width with no trips, and what the busiest adds to it
-const TRIP_COLOR = "#f08c00";
 const PICK_WEIGHT = 5; // the first pick as useNetworkLayers draws it, which takes over once it has bent
 
 interface Edge {
@@ -93,36 +93,6 @@ function allTrips(data: NetworkData, edges: Edge[]): Trip[] {
   const lead = trips.reduce((best, t, i) => (long(t) > long(trips[best]) ? i : best), 0);
   [trips[0], trips[lead]] = [trips[lead], trips[0]];
   return trips;
-}
-
-/** A canvas over the map, redrawn every frame until stopped or `draw` says it's over (true). `at` = where a point is on it now. */
-function drawOver(map: L.Map, draw: (ctx: CanvasRenderingContext2D, at: (ll: L.LatLng) => L.Point, t: number) => boolean): () => void {
-  const canvas = L.DomUtil.create("canvas", "bbn-trips", map.getContainer());
-  const ctx = canvas.getContext("2d")!;
-  // Blank while the map zooms: Leaflet scales its own layers with CSS then, and this one would sit still
-  let zooming = false, raf = 0;
-  const zoomOn = () => void (zooming = true), zoomOff = () => void (zooming = false);
-  map.on("zoomstart", zoomOn).on("zoomend", zoomOff);
-  const t0 = performance.now();
-  const tick = (t: number) => {
-    const { x, y } = map.getSize(), dpr = window.devicePixelRatio || 1;
-    if (canvas.width !== Math.round(x * dpr) || canvas.height !== Math.round(y * dpr)) {
-      canvas.width = Math.round(x * dpr);
-      canvas.height = Math.round(y * dpr);
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, x, y);
-    ctx.globalAlpha = zooming ? 0 : 1;
-    if (draw(ctx, (ll) => map.latLngToContainerPoint(ll), Math.max(0, t - t0))) stop();
-    else raf = requestAnimationFrame(tick);
-  };
-  const stop = () => {
-    cancelAnimationFrame(raf);
-    map.off("zoomstart", zoomOn).off("zoomend", zoomOff);
-    canvas.remove();
-  };
-  raf = requestAnimationFrame(tick);
-  return stop;
 }
 
 /** Dots riding the mesh: every trip once (one on its own, a few, then the rest, ~8 s), each line widening as they
@@ -223,8 +193,7 @@ export function useGrowLayer(map: L.Map | null, data: NetworkData | null, stage:
   // Points land from the middle of town outward, each with one ripple, then the lines between them
   useEffect(() => {
     if (!map || !data || !on) return;
-    const pane = map.getPane("bbn-mesh") ?? map.createPane("bbn-mesh");
-    pane.style.zIndex = "390"; // under the paths and the plan
+    cardPane(map, "bbn-mesh");
     const lls = Object.keys(data.seeds).map((id) => seedAt(data, id));
     const dots = dotsFromCenter(map, lls, 3.5, { from: L.latLngBounds(lls).getCenter(), spread: 1300, ripple: true });
     const group = L.featureGroup().addTo(map);

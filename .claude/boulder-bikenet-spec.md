@@ -649,7 +649,16 @@ Full record and remaining departures: `.claude/boulder-bikenet-assumptions-audit
   Last step of all three cards renamed "Potential shortcomings". Fix and Link otherwise unchanged. Reduced motion: end states only.
 - **Wait and replay (Lucas: "I can either read the explanation or look at the animation"):** each moving Grow step frames the map, holds still for 2 s (`HOLD_MS`) on the previous step's end,
   then plays. The current step's dot is both progress (its ring fills over the step's `ms`) and replay; pressed during the wait it plays now. Not looped: constant
-  motion fights the text, and steps 3 and 4 would keep undoing themselves. Fix and Link don't have it yet.
+  motion fights the text, and steps 3 and 4 would keep undoing themselves. All three cards since the Fix/Link pass below.
+- **Fix and Link move too (2026-12-24):** same frame / hold / play / replay. `fixLayer.ts`, `linkLayer.ts`, shared parts in `cardAnim.ts` (out of networkLayers/growLayer).
+  - Fix: 2 draws one gap (Folsom St) before the other 8,478; 3 sends out 622 of FixBikeNet's real 1.47M rides (24 from one spot, 2 from each of the other 299), streets widen by
+    the square root of the rides on them, then the 50 picks come in; 4 has no black outline. Today's paths faint, as in Grow. Data: `fix_rides.py` (replaces `export_site_data.fix_stages`;
+    asserts all 50 scores and starts match the saved run; ~75 s; network.json +105 KB, +32 KB gzipped).
+  - Link: 1 the biggest piece turns dark; 2 it pulses, then the first 28 links (all under 20 ft); 3 up to link 142; 4 link 143 (49 ft, Norwood) alone: 8.8 mi join, 88% -> 94%.
+    One framing of north Boulder shows link and payoff together, so replay never moves the map. Shortcoming is now "only sees the next closest piece" (143rd of 189).
+  - **Fix's spots cluster in south Boulder, and it's real:** FixBikeNet draws spots from all intersections, driveways included. OSM has 1,395 driveways mapped around Table Mesa
+    (39.970-39.990, -105.268 to -105.240) and 786 in the rest of town, so that 10% of the street length gets 82 of 300 spots, and 5 of the top 10 picks are down there (whether the cluster causes that is untested). On Fix's last step since 2026-12-24, in place of "rides start anywhere".
+  - Test: `bikenet-fix-link-card-check.mjs`. 60 fps on desktop, 51+ at phone size with the CPU slowed 4x.
 - **Card layout, all three (Lucas, 2026-12-24: 4+ text styles, is Close needed, is the play button in the right place):** "‹ Grow from what's there" both names the card and
   closes it (replaces the gray label + Close); replay lives in the step dots, so it no longer slides with the title's length; one text size (13px) under the panel title.
   The header's three icons close an open card too (before, the network icon and ⓘ did nothing visible).

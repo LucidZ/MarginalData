@@ -31,9 +31,18 @@ export interface NetworkData {
   seeds: Record<string, [number, number]>; // Extend's seed points (default version) by OSM node id, [lng, lat]
   mesh_covered: [string, string, number, number][]; // Extend's mesh edges its output drops (route adds no new path): seed-id pair, trips, meters along the streets
   mesh_trips: number; // the trips Grow counts: one between every two seed points (mesh_trips.py)
-  // Close the gaps' first stages (default version): where protected paths meet streets, and the streets
-  // under every candidate gap (n of them), merged into lines; [lng, lat]
-  fix_stages: { contacts: [number, number][]; candidates: [number, number][][]; n: number };
+  // How FixBikeNet gets to its picks (fix_rides.py); [lng, lat]
+  fix_stages: {
+    contacts: [number, number][]; // where protected paths meet streets
+    n: number; // candidate gaps
+    streets: [number, [number, number][][]][]; // the streets under them, as [rides, lines] by band of rides
+    spots: [number, number][]; // where the simulated rides start; the first is the one shown on its own
+    total: number; // rides simulated
+    lead: number; // how many of `rides` leave from the first spot; the rest are a couple from every spot
+    rides: number[][]; // a sample of them: x, y, then steps, in 1e-5 degrees
+    picks: number[]; // rides along each pick (the average over its length), in rank order
+    example: number; // rank of the pick drawn on its own first
+  };
 }
 
 export type BikeClass = "protected" | "shared path/sidewalk" | "painted" | "quiet street" | "busy street" | "path/sidewalk (untagged)" | "dismount";
