@@ -1,0 +1,49 @@
+[
+  {
+    "id": "sm-1465-malagola",
+    "year": "1465",
+    "title": "Battle standard, Malagola's reading",
+    "note": "Known only from a 1465 order for a standard in gold, white and \"alessandrino\". Historian Carlo Malagola read that last color as purple.",
+    "file": "San_Marino_1465_Battle_Standard_-_Carlo_Malagola_reconstruction.svg",
+    "credit": "Oren neu dag",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "id": "sm-1465-casali",
+    "year": "1465",
+    "title": "Battle standard, Casali's reading",
+    "note": "The same order with \"alessandrino\" read as azure, as it now usually is: the blue that stayed.",
+    "file": "San_Marino_1465_Battle_Standard_-_Verter_Casali_reconstruction.svg",
+    "credit": "Oren neu dag",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "id": "sm-1829",
+    "year": "1829",
+    "title": "White over blue",
+    "note": "The first record of the white-and-blue flag, hoisted on the Guaita tower. Plain, as the civil flag still is.",
+    "file": "Flag_of_San_Marino_(pre–2011,_civil).svg",
+    "credit": "Sangjinhwa",
+    "license": "Public domain"
+  },
+  {
+    "id": "sm-pre2011",
+    "year": "1800s–2011",
+    "title": "Arms added, drawn freehand",
+    "note": "The arms were set by decree in 1862, but not how to draw them, so flags varied. This is a typical one: saturated colors, with red jewels on the crown and red berries.",
+    "file": "Flag_of_San_Marino_(pre-2011).svg",
+    "credit": "Wikimedia Commons contributors",
+    "license": "Public domain"
+  },
+  {
+    "id": "sm-2011",
+    "year": "2011–",
+    "title": "Fixed by law",
+    "note": "A 2011 constitutional law defined the flag and came with a new, simplified drawing of the arms, colors given in Pantone. Softer sky blues, golds and greens in light-to-dark steps, and no red.",
+    "file": "Flag_of_San_Marino.svg",
+    "credit": "Zscout370",
+    "license": "Public domain"
+  }
+]

@@ -154,6 +154,23 @@ export const RECIPES = {
     pose: (page) => scrollFraction(page, 0.35),
   },
 
+  "/2026/SkiWeekends": {
+    // The chart only (key + LensChart), not the step cards beside it.
+    clip: ".i70s-viz",
+    deviceScaleFactor: 2,
+    // Step 5: today's Saturday filled against the 1996 pin, the westbound
+    // morning peak flattened into an all-day plateau. Center the step like
+    // the smoke test does, then wait out the scrub and morph.
+    pose: async (page) => {
+      await page.waitForSelector(".i70s-step");
+      await page.evaluate(() => {
+        const r = document.querySelectorAll(".i70s-step")[4].getBoundingClientRect();
+        window.scrollBy(0, r.top + r.height / 2 - window.innerHeight / 2);
+      });
+      await page.waitForTimeout(2500);
+    },
+  },
+
   "/2026/ShapeOfTheElectorate": {
     // The plot svg only, not .pb-surface: the whole surface (legend + plot
     // + the big percent readout) is portrait, and object-fit:cover would
@@ -401,4 +418,99 @@ export const RECIPES = {
       await page.waitForTimeout(500);
     },
   },
+
+  "/2026/FlagColorPropensity": {
+    // The over-represented explorer parked on red (fly side, top) with a
+    // fake cursor, cropped to the card's 1200:630 so cover trims nothing.
+    // The homepage hover video (scripts/capture-flag-tour.mjs) uses this
+    // same pose and clip and starts from this exact frame, so the still and
+    // the video line up when the video fades in.
+    viewport: { width: 1240, height: 900 },
+    deviceScaleFactor: 2,
+    pose: async (page) => {
+      await flagTourSetup(page, { card: true });
+      await flagTourMoveTo(page, FLAG_TOUR_STOPS[0]);
+    },
+    clip: (page) => flagTourClip(page, { card: true }),
+  },
 };
+
+// ---- Flag tour: shared by the recipe above and scripts/capture-flag-tour.mjs ----
+
+// Stage-relative stops, starting on red so the still is the video's first frame.
+export const FLAG_TOUR_STOPS = [
+  [0.86, 0.12], // fly top: red
+  [0.86, 0.5], // fly middle: white band
+  [0.5, 0.49], // dead center: suns, stars, emblems
+  [0.62, 0.88], // bottom: green
+  [0.12, 0.12], // hoist top: blue cantons
+];
+
+const FLAG_FIGURE = ".flc-figure:has(.flc-stage[aria-label*='over-represented'])";
+
+// card: true hides the bar rows and footnote, which are unreadable at
+// thumbnail size; the map and the flag grid carry it.
+export async function flagTourSetup(page, { card = false } = {}) {
+  await page.waitForSelector(`${FLAG_FIGURE} .flc-stage canvas`);
+  await page.evaluate(({ sel, card }) => {
+    const c = document.createElement("div");
+    c.id = "tour-cursor";
+    c.innerHTML =
+      '<svg width="26" height="26" viewBox="0 0 24 24"><path d="M3 2 L3 19 L7.5 15 L10.5 22 L13.5 20.7 L10.6 14 L17 14 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    Object.assign(c.style, { position: "fixed", left: "-50px", top: "-50px", zIndex: 99999, pointerEvents: "none", marginLeft: "-3px", marginTop: "-2px" });
+    document.body.appendChild(c);
+    window.addEventListener("mousemove", (e) => {
+      c.style.left = e.clientX + "px";
+      c.style.top = e.clientY + "px";
+    });
+    // Headless draws no cursor; the resting pin would sit beside the moving
+    // one; "hover a flag for its name" means nothing in a video.
+    const st = document.createElement("style");
+    st.textContent =
+      ".flc-pin{display:none!important}.flc-cap{visibility:hidden!important}" +
+      (card ? `${sel} .flc-rows, ${sel} .flc-small{display:none!important}` : "");
+    document.head.appendChild(st);
+    const f = document.querySelector(sel);
+    let h = f.previousElementSibling;
+    while (h && !/^H[1-6]$/.test(h.tagName)) h = h.previousElementSibling;
+    (h ?? f).scrollIntoView({ block: "start" });
+    window.scrollBy(0, -24);
+    if (card) {
+      // The card clip runs past the figure; blank out the next paragraph there.
+      const m = document.createElement("div");
+      const top = f.getBoundingClientRect().bottom;
+      Object.assign(m.style, { position: "fixed", left: 0, right: 0, top: top + "px", bottom: 0, background: getComputedStyle(document.body).backgroundColor || "#fff", zIndex: 99998 });
+      document.body.appendChild(m);
+    }
+  }, { sel: FLAG_FIGURE, card });
+  await page.waitForTimeout(300);
+}
+
+export async function flagTourStage(page) {
+  return page.locator(`${FLAG_FIGURE} .flc-stage`).boundingBox();
+}
+
+export async function flagTourMoveTo(page, [x, y]) {
+  const sb = await flagTourStage(page);
+  await page.mouse.move(sb.x + x * sb.width, sb.y + y * sb.height);
+  await page.waitForTimeout(100);
+}
+
+// card: figure only, padded out to 1200:630 with the slack at the bottom
+// (where capture-og's title band sits). Otherwise: section heading down to
+// the bottom of the figure, for sharing on its own.
+export async function flagTourClip(page, { card = false } = {}) {
+  return page.evaluate(({ sel, card }) => {
+    const f = document.querySelector(sel);
+    const r = f.getBoundingClientRect();
+    const pad = 20;
+    if (card) {
+      const width = r.width + 2 * pad;
+      return { x: r.left - pad, y: r.top - pad, width, height: Math.round((width * 630) / 1200) };
+    }
+    let h = f.previousElementSibling;
+    while (h && !/^H[1-6]$/.test(h.tagName)) h = h.previousElementSibling;
+    const top = (h ?? f).getBoundingClientRect().top;
+    return { x: Math.max(0, r.left - pad), y: Math.max(0, top - pad), width: r.width + 2 * pad, height: r.bottom - top + 2 * pad };
+  }, { sel: FLAG_FIGURE, card });
+}

@@ -4,6 +4,80 @@ Data processing and build scripts for MarginalData visualizations.
 
 ## Available Scripts
 
+### `generate_i70_crossfilter_data.py`
+
+Builds the data for the Eisenhower Tunnel crossfilter explorer (`/2026/I70Crossfilter`, unlisted):
+every hour of traffic through the tunnel by direction, 1996-01-01 to 2026-09-30, joined to daily
+NOAA snow/precipitation. Plan: `.claude/i70-tunnel-crossfilter-spec.md`.
+
+**Purpose**: Fetches CDOT OTIS's annual endpoint (one request = one counter-year) for the Tunnel plus
+Copper Mountain, Twin Tunnels and Genesee (cached only, for later multi-counter work). OTIS reports
+missing hours as `0`, so every Tunnel row with a `0` is re-checked against the per-day endpoint,
+which leaves missing hours blank. Weather is GHCN-Daily from Dillon 1 E, falling back to Georgetown
+(and Loveland Basin SNOTEL for precip/depth). Computes holidays from the federal rules, per-year
+capacity ceilings, saturated hours and likely closures.
+
+**Requirements**: standard library only (no API key). Fetches one request at a time, >= 1 s apart,
+with a 10/20/30 s backoff. A full fetch is ~1,900 requests (~35 minutes), most of them Berthoud's per-day zero checks.
+
+**Usage**:
+```bash
+python scripts/generate_i70_crossfilter_data.py
+
+# Re-run from the data/i70_crossfilter/raw/ cache only
+python scripts/generate_i70_crossfilter_data.py --skip-download
+```
+
+It prints rows per station x year, missing/incomplete days per year, the per-day zero checks,
+weather coverage per year, the per-year ceilings and the flagged closures.
+
+**Output**:
+- `public/data/i70-crossfilter/days.json` (columnar, one entry per day; calendar and weather
+  fields shared, traffic fields per counter under `counters`)
+- `public/data/i70-crossfilter/hours.bin` (Uint16 little-endian, 65535 = missing: for each
+  counter in `counters` order, westbound `days x 24` then eastbound)
+
+Three counters go into the page: Twin Tunnels (000120), the Eisenhower Tunnel (000106) and US-40 below Berthoud
+Pass (000223). On US-40, OTIS's `S` direction (toward Winter Park) is stored as "wb", the
+direction away from Denver. Berthoud's quiet nights mean ~1,500 days have a 0 hour, so a
+fresh download makes that many per-day checks (~30 min at 1 request/s).
+
+**When to run**: to extend past 2026-09-30, change `END` and re-run without `--skip-download`.
+Cached years are never refetched, so delete the partial year's files first.
+
+### `generate_i70_traffic_data.py`
+
+Builds the dataset for the I-70 mountain traffic toy (`/2026/I70Traffic`, proof of concept, not on
+the homepage): hourly vehicle counts by direction at four CDOT continuous counters (Copper
+Mountain, Eisenhower Tunnel, Twin Tunnels, Genesee) for a hand-picked list of days.
+
+**Purpose**: CDOT OTIS's Traffic Data Explorer runs on an undocumented, unauthenticated JSON API
+with no CORS headers, so the browser can't call it; this script pre-fetches one request per
+station per day. It also pulls NOAA GHCN-Daily snow/precip at Dillon, Georgetown and Loveland
+Basin for each day +/-1, and stores the readings next to the day so the "snowy"/"clear" labels
+can be checked. The day list (and how it was picked) is at the top of the script.
+The four metro Denver counters (Sheridan, Dahlia, Havana, Aurora) are left out on purpose:
+commuter volumes there would flatten the mountain bars.
+
+**Requirements**: standard library only (no API keys)
+
+**Usage**:
+```bash
+python scripts/generate_i70_traffic_data.py
+
+# Re-run without re-fetching (reuses data/i70_traffic/raw/ cache)
+python scripts/generate_i70_traffic_data.py --skip-download
+```
+
+**Output**:
+- File: `public/data/i70-traffic/days.json`
+- Size: ~14KB
+- Prints a sanity table (daily total + peak hour per station x direction)
+
+**Known data quirks**: a missing day comes back as `[]` or without one direction's row (e.g.
+Genesee 2023-07-15, Tunnel WB 2023-01-28); the script keeps it as `null` and the page draws "no
+data" rather than a zero. Single-hour dips (Genesee EB 6 PM on 2020-01-05) are kept as recorded.
+
 ### `generate_voter_age_data.py`
 
 Builds the dataset for "The Shape of the Electorate" (`/2026/ShapeOfTheElectorate`): eligible citizens,
