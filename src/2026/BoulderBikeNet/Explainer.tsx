@@ -125,24 +125,24 @@ function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number |
     const trips = data.mesh_trips.toLocaleString();
     return ({
       points: {
-        title: "Lay out points",
-        body: `GrowBikeNet spreads ${Object.keys(data.seeds).length} points over town, about a mile apart and closer along today's paths, and links each to its neighbors.`,
+        title: "Lay out grid of destination points",
+        body: `GrowBikeNet spreads ${Object.keys(data.seeds).length} points over town, about a mile apart (but closer along today's paths) and links each to its neighbors.`,
       },
       trips: {
-        title: "Count the trips",
+        title: "Simulate trips",
         body: `It takes the shortest trip between every two points, ${trips} in all, and counts how many use each link. Thicker lines carry more trips.`,
       },
       first: {
-        title: "Build the busiest first",
-        body: p && `${p.trips} of the ${trips} trips use this link, more than any other. On real streets it's ${toolName(p)}, ${fmtLen(p.length)} of new path.`,
+        title: "Map (new) routes",
+        body: p && `${p.trips} of the ${trips} simulated trips use this link, more than any other. Where there's no protected path to use, the algo proposes a new path along existing streets.`,
       },
       build: {
-        title: "Then the next busiest",
-        body: "The rest get built in order of trips, in green. A link that would add no new path is skipped.",
+        title: "Repeat",
+        body: "Each link is considered in order of simulated trips, each time using existing paths if possible and, if not, proposing new paths in green.",
       },
       short: {
         title: SHORT,
-        body: "Every point counts the same, so a trip between two quiet corners of town weighs as much as a trip to CU. Points at campus, Pearl Street and schools would aim it at real trips.",
+        body: "Every point counts the same, so a trip between two quiet corners of town weighs as much as a trip to a school. Rider counts or points of interest could potentially improve recommendations.",
       },
     } as Record<string, StepText>)[sid];
   }
@@ -155,7 +155,7 @@ function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number |
         body: `It follows the shortest street route between spots less than half a mile apart. If none of it is protected, that's a gap: ${data.fix_stages.n.toLocaleString()} of them, in gray.`,
       },
       rides: {
-        title: "Count the rides",
+        title: "Simulate rides",
         body: `It simulates ${big(data.fix_stages.total)} short rides from ${data.fix_stages.spots.length} random spots. Thicker streets carry more of them, and the ${f.length} busiest gaps are its picks, in green.`,
       },
       first: {
@@ -164,7 +164,7 @@ function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number |
       },
       short: {
         title: SHORT,
-        body: "It only upgrades streets cars can drive, never a new crossing like the tunnel under Broadway. Rides can start at driveways, and south Boulder has the most mapped, so it gets extra rides.",
+        body: "The start points for the simulated rides are random. But OpenStreetMap has more mapped driveways in south Boulder, so it gets extra rides and thus more gap fixes.",
       },
     } as Record<string, StepText>)[sid];
   }
@@ -182,7 +182,7 @@ function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number |
   return ({
     pieces: {
       title: "Find the pieces",
-      body: `LinkBikeNet finds ${base.pieces} separate pieces of protected path that streets could join. The biggest, in dark blue, holds ${Math.round(base.share)}% of their length.`,
+      body: `LinkBikeNet finds ${base.pieces} separate pieces of protected path. The biggest, in dark blue, holds ${Math.round(base.share)}% of their combined length.`,
     },
     first: {
       title: "Join the closest",
@@ -201,14 +201,14 @@ function stepText(card: ExplainStep, sid: string, data: NetworkData, n: number |
       title: "The biggest jump",
       body: jump && (
         <>
-          Link {jump.rank}, about {fmtLen(jump.p.link_length)} on the {jump.p.streets}, joins {fmtMi(jump.meters)} mi of path at once, more than any other.
+          Link {jump.rank}, about {fmtLen(jump.p.link_length)} on the {jump.p.streets}, connects {fmtMi(jump.meters)} mi of path at once, more than any other.
           {count}
         </>
       ),
     },
     short: {
       title: SHORT,
-      body: jump && `It only looks for the next closest piece, not at what lies beyond it or who would ride there. That's how the link with the biggest payoff came ${jump.rank}${nth(jump.rank)} of ${f.length}.`,
+      body: jump && `Its top 3 gaps, all at Folsom and Arapahoe, seem to be quirks of OpenStreetMap tagging. It also has no concept of how useful a link is: the one with the biggest payoff came ${jump.rank}${nth(jump.rank)} of ${f.length}.`,
     },
   } as Record<string, StepText>)[sid];
 }

@@ -657,7 +657,7 @@ Full record and remaining departures: `.claude/boulder-bikenet-assumptions-audit
   - Link: 1 the biggest piece turns dark; 2 it pulses, then the first 28 links (all under 20 ft); 3 up to link 142; 4 link 143 (49 ft, Norwood) alone: 8.8 mi join, 88% -> 94%.
     One framing of north Boulder shows link and payoff together, so replay never moves the map. Shortcoming is now "only sees the next closest piece" (143rd of 189).
   - **Fix's spots cluster in south Boulder, and it's real:** FixBikeNet draws spots from all intersections, driveways included. OSM has 1,395 driveways mapped around Table Mesa
-    (39.970-39.990, -105.268 to -105.240) and 786 in the rest of town, so that 10% of the street length gets 82 of 300 spots, and 5 of the top 10 picks are down there (whether the cluster causes that is untested). On Fix's last step since 2026-12-24, in place of "rides start anywhere".
+    (39.970-39.990, -105.268 to -105.240) and 786 in the rest of town, so that 10% of the street length gets 82 of 300 spots, and 5 of the top 10 picks are down there (tested 2026-12-24, 2 seeds each: with driveways 14-15 of 50 picks and 5 of the top 10 are south of 39.995; with driveway edges removed 2-3 and 0, and Ludlow St is no longer #1). On Fix's last step since 2026-12-24, in place of "rides start anywhere".
   - Test: `bikenet-fix-link-card-check.mjs`. 60 fps on desktop, 51+ at phone size with the CPU slowed 4x.
 - **Card layout, all three (Lucas, 2026-12-24: 4+ text styles, is Close needed, is the play button in the right place):** "‹ Grow from what's there" both names the card and
   closes it (replaces the gray label + Close); replay lives in the step dots, so it no longer slides with the title's length; one text size (13px) under the panel title.
