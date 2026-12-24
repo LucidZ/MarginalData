@@ -391,63 +391,38 @@ html.bbn-shell .site-footer {
   padding-top: 5px;
 }
 
-/* Today | Plan side by side: the picked network's column is outlined like its row in the switch above,
-   the other is muted and picks its network on a tap */
-.bbn-split-two {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
+/* Today | Plan side by side: the picked network's column is bold, the other muted. Not a control:
+   the switch above it is the only place to pick */
 .bbn-split-two .bbn-col {
-  padding-left: 8px;
-  padding-right: 8px;
-  border-left: 1.5px solid transparent;
-  border-right: 1.5px solid transparent;
   color: var(--bbn-muted);
   font-weight: 400;
-  cursor: pointer;
 }
 
 .bbn-split-two .bbn-col.sel {
   color: var(--bbn-ink);
   font-weight: 600;
-  border-left-color: var(--bbn-ink);
-  border-right-color: var(--bbn-ink);
-  cursor: default;
 }
 
-.bbn-split-two th.bbn-col {
-  padding-top: 3px;
-  border-top: 1.5px solid transparent;
-  border-radius: 7px 7px 0 0;
+.bbn-split-two .bbn-split-dist .bbn-col:not(.sel),
+.bbn-split-two .bbn-split-time .bbn-col:not(.sel) {
+  font-weight: 400;
 }
 
-.bbn-split-two th.bbn-col.sel {
-  border-top-color: var(--bbn-ink);
+/* Fades in under the switch as it slides down into place */
+.bbn-split {
+  animation: bbn-fade-in 0.3s 0.15s both;
 }
 
-.bbn-split-two tbody tr:last-child td.bbn-col {
-  padding-bottom: 4px;
-  border-bottom: 1.5px solid transparent;
-  border-radius: 0 0 7px 7px;
+@keyframes bbn-fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
-.bbn-split-two tbody tr:last-child td.bbn-col.sel {
-  border-bottom-color: var(--bbn-ink);
-}
-
-.bbn-split-two th.bbn-col button {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: inherit;
-}
-
-.bbn-split-two th.bbn-col.sel button {
-  color: var(--bbn-ink);
-  font-weight: 600;
+@media (prefers-reduced-motion: reduce) {
+  .bbn-split {
+    animation: none;
+  }
 }
 
 .bbn-split-note td {
@@ -578,6 +553,21 @@ html.bbn-shell .site-footer {
 
 .bbn-settings > h2:first-child {
   margin-top: 4px;
+}
+
+/* The ride's class bar, one per switch row */
+.bbn-bar {
+  display: flex;
+  height: 10px;
+  margin-top: 7px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--bbn-soft);
+}
+
+.bbn-bar i {
+  display: block;
+  min-width: 0;
 }
 
 /* From / To search */
@@ -772,13 +762,21 @@ html.bbn-shell .site-footer {
   color: #0f6b30;
 }
 
-/* Today / with BikeNetKit's plan: the rows are the switch. The picked one is outlined; the other is
-   dimmed but keeps its number at full strength, so the plan's gain still invites a tap. */
+/* Today / BikeNetKit's plan: the rows are the switch, drawn as a segmented control. The gray track says
+   "pick one of these"; the picked row is a raised white card on it, the other sits flat on the track and
+   darkens on hover. Above From/To before a ride, under the ride's settings once there is one */
 .bbn-pick {
   display: flex;
   flex-direction: column;
   gap: 4px;
   margin: 4px 0 6px;
+  padding: 5px;
+  border-radius: 13px;
+  background: #eceef1;
+}
+
+.bbn-ride .bbn-pick {
+  margin: 0 0 10px;
 }
 
 .bbn-pick-row {
@@ -787,21 +785,27 @@ html.bbn-shell .site-footer {
   text-align: left;
   font: inherit;
   color: var(--bbn-ink);
-  background: var(--bbn-soft);
-  border: 1.5px solid transparent;
+  background: transparent;
+  border: none;
   border-radius: 8px;
-  padding: 7px 10px 8px;
+  padding: 8px 10px;
   cursor: pointer;
+  transition: background-color 0.15s, box-shadow 0.15s;
 }
 
 .bbn-pick-row:hover {
-  border-color: var(--bbn-line);
+  background: rgba(0, 0, 0, 0.045);
 }
 
 .bbn-pick-row.on {
   background: var(--bbn-bg);
-  border-color: var(--bbn-ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
   cursor: default;
+}
+
+.bbn-pick-row:focus-visible {
+  outline: 2px solid #2457a6;
+  outline-offset: 1px;
 }
 
 .bbn-pick-head {

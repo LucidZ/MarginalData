@@ -4,8 +4,8 @@ import type { Place, PlaceIndex } from "./search";
 import type { Slots } from "./routeLayers";
 import { PIN_COLORS } from "./routeLayers";
 import { type NetworkView } from "./networkLayers";
-import { CLASS_COLOR, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, fmtLen, planName, fmtMi, rideMin } from "./style";
-import { useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
+import { CLASS_COLOR, CLASS_LABEL, PREFERENCE_LABEL, PROFILES, REC_COLOR, NEW_LINK_LABEL, fmtLen, planName, fmtMi, rideMin } from "./style";
+import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
 import SearchBox from "./SearchBox";
 
 export type GraphStatus = "loading" | "error" | "ready";
@@ -55,6 +55,27 @@ interface Props {
 }
 
 const pct = (x: number, of: number) => `${Math.round((100 * x) / of)}%`;
+/** The ride's "protected" share: protected paths (new links included) plus sidewalks open to bikes. */
+const offRoad = (x: RouteResult) => x.by.protected + x.by["shared path/sidewalk"];
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The ride split by class, in the table's order: protected, then the plan's new links, then the rest. */
+function ClassBar({ R, classes }: { R: RouteResult; classes: BikeClass[] }) {
+  return (
+    <span className="bbn-bar" aria-hidden="true">
+      {classes.map((c) =>
+        c === "protected" ? (
+          [
+            <i key="p" style={{ flexGrow: R.by.protected - R.planned, background: CLASS_COLOR.protected }} title={CLASS_LABEL.protected} />,
+            <i key="n" style={{ flexGrow: R.planned, background: REC_COLOR }} title={NEW_LINK_LABEL} />,
+          ]
+        ) : (
+          <i key={c} style={{ flexGrow: R.by[c], background: CLASS_COLOR[c] }} title={CLASS_LABEL[c]} />
+        ),
+      )}
+    </span>
+  );
+}
 /** Small print behind a row's ⓘ: only the classes that need explaining. */
 const NOTE: Partial<Record<BikeClass, string>> = {
   "shared path/sidewalk": "BikeNetKit counts these as protected, but they're shared with people on foot and cross driveways and crosswalks, so expect to slow down.",
@@ -64,10 +85,10 @@ const NOTE: Partial<Record<BikeClass, string>> = {
 };
 
 /** The ride's distance, time and split by class, in the bar's order (new protected links right after
- *  protected). Once the plan is loaded, always today and the plan side by side: the network picked in the
- *  switch above is outlined the same way, and a tap on the other column picks it. */
-function SplitTable({ R, T, P, on, setOn, classes }: {
-  R: RouteResult; T?: RouteResult; P?: RouteResult; on: boolean; setOn: (on: boolean) => void; classes: BikeClass[];
+ *  protected). Once the plan is loaded, always today and the plan side by side; the network picked in the
+ *  switch above is the bold column. The switch is the only control: the columns don't pick. */
+function SplitTable({ R, T, P, on, classes }: {
+  R: RouteResult; T?: RouteResult; P?: RouteResult; on: boolean; classes: BikeClass[];
 }) {
   const [open, setOpen] = useState<BikeClass | null>(null);
   const share = (x: RouteResult, key: BikeClass | "new") =>
@@ -81,8 +102,7 @@ function SplitTable({ R, T, P, on, setOn, classes }: {
   const rows = keys.filter((k) => cols.some((x) => share(x, k) >= 0.005 * x.m));
   const cells = (f: (x: RouteResult) => ReactNode) =>
     cols.map((x, i) => (
-      <td key={i} className={two ? (i === sel ? "bbn-col sel" : "bbn-col") : undefined}
-        onClick={two && i !== sel ? () => setOn(i === 1) : undefined}>
+      <td key={i} className={two ? (i === sel ? "bbn-col sel" : "bbn-col") : undefined}>
         {f(x)}
       </td>
     ));
@@ -93,9 +113,7 @@ function SplitTable({ R, T, P, on, setOn, classes }: {
           <tr>
             <th />
             {["Today", "Plan"].map((h, i) => (
-              <th key={h} className={i === sel ? "bbn-col sel" : "bbn-col"}>
-                <button aria-pressed={i === sel} onClick={() => setOn(i === 1)}>{h}</button>
-              </th>
+              <th key={h} className={i === sel ? "bbn-col sel" : "bbn-col"}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -140,7 +158,7 @@ function SplitTable({ R, T, P, on, setOn, classes }: {
               })}
             </tr>,
             open === k && note && (
-              // The note sits under the label only, so the picked column's outline runs unbroken past it
+              // The note sits under the label only, beside the two number columns
               <tr key={`${k}-note`} className="bbn-split-note">
                 <td colSpan={two ? 1 : 2}>
                   {share(S, k) >= 50 && <>{fmtLen(share(S, k))} on this ride. </>}
@@ -166,12 +184,32 @@ function DashSample() {
   );
 }
 
-/** The page's switch: Today or with the plan, above From/To. Network details only: how connected each
- *  network's protected paths are (the ride's details are in the table under the ride, by network). */
-function PlanSwitch({ plan, ride }: { plan: PlanInfo; ride: boolean }) {
-  const row = (on: boolean, label: string, share: number | undefined) => {
+/** The page's switch: Today or with the plan. It's the only control for which network the map shows.
+ *  Before a ride it sits above From/To and shows each network's connectedness (a network question);
+ *  with a ride it slides below the ride's settings and shows the ride instead: its class bar and
+ *  protected share on each network (the table under it has the details). */
+function PlanSwitch({ plan, T, P, classes, pickRef }: {
+  plan: PlanInfo; T?: RouteResult; P?: RouteResult; classes: BikeClass[]; pickRef: Ref<HTMLDivElement>;
+}) {
+  const ride = !!T;
+  const row = (on: boolean, label: string, R: RouteResult | undefined, share: number | undefined) => {
     const dash = ride && !on && plan.on && plan.todayShown;
-    const netUp = on && share !== undefined && plan.share && share > plan.share.today + 0.005;
+    let stat: ReactNode = null;
+    if (ride && R) {
+      const up = on && T && offRoad(R) / R.m > offRoad(T) / T.m + 0.005;
+      stat = (
+        <span className="bbn-pick-net" title="Share of this ride on protected paths, new links and sidewalks open to bikes">
+          <b className={on ? (up ? "bbn-up" : undefined) : "bbn-blue"}>{pct(offRoad(R), R.m)}</b> protected
+        </span>
+      );
+    } else if (!ride && share !== undefined) {
+      const up = on && plan.share && share > plan.share.today + 0.005;
+      stat = (
+        <span className="bbn-pick-net" title="Share of the protected paths that join up into one network">
+          <b className={on ? (up ? "bbn-up" : undefined) : "bbn-blue"}>{Math.round(100 * share)}%</b> connected
+        </span>
+      );
+    }
     return (
       <button role="radio" aria-checked={plan.on === on} className={`bbn-pick-row${plan.on === on ? " on" : ""}`}
         onClick={() => plan.setOn(on)}>
@@ -180,21 +218,28 @@ function PlanSwitch({ plan, ride }: { plan: PlanInfo; ride: boolean }) {
             {label}
             {dash && <DashSample />}
           </span>
-          {share !== undefined && (
-            <span className="bbn-pick-net" title="Share of the protected paths that join up into one network">
-              <b className={on ? (netUp ? "bbn-up" : undefined) : "bbn-blue"}>{Math.round(100 * share)}%</b> connected
-            </span>
-          )}
+          {stat}
         </span>
+        {/* Both rows always show their bar: when the plan doesn't change the ride, matching bars say so */}
+        {ride && R && <ClassBar R={R} classes={classes} />}
       </button>
     );
   };
   return (
-    <div className="bbn-pick" role="radiogroup" aria-label="Which network">
-      {row(false, "Today's Bike Network", plan.share?.today)}
-      {plan.data && row(true, `With ${planName(plan.view.tool)}`, plan.share?.plan)}
+    <div ref={pickRef} className="bbn-pick" role="radiogroup" aria-label="Which network the map shows">
+      {row(false, "Today's Bike Network", T, plan.share?.today)}
+      {plan.data && row(true, `With ${planName(plan.view.tool)}`, P, plan.share?.plan)}
     </div>
   );
+}
+
+/** Where an element sits in the page's layout, ignoring scrolling and transforms (so a scroll between
+ *  two renders, or a slide still running, doesn't throw off the next slide). */
+function layoutTop(el: HTMLElement | null): number | undefined {
+  if (!el) return undefined;
+  let y = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
+  return y;
 }
 
 export default function RoutePanel(props: Props) {
@@ -204,14 +249,42 @@ export default function RoutePanel(props: Props) {
   const P = plan.planned?.byProfile[profile];
   const any = !!(pins[0] || pins[1]);
   const both = !!(pins[0] && pins[1]);
-  // The plan changes this ride: a cheaper route, or a different one. A longer, mostly protected
-  // route can cost about the same as today's, and the map still draws it, so the card must agree.
+  const rideMode = !!R;
+  const switchProps = { plan, T, P: plan.data ? P : undefined, classes };
+
+  // The switch moves when a ride appears or goes: slide it (and From/To, which it leaves or rejoins)
+  // from where it was to where it lands, instead of jumping
+  const pickRef = useRef<HTMLDivElement>(null);
+  const fromEl = useRef<HTMLDivElement | null>(null);
+  const setFrom = useCallback((el: HTMLDivElement | null) => {
+    fromEl.current = el;
+    if (typeof fromRef === "function") fromRef(el);
+    else if (fromRef) (fromRef as MutableRefObject<HTMLDivElement | null>).current = el;
+  }, [fromRef]);
+  const tops = useRef<{ pick?: number; from?: number }>({});
+  const lastMode = useRef(rideMode);
+  useLayoutEffect(() => {
+    const was = tops.current;
+    const now = { pick: layoutTop(pickRef.current), from: layoutTop(fromEl.current) };
+    tops.current = now;
+    if (lastMode.current === rideMode) return;
+    lastMode.current = rideMode;
+    if (reducedMotion()) return;
+    const slide = (el: HTMLElement | null, a?: number, b?: number) => {
+      if (el && a !== undefined && b !== undefined && a !== b)
+        el.animate([{ transform: `translateY(${a - b}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+    };
+    slide(pickRef.current, was.pick, now.pick);
+    // The rider preference row appears right under From/To: it rides along with it, so the two never overlap
+    const pref = fromEl.current?.nextElementSibling as HTMLElement | null;
+    for (const el of [fromEl.current, pref?.classList.contains("bbn-pref") ? pref : null]) slide(el, was.from, now.from);
+  });
 
   return (
     <>
-      <PlanSwitch plan={plan} ride={!!T} />
+      {!rideMode && <PlanSwitch {...switchProps} pickRef={pickRef} />}
       {!both && <p className="bbn-prompt">How would your ride change?</p>}
-      <div ref={fromRef} className="bbn-fromto">
+      <div ref={setFrom} className="bbn-fromto">
         <StopList enabled={both && stops.labels.length > 0 && !stops.adding} reorder={stops.reorder} extra={stops.adding && (
           <SearchBox index={places} badge={<i className="bbn-via bbn-via-new" />} placeholder="Add stop: search or tap the map" value=""
             onPick={stops.add} onClear={() => {}} onRemove={() => stops.setAdding(false)} removeLabel="Cancel" autoFocus={!props.touch} />
@@ -245,7 +318,8 @@ export default function RoutePanel(props: Props) {
 
       {R && routes && (
         <div className="bbn-ride">
-          <SplitTable R={R} T={T} P={plan.data ? P : undefined} on={plan.on} setOn={plan.setOn} classes={classes} />
+          <PlanSwitch {...switchProps} pickRef={pickRef} />
+          <SplitTable R={R} T={T} P={plan.data ? P : undefined} on={plan.on} classes={classes} />
         </div>
       )}
     </>

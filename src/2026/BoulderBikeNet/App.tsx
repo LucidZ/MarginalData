@@ -111,12 +111,15 @@ export default function App() {
       ro.disconnect();
     };
   }, []);
-  // Phone peek: down to the ride's Today/Plan rows once there is a ride, else the title and From/To boxes
+  // Phone peek: down to the Today/Plan rows when they fit in the peek's cap (they sit under From/To and the
+  // rider preference once there's a ride), else down to the From/To boxes, so no row is cut in half
   const measurePeek = useRef(() => {});
   measurePeek.current = () => {
-    const q = (sel: string) => rootRef.current?.querySelector<HTMLElement>(sel);
-    const end = q(".bbn-pick") ?? fromRef.current;
-    if (end) setPeekH(end.offsetTop + end.offsetHeight + 12);
+    const bottom = (el: HTMLElement | null | undefined) => (el ? el.offsetTop + el.offsetHeight + 12 : null);
+    const pick = bottom(rootRef.current?.querySelector<HTMLElement>(".bbn-pick"));
+    const from = bottom(fromRef.current);
+    const h = pick !== null && (pick <= Math.round(rootH * 0.45) || from === null) ? pick : from;
+    if (h !== null) setPeekH(h);
   };
   const [snap, setSnap] = useState<Snap>("peek");
   const [dragH, setDragH] = useState<number | null>(null);
@@ -601,7 +604,7 @@ export default function App() {
     if (hasRide) rootRef.current?.querySelector(".bbn-panel-body")?.scrollTo({ top: 0 });
   }, [hasRide]);
   useEffect(() => () => cancelAnimationFrame(growRaf.current), []);
-  useLayoutEffect(() => measurePeek.current(), [routes, planOn, profile, pane, notes, explaining, graphStatus, data, todayShare]);
+  useLayoutEffect(() => measurePeek.current(), [routes, planOn, profile, pane, notes, explaining, graphStatus, data, todayShare, rootH]);
   useEffect(() => {
     if (!map) return;
     // The user took over the map (drag, pinch, wheel, zoom buttons); a tap that drops a pin changes the pins anyway
