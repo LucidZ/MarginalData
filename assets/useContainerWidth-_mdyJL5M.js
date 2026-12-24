@@ -1,0 +1,1 @@
+import{r as e}from"./index-Cb9Ir1XE.js";const f=(n=900)=>{const t=e.useRef(null),[o,c]=e.useState(n);return e.useEffect(()=>{const r=t.current;if(!r)return;const s=new ResizeObserver(u=>{c(Math.floor(u[0].contentRect.width))});return s.observe(r),()=>s.disconnect()},[]),[t,o]};export{f as u};

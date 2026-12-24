@@ -5,7 +5,14 @@
     <link>https://marginaldata.com/</link>
     <description>Small interactive experiments in data and visualization.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 21 Dec 2026 19:29:08 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 24 Dec 2026 21:59:06 GMT</lastBuildDate>
+    <item>
+      <title>Where Should Boulder Build Its Next Bike Paths? — Marginal Data</title>
+      <link>https://marginaldata.com/2026/BoulderBikeNet</link>
+      <guid>https://marginaldata.com/2026/BoulderBikeNet</guid>
+      <pubDate>Thu, 24 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Plot a bike ride across Boulder, then see how it would change if the city built the protected paths that three open-source algorithms suggest.</description>
+    </item>
     <item>
       <title>Do Colors Gravitate to Certain Parts of a Flag? — Marginal Data</title>
       <link>https://marginaldata.com/2026/FlagColorPropensity</link>
