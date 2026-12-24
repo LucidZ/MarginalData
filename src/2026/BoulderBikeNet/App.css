@@ -1,0 +1,1513 @@
+/* App shell while this page is open: the page doesn't scroll, only the panel does, so scrolling the
+   panel can't push the map off screen. The site footer is dropped (the header still links home). */
+html.bbn-shell,
+html.bbn-shell body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html.bbn-shell .site-footer {
+  display: none;
+}
+
+.bbn-root {
+  color-scheme: light;
+  --bbn-ink: #1d1d1f;
+  --bbn-muted: #6b6b70;
+  --bbn-line: #e3e3e6;
+  --bbn-bg: #ffffff;
+  --bbn-soft: #f6f6f8;
+  --bbn-accent: #e8590c;
+  --bbn-link: #1c5fa8;
+
+  display: block;
+  /* Fill the viewport below the site header (measured in App) */
+  height: calc(100dvh - var(--bbn-header-h, 51px));
+  position: relative;
+  overflow: hidden;
+  background: var(--bbn-bg);
+  color: var(--bbn-ink);
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  border-top: 1px solid var(--bbn-line);
+}
+
+/* Desktop: a card floating over the map's top-left corner, as tall as its content (CARD_EDGE in App) */
+.bbn-panel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 1001;
+  width: 340px;
+  max-height: calc(100% - 24px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bbn-bg);
+  border-radius: 12px;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.16);
+  box-sizing: border-box;
+}
+
+.bbn-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 14px;
+}
+
+/* Phone sheet grab bar; hidden on desktop */
+.bbn-handle {
+  display: none;
+}
+
+.bbn-panel h1 {
+  font-size: 16px;
+  margin: 0;
+  color: var(--bbn-ink);
+  flex: 1;
+}
+
+/* Title row: name, then ⓘ and ⚙ */
+.bbn-title {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.bbn-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--bbn-muted);
+  cursor: pointer;
+}
+
+.bbn-icon:hover {
+  background: var(--bbn-soft);
+  color: var(--bbn-ink);
+}
+
+.bbn-icon.on {
+  background: var(--bbn-ink);
+  color: #fff;
+}
+
+/* Section heads read like the ride card's own ("Rider preference") */
+.bbn-panel h2 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bbn-ink);
+  margin: 14px 0 4px;
+}
+
+.bbn-panel p {
+  margin: 0 0 8px;
+}
+
+.bbn-muted {
+  color: var(--bbn-muted);
+}
+
+.bbn-mapwrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.bbn-map {
+  flex: 1;
+}
+
+/* Segmented buttons: modes, versions, route styles */
+.bbn-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border: 1px solid var(--bbn-line);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 4px 0 8px;
+}
+
+.bbn-seg button {
+  border: 0;
+  border-right: 1px solid var(--bbn-line);
+  background: #fafafa;
+  padding: 7px 6px;
+  font: inherit;
+  color: var(--bbn-ink);
+  cursor: pointer;
+}
+
+.bbn-seg button:last-child {
+  border-right: 0;
+}
+
+.bbn-seg button.on {
+  background: var(--bbn-ink);
+  color: #fff;
+}
+
+.bbn-modes {
+  margin-top: 10px;
+}
+
+.bbn-modes button {
+  font-weight: 600;
+  padding: 9px 6px;
+}
+
+.bbn-seg-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border: 0;
+  overflow: visible;
+}
+
+.bbn-seg-wrap button,
+.bbn-seg-wrap button:last-child {
+  border: 1px solid var(--bbn-line);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+.bbn-seg-3 button b {
+  display: block;
+  font-size: 13px;
+}
+
+.bbn-seg-3 button span {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.bbn-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+  cursor: pointer;
+}
+
+.bbn-sw {
+  display: inline-block;
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.bbn-sw-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.bbn-tag {
+  font-size: 11px;
+  color: var(--bbn-muted);
+}
+
+.bbn-tag-diff {
+  color: var(--bbn-accent);
+  font-weight: 600;
+}
+
+.bbn-range {
+  width: 100%;
+}
+
+.bbn-nowrap {
+  white-space: nowrap;
+}
+
+.bbn-rec {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.bbn-adv {
+  margin-top: 18px;
+  border-top: 1px solid var(--bbn-line);
+  padding-top: 10px;
+}
+
+.bbn-adv summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--bbn-muted);
+}
+
+.bbn-new,
+.bbn-new .bbn-link {
+  color: var(--bbn-accent);
+  font-weight: 600;
+}
+
+.bbn-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--bbn-link);
+  cursor: pointer;
+  text-align: left;
+}
+
+.bbn-link:hover {
+  text-decoration: underline;
+}
+
+.bbn-link:disabled {
+  color: var(--bbn-muted);
+  cursor: default;
+  text-decoration: none;
+}
+
+.bbn-btn {
+  font: inherit;
+  border: 1px solid var(--bbn-line);
+  background: #fafafa;
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  margin-top: 8px;
+}
+
+.bbn-empty {
+  background: var(--bbn-soft);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--bbn-muted);
+  margin: 8px 0;
+}
+
+.bbn-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.bbn-note {
+  margin-top: 16px !important;
+  font-size: 12px;
+}
+
+/* Ride card */
+.bbn-ride {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--bbn-line);
+}
+
+/* The ride's split by class, headed by its distance */
+.bbn-split {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.bbn-split th {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--bbn-muted);
+  text-align: right;
+  padding: 0 0 2px 8px;
+}
+
+.bbn-split td {
+  padding: 2px 0;
+  vertical-align: middle;
+}
+
+.bbn-split td + td {
+  text-align: right;
+  white-space: nowrap;
+  padding-left: 8px;
+}
+
+/* Swatch beside the label; a wrapped label hangs past the swatch */
+.bbn-split-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.bbn-split-label .bbn-sw {
+  width: 14px;
+  height: 5px;
+  position: relative;
+  top: -2px;
+}
+
+/* Distance and riding time: the whole the shares below divide up */
+.bbn-split .bbn-split-dist td,
+.bbn-split .bbn-split-time td {
+  font-weight: 600;
+}
+
+.bbn-split .bbn-split-time td {
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--bbn-line);
+}
+
+.bbn-split .bbn-split-time + tr td {
+  padding-top: 5px;
+}
+
+/* Today | Plan side by side: the picked network's column is bold, the other muted. Not a control:
+   the switch above it is the only place to pick */
+.bbn-split-two .bbn-col {
+  color: var(--bbn-muted);
+  font-weight: 400;
+}
+
+.bbn-split-two .bbn-col.sel {
+  color: var(--bbn-ink);
+  font-weight: 600;
+}
+
+.bbn-split-two .bbn-split-dist .bbn-col:not(.sel),
+.bbn-split-two .bbn-split-time .bbn-col:not(.sel) {
+  font-weight: 400;
+}
+
+/* Fades in under the switch as it slides down into place */
+.bbn-split {
+  animation: bbn-fade-in 0.3s 0.15s both;
+}
+
+@keyframes bbn-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bbn-split {
+    animation: none;
+  }
+}
+
+/* A term with a definition behind it (Term): dotted underline, not an ⓘ */
+.bbn-term {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--bbn-muted);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.bbn-term:hover,
+.bbn-term[aria-expanded="true"] {
+  text-decoration-color: currentColor;
+}
+
+.bbn-term-pop {
+  position: fixed;
+  z-index: 5000;
+  max-width: 240px;
+  padding: 7px 10px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.4;
+  white-space: normal;
+  color: #222;
+}
+
+.bbn-term-pop figure {
+  margin: -1px -4px 6px;
+}
+
+.bbn-term-pop img {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+}
+
+.bbn-term-pop figcaption {
+  font-size: 10px;
+  color: var(--bbn-muted);
+  margin-top: 2px;
+}
+
+/* The map key: a fixed spot top-right (the card is top-left, zoom and Street View bottom-right); its rows switch layers on and off */
+.bbn-maplegend {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  box-sizing: border-box;
+  width: 252px; /* fits the longest row; fixed, so switching methods or moving the slider never resizes it */
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 8px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.14);
+  padding: 6px 10px 7px;
+  font-size: 12px;
+}
+
+.bbn-maplegend .bbn-check {
+  gap: 7px;
+  margin: 2px 0;
+  white-space: nowrap;
+}
+
+/* Fixed-width slot for the miles so the row (and box) don't shift as the slider moves */
+.bbn-maplegend-mi {
+  display: inline-block;
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bbn-maplegend .bbn-check input {
+  margin: 0;
+}
+
+/* Under "Protected paths today": the lighter shade of it (no checkbox of its own), indented one step further */
+.bbn-maplegend-sub {
+  display: flex;
+  align-items: center;
+  padding-left: 34px;
+  font-size: 0.92em;
+  cursor: default;
+}
+
+.bbn-maplegend-sub.off {
+  color: var(--bbn-muted);
+}
+
+.bbn-maplegend-sub.off .bbn-sw {
+  opacity: 0.4;
+}
+
+/* Today picked: the plan's row and slider grey out (still usable: the slider turns the plan back on) */
+.bbn-maplegend-plan.off {
+  color: var(--bbn-muted);
+}
+
+.bbn-maplegend-plan.off .bbn-sw,
+.bbn-maplegend-range.off {
+  opacity: 0.4;
+}
+
+/* The build-order slider sits under its row, lined up with the swatches */
+.bbn-maplegend-range {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 2px 0 0 20px;
+  accent-color: #16a34a;
+}
+
+/* One line under the title: what the map's blue and green are */
+.bbn-lede {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--bbn-muted);
+}
+
+.bbn-sw-thick {
+  height: 5px;
+}
+
+.bbn-sw-thin {
+  height: 2px;
+}
+
+/* ⓘ view */
+.bbn-about {
+  margin-top: 8px;
+}
+
+.bbn-panel .bbn-about p {
+  margin-bottom: 9px;
+}
+
+/* The ride's class bar, one per switch row */
+.bbn-bar {
+  display: flex;
+  height: 10px;
+  margin-top: 7px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--bbn-soft);
+}
+
+.bbn-bar i {
+  display: block;
+  min-width: 0;
+}
+
+/* From / To search */
+.bbn-fromto {
+  margin: 10px 0 0;
+}
+
+.bbn-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.bbn-search-field {
+  position: relative;
+  flex: 1;
+}
+
+.bbn-search input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 9px;
+  border: 1px solid #c9c9cf;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--bbn-ink);
+}
+
+.bbn-search input:focus {
+  outline: 2px solid var(--bbn-link);
+  outline-offset: -1px;
+}
+
+.bbn-results {
+  position: absolute;
+  z-index: 1100;
+  left: 0;
+  right: 0;
+  top: calc(100% + 2px);
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--bbn-line);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.bbn-results li {
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.bbn-results li.hi {
+  background: var(--bbn-soft);
+}
+
+.bbn-results-none {
+  padding: 8px 10px;
+  color: var(--bbn-muted);
+}
+
+.bbn-fromto-ctl {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding-left: 30px;
+  flex-wrap: wrap;
+}
+
+.bbn-fromto > .bbn-small,
+.bbn-fromto > .bbn-empty {
+  margin: 6px 0 0 30px;
+}
+
+.bbn-small {
+  font-size: 12px;
+}
+
+.bbn-pin.bbn-pin-inline {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+/* Stop rows between From and To: the map's via marker, centred in the A/B badge's slot */
+.bbn-badge-slot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bbn-badge-slot .bbn-via {
+  cursor: default;
+}
+.bbn-badge-slot .bbn-via-new {
+  border-style: dashed;
+  box-shadow: none;
+}
+.bbn-stop-x {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--bbn-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.bbn-stop-x:hover {
+  background: var(--bbn-soft);
+  color: var(--bbn-ink);
+}
+/* A and B rows hold the ✕'s place so every row's field and handle line up */
+.bbn-stop-x-gap {
+  flex: none;
+  width: 24px;
+}
+
+/* Reordering the From / stops / To list: a handle at each row's end */
+.bbn-grip {
+  flex: none;
+  width: 22px;
+  height: 28px;
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--bbn-muted);
+  fill: currentColor;
+  cursor: grab;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bbn-grip:hover {
+  background: var(--bbn-soft);
+  color: var(--bbn-ink);
+}
+.bbn-stoplist [data-row] {
+  position: relative;
+  transition: transform 150ms ease;
+}
+.bbn-stoplist.dragging,
+.bbn-stoplist.dragging .bbn-grip {
+  cursor: grabbing;
+  user-select: none;
+}
+.bbn-stoplist [data-row].held {
+  z-index: 2;
+  transition: none;
+}
+.bbn-stoplist [data-row].held input {
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
+
+/* Top-10 rank badges on the network map (Leaflet divIcon) */
+.bbn-rank {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1.5px solid #0f6b30;
+  color: #0f6b30;
+  font: 700 10px/15px system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+.bbn-rank.long {
+  width: 26px;
+  margin-left: -4px;
+  border-radius: 9px;
+}
+
+.bbn-rank.on {
+  background: #111;
+  border-color: #111;
+  color: #fff;
+}
+
+.bbn-delta {
+  display: block;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bbn-delta b {
+  color: #0f6b30;
+}
+
+/* Today / BikeNetKit's plan: the rows are the switch, drawn as a segmented control. The gray track says
+   "pick one of these"; the picked row is a raised white card on it, the other sits flat on the track and
+   darkens on hover. Above From/To before a ride, under the ride's settings once there is one */
+.bbn-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 6px;
+  padding: 5px;
+  border-radius: 13px;
+  background: #eceef1;
+}
+
+.bbn-ride .bbn-pick {
+  margin: 0 0 10px;
+}
+
+.bbn-pick-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--bbn-ink);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+
+.bbn-pick-row:hover {
+  background: rgba(0, 0, 0, 0.045);
+}
+
+.bbn-pick-row.on {
+  background: var(--bbn-bg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  cursor: default;
+}
+
+.bbn-pick-row:focus-visible {
+  outline: 2px solid #2457a6;
+  outline-offset: 1px;
+}
+
+.bbn-pick-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bbn-pick-label {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.bbn-pick-row:not(.on) .bbn-pick-label {
+  color: var(--bbn-muted);
+}
+
+/* The network number */
+.bbn-pick-net {
+  white-space: nowrap;
+  color: var(--bbn-muted);
+}
+
+.bbn-pick-net b {
+  font-size: 15px;
+  color: var(--bbn-ink);
+}
+
+.bbn-pick-net b.bbn-up {
+  color: #0f6b30;
+}
+
+/* Text that names a map color: same blue as the protected lines, the dark green the plan numbers use */
+.bbn-lede b,
+.bbn-pick-net b.bbn-blue {
+  font-weight: 600;
+}
+
+b.bbn-blue {
+  color: #1f4e9c;
+}
+
+b.bbn-green {
+  color: #0f6b30;
+}
+
+/* Today's dashed route line after the Today label, keying the dashed line on the map */
+.bbn-linesample {
+  flex: none;
+  margin-left: 6px;
+}
+
+/* Under the switch, before From/To */
+.bbn-prompt {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Map pins (Leaflet divIcon) */
+.bbn-pin {
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font: 600 12px/1 system-ui, sans-serif;
+}
+
+/* Via points: smaller than the A/B pins, white with a dark ring */
+.bbn-via {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #111;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+}
+.bbn-tip-hint {
+  color: #666;
+  font-size: 11px;
+}
+/* The route line can be dragged (desktop): the canvas renderer's pointer becomes a grab hand */
+.bbn-map.bbn-route-hover .leaflet-interactive {
+  cursor: grab;
+}
+.bbn-map.bbn-route-dragging,
+.bbn-map.bbn-route-dragging .leaflet-interactive {
+  cursor: grabbing;
+}
+.bbn-map.bbn-route-dragging .leaflet-tooltip {
+  display: none;
+}
+
+/* Street View card: bottom-right beside the zoom buttons (Google Maps-style) */
+.bbn-photo {
+  position: absolute;
+  bottom: 24px;
+  right: 56px;
+  width: 260px;
+  max-width: calc(100% - 20px);
+  z-index: 1000;
+  background: #fff;
+  border: 1px solid var(--bbn-line);
+  border-radius: 8px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.14);
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+
+.bbn-photo-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.bbn-photo-close {
+  border: 0;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--bbn-muted);
+  padding: 0 2px;
+}
+
+.bbn-photo-ctl {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.bbn-photo-ctl a {
+  color: var(--bbn-link);
+}
+
+.bbn-photo-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--bbn-muted);
+}
+
+/* Street View person: a map button above the zoom buttons, dragged onto a street. Dark figure with a
+   white halo (amber would read as a painted lane); the arrow at its feet shows the facing. */
+.bbn-peg-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+
+.bbn-peg-btn:hover {
+  background: #f4f4f4;
+}
+
+.bbn-peg-btn .bbn-peg-man {
+  width: 22px;
+  height: 22px;
+  fill: #1f2937;
+}
+
+.bbn-peg-ghost,
+.bbn-peg-stand {
+  width: 56px;
+  height: 56px;
+}
+
+.bbn-peg-ghost {
+  position: fixed;
+  z-index: 3000;
+  margin: -28px 0 0 -28px; /* feet (box centre) on the pointer */
+  pointer-events: none;
+}
+
+.bbn-peg-stand .bbn-peg-man {
+  cursor: grab;
+  touch-action: none;
+}
+
+.bbn-peg-ghost .bbn-peg-man,
+.bbn-peg-stand .bbn-peg-man {
+  position: absolute;
+  left: 18px;
+  top: 10px; /* feet (y 22 of 24) land on the box centre */
+  width: 20px;
+  height: 20px;
+  fill: #1f2937;
+  stroke: #fff;
+  stroke-width: 2.4px;
+  paint-order: stroke;
+}
+
+/* Only the figure itself grabs the pointer (the marker box is non-interactive): lines next to it stay clickable */
+.bbn-peg-stand .bbn-peg-man {
+  pointer-events: auto;
+}
+
+/* Hover: the person tips over on its feet, ready to be picked up (as in Street View) */
+.bbn-peg-btn .bbn-peg-man,
+.bbn-peg-stand .bbn-peg-man {
+  transform-origin: 50% 92%; /* feet: y 22 of 24 */
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bbn-peg-btn:hover .bbn-peg-man,
+.bbn-peg-stand .bbn-peg-man:hover {
+  transform: rotate(-18deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bbn-peg-btn .bbn-peg-man,
+  .bbn-peg-stand .bbn-peg-man {
+    transition: none;
+  }
+}
+
+.bbn-peg-shadow {
+  position: absolute;
+  left: 22px;
+  top: 25px;
+  width: 12px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.bbn-peg-dir {
+  position: absolute;
+  inset: 0;
+  width: 56px;
+  height: 56px;
+  overflow: visible;
+  fill: #1f2937;
+  stroke: #fff;
+  stroke-width: 1.6px;
+  paint-order: stroke;
+}
+
+.bbn-peg-dir path:first-child {
+  fill: none;
+  stroke: #1f2937;
+  stroke-width: 2.4px;
+  stroke-linecap: round;
+}
+
+/* No street in reach: faded, and letting go does nothing */
+.bbn-peg-miss .bbn-peg-man {
+  opacity: 0.45;
+}
+
+.bbn-peg-label {
+  position: absolute;
+  left: 44px;
+  top: 2px;
+  white-space: nowrap;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  color: #1f2937;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 4px;
+  padding: 2px 6px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+.bbn-peg-target,
+.bbn-peg-target * {
+  cursor: grabbing !important;
+}
+
+/* Phone: full-height map with the panel as a bottom sheet over it (peek / half / full, set in App) */
+@media (max-width: 760px) {
+  .bbn-root {
+    display: block;
+  }
+
+  .bbn-mapwrap {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Keep the zoom buttons' opposite corner (attribution) above the sheet */
+  .bbn-mapwrap .leaflet-bottom {
+    bottom: var(--bbn-sheet-h, 0);
+    transition: bottom 0.25s ease;
+  }
+
+  .bbn-panel {
+    position: absolute;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: none;
+    z-index: 1001;
+    border-right: 0;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.16);
+    transition: height 0.25s ease;
+  }
+
+  .bbn-panel.dragging,
+  .bbn-panel.dragging ~ .bbn-mapwrap .leaflet-bottom {
+    transition: none;
+  }
+
+  .bbn-handle {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    align-items: center;
+    height: 22px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .bbn-handle i {
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: #c9c9cf;
+  }
+
+  .bbn-panel-body {
+    padding-top: 0;
+  }
+
+  /* The sheet covers the bottom; the key sits at the top */
+  .bbn-maplegend {
+    top: 10px;
+    right: auto;
+    left: 10px;
+  }
+
+  /* Street View card sits at the top so the sheet never covers it (zoom buttons are bottom-right) */
+  .bbn-photo {
+    top: 10px;
+    bottom: auto;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* "How it works" cards */
+.bbn-btn-go {
+  background: var(--bbn-ink);
+  border-color: var(--bbn-ink);
+  color: #fff;
+  font-weight: 600;
+}
+
+.bbn-btn-go:hover:not(:disabled) {
+  background: #3a3a3d;
+}
+
+.bbn-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.bbn-tour {
+  margin-top: 8px;
+}
+
+.bbn-tour-close {
+  display: block;
+  margin-bottom: 10px;
+}
+
+/* Room for the longest step (a title and four lines), so Back and Next never move under the pointer */
+.bbn-tour-step {
+  min-height: 104px;
+}
+
+.bbn-panel .bbn-tour h2 {
+  margin: 0 0 2px;
+}
+
+/* The current step's dot, while its map moves or can be replayed (Explainer's ReplayRing) */
+.bbn-tour-dots .bbn-replay {
+  position: relative;
+  color: var(--bbn-muted);
+}
+
+/* Easier to hit, without crowding the dots beside it */
+.bbn-replay::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+.bbn-tour-dots .bbn-replay.done,
+.bbn-tour-dots .bbn-replay:hover {
+  color: var(--bbn-ink);
+}
+
+.bbn-replay svg {
+  display: block;
+}
+
+.bbn-replay circle {
+  fill: none;
+  stroke-width: 2;
+}
+
+.bbn-replay-track {
+  stroke: #dcdce0;
+}
+
+.bbn-replay.done .bbn-replay-track {
+  stroke: currentColor;
+}
+
+.bbn-replay-fill {
+  stroke: var(--bbn-ink);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: bbn-replay-fill linear forwards;
+}
+
+@keyframes bbn-replay-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.bbn-tour-nav {
+  position: sticky;
+  bottom: -14px; /* the panel body's bottom padding */
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -16px -14px;
+  padding: 6px 16px 14px;
+  border-radius: 0 0 12px 12px; /* it covers the card's bottom corners */
+  background: var(--bbn-bg);
+}
+
+.bbn-tour-nav .bbn-btn {
+  min-width: 64px;
+  margin: 0;
+  padding: 6px 14px;
+}
+
+/* One dot per step, hollow like the Rider preference stops, filled for the current one */
+.bbn-tour-dots {
+  display: flex;
+}
+
+.bbn-tour-dots button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.bbn-tour-dots i {
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #b4b4ba;
+}
+
+.bbn-tour-dots button:hover i {
+  border-color: var(--bbn-muted);
+}
+
+.bbn-tour-dots .on i {
+  border-color: var(--bbn-ink);
+  background: var(--bbn-ink);
+}
+
+/* The dots say it on screen; this is for screen readers */
+.bbn-tour-count {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Network pane: the switch's rows with a line on what each method builds, then the picked one's table */
+.bbn-pick-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--bbn-muted);
+}
+
+.bbn-pick-item {
+  position: relative;
+}
+
+/* On the row's second line, at its right end; the padding is the tap target */
+.bbn-how {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+/* "Use this plan": under the rows, or held at the sheet's bottom edge when they run past it (phone) */
+.bbn-use {
+  position: sticky;
+  bottom: -14px; /* the panel body's bottom padding */
+  z-index: 1;
+  padding: 2px 0 4px;
+  background: var(--bbn-bg);
+}
+
+.bbn-use .bbn-btn {
+  width: 100%;
+  margin: 0;
+  padding: 7px 10px;
+}
+
+.bbn-use .bbn-btn[aria-disabled="true"] {
+  border-color: transparent;
+  background: none;
+  color: var(--bbn-muted);
+  cursor: default;
+}
+
+.bbn-picks {
+  margin-top: 12px;
+}
+
+.bbn-picks th:first-child {
+  padding-left: 0;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bbn-ink);
+}
+
+.bbn-picks-label {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+/* The map's rank badges, as the table's row numbers */
+.bbn-picks-label .bbn-rank {
+  flex: none;
+  box-sizing: border-box;
+  font-style: normal;
+  box-shadow: none;
+  cursor: default;
+}
+
+.bbn-picks tr.on td {
+  font-weight: 600;
+}
+
+.bbn-picks tr.on .bbn-link {
+  color: var(--bbn-ink);
+}
+
+.bbn-panel .bbn-cite {
+  margin: 8px 0 0;
+}
+
+/* Rider preference: one row under the ride's table once a route is plotted, fixed stops most protected → most direct */
+.bbn-pref {
+  margin: 10px 0 0;
+}
+
+.bbn-pref-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bbn-pref-read {
+  font-weight: 400;
+  color: var(--bbn-ink);
+}
+
+.bbn-pref-read.peek {
+  color: var(--bbn-muted);
+}
+
+.bbn-pref-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.bbn-pref-end {
+  font-size: 11px;
+  color: var(--bbn-muted);
+}
+
+.bbn-pref-track {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  height: 36px;
+  cursor: pointer;
+  touch-action: none; /* a drag along the track picks stops; it doesn't scroll the sheet */
+  user-select: none;
+}
+
+.bbn-pref-track.dragging {
+  cursor: grabbing;
+}
+
+/* Line from the first stop's centre to the last's: n equal columns, so inset half a column */
+.bbn-pref-line {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: var(--bbn-line);
+  pointer-events: none;
+}
+
+/* Each stop owns an equal column of the track: the whole track is a hit area */
+.bbn-pref-stop {
+  position: relative;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+/* Stop: hollow dot; .on: the thumb */
+.bbn-pref-stop i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #b4b4ba;
+  box-sizing: border-box;
+  transition: transform 0.12s;
+}
+
+.bbn-pref-stop.on i {
+  width: 20px;
+  height: 20px;
+  background: var(--bbn-ink);
+  border: 4px solid #fff;
+  box-shadow: 0 0 0 1.5px var(--bbn-ink), 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.bbn-pref-track:not(.dragging) .bbn-pref-stop:hover:not(.on) i {
+  transform: scale(1.4);
+  border-color: var(--bbn-muted);
+}
+
+.bbn-pref-stop:focus-visible {
+  outline: 2px solid var(--bbn-link);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+/* "How it works", Grow: the dots riding the mesh draw over the map's own layers, and let everything through */
+.bbn-trips {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 401;
+  pointer-events: none;
+}

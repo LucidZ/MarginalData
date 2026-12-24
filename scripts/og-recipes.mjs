@@ -22,7 +22,58 @@ async function scrollFraction(page, fraction) {
   await page.waitForTimeout(400);
 }
 
+// BoulderBikeNet: a ride with its B end dragged in a loop around A, on the page's default map (no zooming, so the
+// same spots land in the same place every run). Needs a dev server: it reads the map through window.__bbn.
+// scripts/capture-bikenet.mjs records the loop; the OG still is its first frame.
+const BIKENET_A = [40.0168, -105.262];
+export const BIKENET_LOOP = [ // B's way round, [lat, lng]; it starts and ends on the first
+  [40.0255, -105.286], [40.0357, -105.276], [40.0352, -105.255], [40.027, -105.238], [40.0165, -105.2225], [40.0035, -105.233], [40.0035, -105.258], [40.0125, -105.287],
+];
+
+export const bikenetAt = (page, ll) => page.evaluate((p) => window.__bbn.px(p), ll);
+
+/** Plot the ride. `card`: the map alone, close up; otherwise the page as readers see it. */
+export async function bikenetSetup(page, { card }) {
+  await page.waitForFunction(() => window.__bbn?.ready, null, { timeout: 20000 });
+  await page.waitForTimeout(3500); // the plan grows in on load
+  await page.addStyleTag({
+    content: `.leaflet-control-container, .bbn-peg ${card ? ", .bbn-maplegend, .bbn-panel" : ""} { visibility: hidden !important; }
+      #hand { position: fixed; z-index: 99999; width: 26px; height: 26px; margin: 4px 0 0 3px; pointer-events: none; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.35)); }`,
+  });
+  for (const ll of [BIKENET_A, BIKENET_LOOP[0]]) {
+    await page.mouse.click(...(await bikenetAt(page, ll)));
+    await page.waitForTimeout(500);
+  }
+  // Screenshots leave the mouse pointer out, so draw one that follows it
+  await page.evaluate(() => {
+    const d = document.createElement("div");
+    d.id = "hand";
+    d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 2.5v16.2l4.2-4 2.7 6.3 2.9-1.2-2.7-6.2h6z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+    document.body.append(d);
+    window.addEventListener("mousemove", (e) => { d.style.left = `${e.clientX}px`; d.style.top = `${e.clientY}px`; }, true);
+  });
+  await page.mouse.move(...(await bikenetAt(page, BIKENET_LOOP[0])));
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+}
+
+/** The card's crop: 1200:630 around the loop. */
+export async function bikenetClip(page) {
+  const [x, y] = await bikenetAt(page, [40.0165, -105.2555]);
+  const width = 660, height = (width * 630) / 1200;
+  return { x: x - width / 2, y: y - height / 2, width, height };
+}
+
 export const RECIPES = {
+  "/2026/BoulderBikeNet": {
+    // Run against a dev server: PREVIEW_URL=http://localhost:<port> npm run og -- --only=/2026/BoulderBikeNet
+    // The first frame of the homepage hover video (scripts/capture-bikenet.mjs --card), so the two line up.
+    viewport: { width: 1280, height: 850 },
+    deviceScaleFactor: 2,
+    pose: (page) => bikenetSetup(page, { card: true }),
+    clip: bikenetClip,
+  },
+
   "/2026/UsualSuspects": {
     // Chart only, no root banner. Including the banner made the clip taller
     // (ar 1.72 vs the card's 1.90), and object-fit:cover then trimmed the
