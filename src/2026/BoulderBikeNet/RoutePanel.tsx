@@ -275,9 +275,7 @@ export default function RoutePanel(props: Props) {
         el.animate([{ transform: `translateY(${a - b}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
     };
     slide(pickRef.current, was.pick, now.pick);
-    // The rider preference row appears right under From/To: it rides along with it, so the two never overlap
-    const pref = fromEl.current?.nextElementSibling as HTMLElement | null;
-    for (const el of [fromEl.current, pref?.classList.contains("bbn-pref") ? pref : null]) slide(el, was.from, now.from);
+    slide(fromEl.current, was.from, now.from);
   });
 
   return (
@@ -314,12 +312,11 @@ export default function RoutePanel(props: Props) {
         {status === "error" && <div className="bbn-empty">Couldn't load the street network. Reload to try again.</div>}
         {status === "ready" && both && !R && <div className="bbn-empty">No route found between these points.</div>}
       </div>
-      {R && <PreferenceRow profile={profile} setProfile={props.setProfile} />}
-
       {R && routes && (
         <div className="bbn-ride">
           <PlanSwitch {...switchProps} pickRef={pickRef} />
           <SplitTable R={R} T={T} P={plan.data ? P : undefined} on={plan.on} classes={classes} />
+          <PreferenceRow profile={profile} setProfile={props.setProfile} />
         </div>
       )}
     </>
@@ -408,7 +405,7 @@ interface PreferenceProps {
 /** Rider preference stops, displayed left to right: most protected first. */
 const PREFS_LTR = [...PREFERENCES].reverse();
 
-/** Rider preference: one row, shown once there's a route, set once and kept. Fixed stops from most protected to most direct;
+/** Rider preference: one row under the ride's table, shown once there's a route, set once and kept. Fixed stops from most protected to most direct;
  * the route on the map shows what a stop does. Tap anywhere on the track, or drag along it, and the
  * nearest stop is picked. Hovering a stop previews its name. */
 export function PreferenceRow({ profile, setProfile }: PreferenceProps) {

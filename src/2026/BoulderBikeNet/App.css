@@ -1288,10 +1288,9 @@ b.bbn-green {
   scroll-margin-top: 8px;
 }
 
-/* Rider preference: one row on the route card once a route is plotted, fixed stops most protected → most direct */
+/* Rider preference: one row under the ride's table once a route is plotted, fixed stops most protected → most direct */
 .bbn-pref {
-  margin: 12px 0 4px;
-  padding-left: 30px;
+  margin: 10px 0 0;
 }
 
 .bbn-pref-head {
