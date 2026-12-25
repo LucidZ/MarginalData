@@ -149,6 +149,19 @@ async function run(name, engine) {
   await page.waitForTimeout(400);
   ok("and back to the ride", (await page.locator(".bbn-sum").count()) === 1);
   ok("nothing wider than the screen", (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+
+  // Addresses that arrive after the street graph still turn the search on
+  for (const late of ["places", "graph"]) {
+    const c2 = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: 390, height: 664 } });
+    await c2.route(new RegExp(`${late}\\.json`), async (r) => { await new Promise((s) => setTimeout(s, 2000)); await r.continue(); });
+    const p2 = await c2.newPage();
+    await p2.goto(`${base}/2026/BoulderBikeNet`);
+    await graphReady(p2);
+    await p2.locator(".bbn-top-bar").tap();
+    const on = await p2.getByPlaceholder("From: search or tap the map").waitFor({ timeout: 6000 }).then(() => true, () => false);
+    ok(`search works when ${late}.json comes last`, on);
+    await c2.close();
+  }
   ok("no page errors", errors.length === 0, errors.join(" | "));
   await browser.close();
   console.log(lines.join("\n"));

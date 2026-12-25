@@ -286,6 +286,13 @@ export default function App() {
         console.error(e);
         if (!cancelled) setGraphStatus("error");
       });
+    return () => {
+      cancelled = true;
+    };
+  }, [graph]);
+  // On its own: in the graph's effect, addresses that arrived after the graph were thrown away with it
+  useEffect(() => {
+    let cancelled = false;
     fetch("/data/boulder-bikenet/places.json")
       .then((r) => (r.ok ? (r.json() as Promise<PlacesData>) : Promise.reject(new Error(`places.json: ${r.status}`))))
       .then((D) => !cancelled && setPlaces(new PlaceIndex(D)))
@@ -293,7 +300,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [graph]);
+  }, []);
   const ride = useMemo(() => (pins[0] && pins[1] ? [pins[0], ...vias, pins[1]] : null), [pins, vias]);
   // Only the chosen preference is routed as the ride changes (Protected Paths is ~11 searches a leg);
   // the options table routes every preference while it's open
