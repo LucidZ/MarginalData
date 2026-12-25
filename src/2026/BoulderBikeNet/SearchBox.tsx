@@ -12,10 +12,11 @@ interface Props {
   onRemove?: () => void; // a stop: an ✕ beside the field removes it
   removeLabel?: string;
   autoFocus?: boolean;
+  quiet?: boolean; // phone: no suggestions until something is typed (the list would cover the card's links)
   grip?: ReactNode; // a drag handle at the row's end, to reorder the From / stops / To list
 }
 
-export default function SearchBox({ index, badge, color, placeholder, value, onPick, onClear, onRemove, removeLabel, autoFocus, grip }: Props) {
+export default function SearchBox({ index, badge, color, placeholder, value, onPick, onClear, onRemove, removeLabel, autoFocus, quiet, grip }: Props) {
   const [text, setText] = useState(value);
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -24,7 +25,7 @@ export default function SearchBox({ index, badge, color, placeholder, value, onP
   // Follow the pin when it's set elsewhere (map click, drag)
   useEffect(() => setText(value), [value]);
 
-  const results = useMemo(() => (index && open && text.trim().length >= 2 ? index.search(text) : []), [index, open, text]);
+  const results = useMemo(() => (index && open && !(quiet && text === value) && text.trim().length >= 2 ? index.search(text) : []), [index, open, quiet, text, value]);
 
   const choose = (p: Place) => {
     setText(p.label);
@@ -74,7 +75,8 @@ export default function SearchBox({ index, badge, color, placeholder, value, onP
             ))}
           </ul>
         )}
-        {open && text.trim().length >= 2 && index && results.length === 0 && (
+        {/* Not for the pin's own label ("Dropped pin", "Near …"), which is just what's there when the box is tapped */}
+        {open && text !== value && text.trim().length >= 2 && index && results.length === 0 && (
           <div className="bbn-results bbn-results-none">No match. Try a street name, or click the map.</div>
         )}
       </div>

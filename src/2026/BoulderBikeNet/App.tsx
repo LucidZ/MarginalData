@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useJsonData } from "../../hooks/useJsonData";
@@ -19,9 +20,10 @@ import { useFixLayer, type FixStage } from "./fixLayer";
 import { biggestJump, useLinkLayer } from "./linkLayer";
 import { usePins, useRouteLayers, useVias, type Slots, type ViaEdit } from "./routeLayers";
 import { PlaceIndex, type Place, type PlacesData } from "./search";
-import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, M_PER_MI, NEW_LINK_LABEL, REC_COLOR, planName } from "./style";
+import { CLASS_COLOR, CLASS_DEF, CLASS_LABEL, CRASH_COLOR, DEFAULT_TOOL, M_PER_MI, NEW_LINK_LABEL, REC_COLOR, fmtMi, planName, rideMin } from "./style";
 import NetworkPanel, { TOOL_ORDER, growMax, type MethodStats } from "./NetworkPanel";
-import RoutePanel, { type GraphStatus, type PlanInfo, type StopsInfo } from "./RoutePanel";
+import RoutePanel, { type FromToProps, type GraphStatus, type PlanInfo, type StopsInfo } from "./RoutePanel";
+import TopSearch from "./TopSearch";
 import StreetViewPanel from "./StreetViewPanel";
 import About from "./About";
 import Term from "./Term";
@@ -61,7 +63,16 @@ const NetworkIcon = () => (
   </svg>
 );
 
+const LayersIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+    <path d="m12 4 8.5 4.5L12 13 3.5 8.5z" />
+    <path d="m3.5 12.5 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5" />
+  </svg>
+);
+
 const PHONE = "(max-width: 760px)";
+const SNAPS: Snap[] = ["peek", "half", "full"];
+const TOP_BAR = 66; // phone: the search bar over the map's top edge, with its margin (App.css)
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Today's route has to leave the planned one for about a block before the legend names its dashed line
 const TODAY_OFF_MIN_M = 200;
@@ -117,15 +128,12 @@ export default function App() {
       ro.disconnect();
     };
   }, []);
-  // Phone peek: down to the Today/Plan rows when they fit in the peek's cap (they sit under From/To and the
-  // rider preference once there's a ride), else down to the From/To boxes, so no row is cut in half
+  // Phone peek: down to the Today/Plan rows, so the answer is in view and no row is cut in half
   const measurePeek = useRef(() => {});
   measurePeek.current = () => {
     const bottom = (el: HTMLElement | null | undefined) => (el ? el.offsetTop + el.offsetHeight + 12 : null);
     const pick = bottom(rootRef.current?.querySelector<HTMLElement>(".bbn-pick"));
-    const from = bottom(fromRef.current);
-    const h = pick !== null && (pick <= Math.round(rootH * 0.45) || from === null) ? pick : from;
-    if (h !== null) setPeekH(h);
+    if (pick !== null) setPeekH(pick);
   };
   const [snap, setSnap] = useState<Snap>("peek");
   const [dragH, setDragH] = useState<number | null>(null);
@@ -135,35 +143,59 @@ export default function App() {
     full: Math.max(rootH - 56, 0),
   };
   const sheetH = phone ? dragH ?? stops[snap] : 0;
-  const dragRef = useRef<{ y0: number; h0: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{ y0: number; h0: number; moved: boolean; handle: boolean } | null>(null);
   const onHandleDown = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { y0: e.clientY, h0: sheetH, moved: false };
+    dragRef.current = { y0: e.clientY, h0: sheetH, moved: false, handle: true };
+  };
+  // The sheet also drags by its title row, and by anything on it at peek (nothing scrolls there). A press
+  // that doesn't move is still a tap on whatever is under it.
+  const swallowClick = useRef(false);
+  const onBodyDown = (e: React.PointerEvent) => {
+    swallowClick.current = false;
+    if (snap === "peek" || (e.target as Element).closest(".bbn-title"))
+      dragRef.current = { y0: e.clientY, h0: sheetH, moved: false, handle: false };
   };
   const onHandleMove = (e: React.PointerEvent) => {
     const d = dragRef.current;
     if (!d) return;
     const dy = e.clientY - d.y0;
-    if (Math.abs(dy) > 4) d.moved = true;
+    if (!d.moved && Math.abs(dy) > (d.handle ? 4 : 8)) {
+      d.moved = true;
+      if (!d.handle) {
+        swallowClick.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+    }
     if (d.moved) setDragH(Math.min(Math.max(d.h0 - dy, 48), stops.full));
   };
   const onHandleUp = () => {
     const d = dragRef.current;
     dragRef.current = null;
     if (!d) return;
-    if (!d.moved) setSnap(snap === "peek" ? "half" : snap === "half" ? "full" : "peek"); // tap cycles
-    else if (dragH !== null) {
-      const near = (Object.keys(stops) as Snap[]).reduce((a, b) => (Math.abs(stops[b] - dragH) < Math.abs(stops[a] - dragH) ? b : a));
+    if (!d.moved) {
+      if (d.handle) setSnap(snap === "peek" ? "half" : snap === "half" ? "full" : "peek"); // tap cycles
+    } else if (dragH !== null) {
+      let near = SNAPS.reduce((a, b) => (Math.abs(stops[b] - dragH) < Math.abs(stops[a] - dragH) ? b : a));
+      // A short pull still moves it one stop
+      const by = dragH - d.h0;
+      if (near === snap && Math.abs(by) > 30) near = SNAPS[Math.min(2, Math.max(0, SNAPS.indexOf(snap) + Math.sign(by)))];
       setSnap(near);
     }
     setDragH(null);
   };
-  // Map framing keeps clear of the sheet; a full sheet drops to half so the framed spot is visible
-  const reveal = (): L.FitBoundsOptions => {
+  // Back at peek, the sheet shows its top
+  useEffect(() => {
+    if (phone && snap === "peek") rootRef.current?.querySelector(".bbn-panel-body")?.scrollTo({ top: 0 });
+  }, [phone, snap]);
+  // Map framing keeps clear of the sheet and, on a phone, the search bar (`top`); a full sheet drops to half so
+  // the framed spot is visible
+  const reveal = (top = TOP_BAR): L.FitBoundsOptions => {
     if (!phone) return { paddingTopLeft: [CARD_EDGE + 40, 40], paddingBottomRight: [50, 40] };
     const s = snap === "full" ? "half" : snap;
     if (s !== snap) setSnap(s);
-    return { paddingTopLeft: [40, 40], paddingBottomRight: [40, stops[s] + 30] };
+    // The right margin clears the round buttons there, the bottom one the attribution line
+    return { paddingTopLeft: [28, top + 14], paddingBottomRight: [68, stops[s] + 28] };
   };
 
   const { data, error } = useJsonData<NetworkData>("/data/boulder-bikenet/network.json");
@@ -329,7 +361,9 @@ export default function App() {
   const [map, setMap] = useState<L.Map | null>(null);
   useEffect(() => {
     if (!mapDiv.current) return;
-    const m = L.map(mapDiv.current, { preferCanvas: true, zoomControl: false }).setView([40.015, -105.255], 13);
+    // Phone: zoom in fine steps, so framing fills the narrow screen and a pinch stays where it's let go
+    const m = L.map(mapDiv.current, { preferCanvas: true, zoomControl: false, zoomSnap: phone ? 0.1 : 1 }).setView([40.015, -105.255], 13);
+    if (phone) m.attributionControl.setPrefix(false); // the credits fit on one line
     L.control.zoom({ position: "bottomright" }).addTo(m); // the Street View card sits just left of these
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       attribution: "Tiles &copy; Esri | Data &copy; OpenStreetMap contributors, City of Boulder",
@@ -340,7 +374,7 @@ export default function App() {
     return () => {
       m.remove();
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!map || !data) return;
     const b = L.geoJSON(data.boundary, { style: { color: "#888", weight: 1, fill: false, dashArray: "4 4" }, interactive: false }).addTo(map);
@@ -465,14 +499,29 @@ export default function App() {
 
   // Empty-map clicks drop pins, until there are two; then, with an empty stop row open, the stop.
   // Street View is only through the person. On a touch screen, a long press with a ride adds a stop.
-  const clickState = useRef({ routeShown, pins, graphStatus, adding, addStop, coarse, n: vias.length });
-  clickState.current = { routeShown, pins, graphStatus, adding, addStop, coarse, n: vias.length };
+  const [searching, setSearching] = useState(false); // phone: the search bar is open into From/To
+  const [layersOpen, setLayersOpen] = useState(false); // phone: the map key, opened from its button
+  // Phone: a map tap that finishes the ride frames it (on desktop the map is big enough to leave alone)
+  const onTap = (i: number, ll: LatLng) => {
+    setSlot(i, ll);
+    const a = i ? pins[0] : ll, b = i ? ll : pins[1];
+    if (phone && a && b) lastFrame.current = { a, b, ride: false };
+  };
+  const closeTop = () => {
+    if (layersOpen) setLayersOpen(false);
+    else if (searching && !adding && pins[0] && pins[1]) setSearching(false);
+    else return false;
+    return true;
+  };
+  const clickState = useRef({ routeShown, pins, graphStatus, adding, addStop, coarse, n: vias.length, onTap, closeTop });
+  clickState.current = { routeShown, pins, graphStatus, adding, addStop, coarse, n: vias.length, onTap, closeTop };
   useEffect(() => {
     if (!map) return;
     const onClick = (e: L.LeafletMouseEvent) => {
       const s = clickState.current;
+      if (s.closeTop()) return;
       if (!s.routeShown || s.graphStatus !== "ready") return;
-      if (!s.pins[0] || !s.pins[1]) setSlot(s.pins[0] ? 1 : 0, [e.latlng.lat, e.latlng.lng]);
+      if (!s.pins[0] || !s.pins[1]) s.onTap(s.pins[0] ? 1 : 0, [e.latlng.lat, e.latlng.lng]);
       else if (s.adding) s.addStop([e.latlng.lat, e.latlng.lng]);
     };
     const onHold = (e: L.LeafletMouseEvent) => {
@@ -487,22 +536,58 @@ export default function App() {
       map.off("click", onClick);
       map.off("contextmenu", onHold);
     };
-  }, [map, setSlot]);
+  }, [map]);
 
   // Frame whatever pins are set
-  // The last pins framed, until the user moves the map: if the phone sheet then grows (the ride card
-  // appears under From/To), those pins are framed again above the taller sheet
-  const lastFrame = useRef<{ a: LatLng | null; b: LatLng | null } | null>(null);
+  // The last pins framed, until the user moves the map: on a phone, once their ride is routed (it can swing
+  // wide of the pins) and the sheet has settled at its new height, the whole ride is framed above it
+  const lastFrame = useRef<{ a: LatLng | null; b: LatLng | null; ride: boolean } | null>(null);
+  // Leaflet drops a new framing while a zoom is still animating: wait for it to land
+  const fitNext = (to: L.LatLngBounds, opts: L.FitBoundsOptions) => {
+    if ((map as unknown as { _animatingZoom?: boolean })?._animatingZoom) map!.once("zoomend", () => map!.fitBounds(to, opts));
+    else map?.fitBounds(to, opts);
+  };
   const frame = (a: LatLng | null, b: LatLng | null) => {
     if (!map || !(a || b)) return;
-    lastFrame.current = { a, b };
+    lastFrame.current = { a, b, ride: false };
+    cityShown.current = false;
+    if (phone && a && b && graph) return; // framed with its ride, once that's routed (below)
     const pad = reveal();
     if (a && b) map.fitBounds(L.latLngBounds([a, b]), pad);
     else map.fitBounds(L.latLngBounds([(a ?? b)!, (a ?? b)!]), { ...pad, maxZoom: Math.max(map.getZoom(), 15) });
   };
   const pickPlace = (i: number, p: Place | null) => {
     setSlot(i, p ? p.ll : null, p?.label);
-    if (p) frame(i ? pins[0] : p.ll, i ? p.ll : pins[1]);
+    if (!p) return;
+    frame(i ? pins[0] : p.ll, i ? p.ll : pins[1]);
+    // Phone: on to the other end if it's empty (the keyboard stays up), else to the ride
+    if (!phone) return;
+    if (pins[1 - i]) setSearching(false);
+    else endBox(1 - i)?.focus();
+  };
+  const endBox = (i: number) => {
+    const rows = rootRef.current?.querySelectorAll<HTMLInputElement>(".bbn-top .bbn-stoplist [data-row] input");
+    return rows?.[i ? rows.length - 1 : 0];
+  };
+  // Phone: the search bar opens into From/To, typing into whichever end is empty. Focus has to come in the same
+  // tap, or iOS keeps the keyboard down.
+  const openSearch = () => {
+    flushSync(() => {
+      setPane("main");
+      setSnap("peek");
+      setLayersOpen(false);
+      setSearching(true);
+    });
+    if (!pins[0] || !pins[1]) endBox(pins[0] ? 1 : 0)?.focus();
+  };
+  const closeSearch = () => {
+    setSearching(false);
+    setAdding(false);
+  };
+  const clearRide = () => {
+    setSlot(0, null);
+    setSlot(1, null);
+    fitCity();
   };
   const swap = () => {
     setPins([pins[1], pins[0]]);
@@ -540,13 +625,17 @@ export default function App() {
   const exDone = useRef(0);
   // Core of town (the city boundary also takes in outlying open space and the reservoir)
   const CITY = L.latLngBounds([39.978, -105.285], [40.06, -105.212]);
-  const fitCity = () => map?.fitBounds(CITY, reveal());
+  const cityShown = useRef(false); // the town is framed and the user hasn't moved the map since
+  const fitCity = () => {
+    cityShown.current = true;
+    map?.fitBounds(CITY, reveal());
+  };
   // Frame a card's step, at a pace the eye can follow. Returns the ms it takes.
   const glideToStep = (card: ExplainStep, s: ExStep) => {
     if (!map || !data) return 0;
     const p = s.at ? toolFeatures(data, DEFAULT_VERSION, EXPLAIN_TOOL[card])[s.at - 1] : null;
     const to = p ? L.geoJSON(data.geoms[p.g]).getBounds() : s.jump ? biggestJump(data)?.bounds : null;
-    return glide(map, to ?? CITY, { ...(to && { maxZoom: 17 }), ...reveal() });
+    return glide(map, to ?? CITY, { ...(to && { maxZoom: 17 }), ...reveal(26) }); // the search bar steps aside for a card
   };
   // Set a card's step on the map. Played (Next, or opening the card): start from the previous step's end and animate
   // its miles or picks up to this one's. A step with a length (`ms`) first frames the map, then pauses. Otherwise (Back, reduced
@@ -695,14 +784,22 @@ export default function App() {
   // A new ride fills the switch's rows: show them from the top (the phone's peek ends just under them)
   const hasRide = !!(pins[0] && pins[1]);
   useEffect(() => {
-    if (hasRide) rootRef.current?.querySelector(".bbn-panel-body")?.scrollTo({ top: 0 });
-  }, [hasRide]);
+    if (!hasRide) return;
+    rootRef.current?.querySelector(".bbn-panel-body")?.scrollTo({ top: 0 });
+    // Phone: the search card folds up and the sheet settles on the answer
+    if (!phone) return;
+    setSearching(false);
+    if (pane === "main") setSnap("peek");
+  }, [hasRide]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => cancelAnimationFrame(growRaf.current), []);
   useLayoutEffect(() => measurePeek.current(), [routes, planOn, profile, pane, explaining, graphStatus, data, todayShare, rootH]);
   useEffect(() => {
     if (!map) return;
     // The user took over the map (drag, pinch, wheel, zoom buttons); a tap that drops a pin changes the pins anyway
-    const forget = () => (lastFrame.current = null);
+    const forget = () => {
+      lastFrame.current = null;
+      cityShown.current = false;
+    };
     const el = map.getContainer();
     el.addEventListener("pointerdown", forget);
     el.addEventListener("wheel", forget, { passive: true });
@@ -712,9 +809,18 @@ export default function App() {
     };
   }, [map]);
   useEffect(() => {
-    const f = lastFrame.current;
-    if (!phone || snap !== "peek" || !f || f.a !== pins[0] || f.b !== pins[1]) return;
-    frame(f.a, f.b);
+    const f = lastFrame.current, R = routes?.byProfile[profile];
+    if (!map || !graph || !phone || snap !== "peek" || !f || !f.a || !f.b || f.a !== pins[0] || f.b !== pins[1] || !R) return;
+    if (f.ride && framedPeek.current === stops.peek) return; // a new plan or preference redraws the ride without moving the map
+    f.ride = true;
+    framedPeek.current = stops.peek;
+    const both = [today, planned].flatMap((x) => x?.byProfile[profile]?.steps.flatMap((r) => graph.edgeCoords(r)) ?? []);
+    fitNext(L.latLngBounds([f.a, f.b, ...both]), reveal());
+  }, [stops.peek, routes, snap]); // eslint-disable-line react-hooks/exhaustive-deps
+  const framedPeek = useRef(0);
+  // Phone: the sheet's rows fill in as the data loads (and go back when a ride is cleared): keep the town clear of it
+  useEffect(() => {
+    if (map && phone && snap === "peek" && pane === "main" && cityShown.current) fitNext(CITY, reveal());
   }, [stops.peek]); // eslint-disable-line react-hooks/exhaustive-deps
   // Frame the town once the map exists (the card covers part of it on desktop)
   const framed = useRef(false);
@@ -739,6 +845,7 @@ export default function App() {
   // Desktop: the key has one fixed home, the map's top-right corner, clear of the card however tall it grows
   // Also up in the network pane (its slider sets the plan's miles there), which always draws a plan: checked and locked
   const planRowOn = planOn || showNetwork;
+  // Phone: behind the layers button, in a sheet of its own
   const legend = routeShown && data && (
     <div className="bbn-maplegend" role="group" aria-label="Map layers">
       <label className="bbn-check">
@@ -781,6 +888,7 @@ export default function App() {
   const atRide = pane === "main" && explaining === null;
   const goRide = () => {
     setPane("main");
+    if (phone) setSnap("peek");
     if (explaining !== null) closeExplain();
   };
   // ⓘ and the network icon close an open explainer too: the network icon goes back to the algorithms it came from
@@ -788,12 +896,36 @@ export default function App() {
     const closing = pane === p && explaining === null;
     if (!closing) count(p === "about" ? "opened info" : "opened algorithms");
     setPane(closing ? "main" : p);
+    if (phone) setSnap(closing ? "peek" : "half");
     if (explaining !== null) closeExplain();
   };
 
+  const stopsInfo: StopsInfo = {
+    labels: stopLabels,
+    move: (i, p) => moveStop(i, p.ll, p.label),
+    remove: (i) => setVias((v) => v.filter((_, j) => j !== i)),
+    adding,
+    setAdding,
+    add: (p) => addStop(p.ll, p.label),
+    max: MAX_STOPS,
+    reorder: reorderStops,
+  };
+  const fromTo: FromToProps = { places, pins, labels, setPin: pickPlace, swap, locate, locateMsg, stops: stopsInfo, touch: coarse };
+  // Phone: with a ride, its time and length take the title's place
+  const summary = phone && atRide && hasRide ? routes?.byProfile[profile] : undefined;
+  const lede = (
+    <p className="bbn-lede">
+      This tool compares Boulder's <b className="bbn-blue">protected bike network today</b> in blue to the network if we
+      built <b className="bbn-green">{grow && shownView.mi ? `the next ${shownView.mi} miles of protected paths` : "the protected paths"}</b>{" "}
+      suggested in green by{" "}
+      <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning tools
+      from Copenhagen.
+    </p>
+  );
+
   return (
     <div ref={rootRef} className="bbn-root" style={{ "--bbn-sheet-h": `${sheetH}px` } as React.CSSProperties}>
-      <aside className={`bbn-panel${dragH !== null ? " dragging" : ""}`} style={phone ? { height: sheetH } : undefined}>
+      <aside className={`bbn-panel${dragH !== null ? " dragging" : ""}${phone && dragH === null && snap !== "half" ? ` at-${snap}` : ""}`} style={phone ? { height: sheetH } : undefined}>
         <button
           className="bbn-handle"
           aria-label={snap === "full" ? "Collapse the panel" : "Expand the panel"}
@@ -804,9 +936,21 @@ export default function App() {
         >
           <i />
         </button>
-        <div className="bbn-panel-body">
+        <div className="bbn-panel-body" {...(phone && {
+          onPointerDown: onBodyDown,
+          onPointerMove: onHandleMove,
+          onPointerUp: onHandleUp,
+          onPointerCancel: onHandleUp,
+          onClickCapture: (e: React.MouseEvent) => {
+            if (!swallowClick.current) return;
+            swallowClick.current = false;
+            e.preventDefault();
+            e.stopPropagation();
+          },
+        })}>
           <div className="bbn-title">
-            <h1>Boulder's Bike Network</h1>
+            <h1 className={summary ? "bbn-vh" : undefined}>Boulder's Bike Network</h1>
+            {summary && <div className="bbn-sum"><b>{rideMin(summary.sec)} min</b> {fmtMi(summary.m)} mi</div>}
             <button className={`bbn-icon${atRide ? " on" : ""}`} aria-label="Back to your route" aria-pressed={atRide}
               title="Back to your route" onClick={goRide}>
               <RouteIcon />
@@ -821,15 +965,12 @@ export default function App() {
               <InfoIcon />
             </button>
           </div>
-          {pane === "main" && explaining === null && !(pins[0] && pins[1]) && (
+          {atRide && !hasRide && (phone ? (
+            // Short enough to leave the map in view; the full line is under the switch
             <p className="bbn-lede">
-              This tool compares Boulder's <b className="bbn-blue">protected bike network today</b> in blue to the network if we
-              built <b className="bbn-green">{grow && shownView.mi ? `the next ${shownView.mi} miles of protected paths` : "the protected paths"}</b>{" "}
-              suggested in green by{" "}
-              <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning tools
-              from Copenhagen.
+              What if Boulder built <b className="bbn-green">{grow && shownView.mi ? `the next ${shownView.mi} miles of protected paths` : "these protected paths"}</b>?
             </p>
-          )}
+          ) : lede)}
           {explaining !== null && data ? (
             <Explainer
               id={explaining}
@@ -868,30 +1009,14 @@ export default function App() {
             <>
               {error && <div className="bbn-empty">Couldn't load the map data. Reload to try again.</div>}
               <RoutePanel
+                {...fromTo}
+                phone={phone}
                 status={graphStatus}
                 classes={graph?.D.classes ?? []}
                 routes={routes}
-                places={places}
-                pins={pins}
-                labels={labels}
-                setPin={pickPlace}
-                swap={swap}
-                locate={locate}
-                locateMsg={locateMsg}
                 profile={profile}
                 setProfile={pickProfile}
                 fromRef={fromRef}
-                stops={{
-                  labels: stopLabels,
-                  move: (i, p) => moveStop(i, p.ll, p.label),
-                  remove: (i) => setVias((v) => v.filter((_, j) => j !== i)),
-                  adding,
-                  setAdding,
-                  add: (p) => addStop(p.ll, p.label),
-                  max: MAX_STOPS,
-                  reorder: reorderStops,
-                } satisfies StopsInfo}
-                touch={coarse}
                 plan={{
                   on: planOn,
                   setOn: switchPlan,
@@ -904,15 +1029,33 @@ export default function App() {
                   share: todayShare !== null && planShare !== null ? { today: todayShare, plan: planShare } : null,
                 } satisfies PlanInfo}
               />
+              {phone && !hasRide && lede}
             </>
           )}
         </div>
       </aside>
       <div className="bbn-mapwrap">
         <div ref={mapDiv} className="bbn-map" />
-        {legend}
+        {!phone && legend}
+        {phone && legend && !photo && !searching && (
+          <button className={`bbn-round${layersOpen ? " on" : ""}`} aria-label="Map layers" aria-expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}>
+            <LayersIcon />
+          </button>
+        )}
         {photo && <StreetViewPanel target={photo} onClose={() => setPhoto(null)} />}
       </div>
+      {phone && routeShown && (
+        <TopSearch {...fromTo} open={searching} show={openSearch} close={closeSearch} clear={clearRide} />
+      )}
+      {phone && layersOpen && legend && (
+        <div className="bbn-layers" role="dialog" aria-label="Map layers">
+          <div className="bbn-layers-head">
+            <h2>On the map</h2>
+            <button className="bbn-stop-x" aria-label="Close" onClick={() => setLayersOpen(false)}>✕</button>
+          </div>
+          {legend}
+        </div>
+      )}
     </div>
   );
 }

@@ -36,10 +36,7 @@ export interface StopsInfo {
   reorder: (from: number, to: number) => void; // indices in the whole list: 0 = From, last = To
 }
 
-interface Props {
-  status: GraphStatus;
-  classes: BikeClass[];
-  routes: Routes | null;
+export interface FromToProps {
   places: PlaceIndex | null;
   pins: Slots;
   labels: [string, string];
@@ -47,12 +44,19 @@ interface Props {
   swap: () => void;
   locate: () => void;
   locateMsg: string;
+  stops: StopsInfo;
+  touch: boolean; // coarse pointer: no autofocus (the keyboard would cover the map you might tap)
+}
+
+interface Props extends FromToProps {
+  status: GraphStatus;
+  classes: BikeClass[];
+  routes: Routes | null;
   profile: ProfileId;
   plan: PlanInfo;
   setProfile: (p: ProfileId) => void;
-  fromRef?: Ref<HTMLDivElement>; // the From/To box (the phone sheet's peek height ends below it)
-  stops: StopsInfo;
-  touch: boolean; // coarse pointer: no autofocus (the keyboard would cover the map you might tap)
+  fromRef?: Ref<HTMLDivElement>; // the From/To box
+  phone: boolean; // From/To is in the search card over the map (TopSearch), not in here
 }
 
 const pct = (x: number, of: number) => `${Math.round((100 * x) / of)}%`;
@@ -162,8 +166,9 @@ function DashSample() {
  *  Before a ride it sits above From/To and shows each network's connectedness (a network question);
  *  with a ride it slides below the ride's settings and shows the ride instead: its class bar and
  *  protected share on each network (the table under it has the details). */
-function PlanSwitch({ plan, T, P, classes, pickRef }: {
+function PlanSwitch({ plan, T, P, classes, pickRef, swatch }: {
   plan: PlanInfo; T?: RouteResult; P?: RouteResult; classes: BikeClass[]; pickRef: Ref<HTMLDivElement>;
+  swatch: boolean; // phone: the map key is behind a button, so before a ride the rows say which color is which
 }) {
   const ride = !!T;
   const row = (on: boolean, label: string, R: RouteResult | undefined, share: number | undefined) => {
@@ -189,6 +194,7 @@ function PlanSwitch({ plan, T, P, classes, pickRef }: {
         onClick={() => plan.setOn(on)}>
         <span className="bbn-pick-head">
           <span className="bbn-pick-label">
+            {swatch && !ride && <i className="bbn-sw bbn-sw-thick" style={{ background: on ? REC_COLOR : CLASS_COLOR.protected }} />}
             {label}
             {dash && <DashSample />}
           </span>
@@ -216,15 +222,52 @@ function layoutTop(el: HTMLElement | null): number | undefined {
   return y;
 }
 
+/** From, the stops and To, with their links. Desktop: in the card. Phone: in the search card over the map. */
+export function FromTo({ places, pins, labels, setPin, swap, locate, locateMsg, stops, touch, boxRef, quiet, children }: FromToProps & {
+  boxRef?: Ref<HTMLDivElement>; quiet?: boolean; children?: ReactNode;
+}) {
+  const any = !!(pins[0] || pins[1]);
+  const both = !!(pins[0] && pins[1]);
+  return (
+    <div ref={boxRef} className="bbn-fromto">
+      <StopList enabled={both && stops.labels.length > 0 && !stops.adding} reorder={stops.reorder} extra={stops.adding && (
+        <SearchBox index={places} badge={<i className="bbn-via bbn-via-new" />} placeholder="Add stop: search or tap the map" value=""
+          onPick={stops.add} onClear={() => {}} onRemove={() => stops.setAdding(false)} removeLabel="Cancel" autoFocus={!touch} />
+      )}>
+        {(grip) => [
+          <SearchBox key="a" quiet={quiet} index={places} badge="A" color={PIN_COLORS[0]} placeholder="From: search or tap the map" value={labels[0]}
+            onPick={(p) => setPin(0, p)} onClear={() => setPin(0, null)} grip={grip(0)} />,
+          ...stops.labels.map((label, i) => (
+            <SearchBox key={i} quiet={quiet} index={places} badge={<i className="bbn-via" />} placeholder="Stop: search or tap the map" value={label}
+              onPick={(p) => stops.move(i, p)} onClear={() => stops.remove(i)} onRemove={() => stops.remove(i)} removeLabel="Remove this stop"
+              grip={grip(i + 1)} />
+          )),
+          <SearchBox key="b" quiet={quiet} index={places} badge="B" color={PIN_COLORS[1]} placeholder="To: search or tap the map" value={labels[1]}
+            onPick={(p) => setPin(1, p)} onClear={() => setPin(1, null)} grip={grip(stops.labels.length + 1)} />,
+        ]}
+      </StopList>
+      <div className="bbn-fromto-ctl">
+        {!pins[0] && <button className="bbn-link" onClick={locate}>Use my location</button>}
+        {both && !stops.adding && stops.labels.length < stops.max && (
+          <button className="bbn-link" onClick={() => stops.setAdding(true)}>+ Add stop</button>
+        )}
+        {any && <button className="bbn-link" onClick={swap}>⇅ Swap</button>}
+        {any && <button className="bbn-link" onClick={() => { setPin(0, null); setPin(1, null); }}>Clear</button>}
+      </div>
+      {locateMsg && <div className="bbn-muted bbn-small">{locateMsg}</div>}
+      {children}
+    </div>
+  );
+}
+
 export default function RoutePanel(props: Props) {
-  const { status, classes, routes, places, pins, labels, setPin, swap, locate, locateMsg, profile, plan, fromRef, stops } = props;
+  const { status, classes, routes, pins, profile, plan, fromRef, phone } = props;
   const R = routes?.byProfile[profile];
   const T = plan.today?.byProfile[profile];
   const P = plan.planned?.byProfile[profile];
-  const any = !!(pins[0] || pins[1]);
   const both = !!(pins[0] && pins[1]);
   const rideMode = !!R;
-  const switchProps = { plan, T, P: plan.data ? P : undefined, classes };
+  const switchProps = { plan, T, P: plan.data ? P : undefined, classes, swatch: phone };
 
   // The switch moves when a ride appears or goes: slide it (and From/To, which it leaves or rejoins)
   // from where it was to where it lands, instead of jumping
@@ -252,40 +295,19 @@ export default function RoutePanel(props: Props) {
     slide(fromEl.current, was.from, now.from);
   });
 
+  const message = (
+    <>
+      {status === "loading" && (both || !phone) && <div className="bbn-muted bbn-small">Loading the street network…</div>}
+      {status === "error" && <div className="bbn-empty">Couldn't load the street network. Reload to try again.</div>}
+      {status === "ready" && both && !R && <div className="bbn-empty">No route found between these points.</div>}
+    </>
+  );
+
   return (
     <>
       {!rideMode && <PlanSwitch {...switchProps} pickRef={pickRef} />}
-      {!both && <p className="bbn-prompt">How would your ride change?</p>}
-      <div ref={setFrom} className="bbn-fromto">
-        <StopList enabled={both && stops.labels.length > 0 && !stops.adding} reorder={stops.reorder} extra={stops.adding && (
-          <SearchBox index={places} badge={<i className="bbn-via bbn-via-new" />} placeholder="Add stop: search or tap the map" value=""
-            onPick={stops.add} onClear={() => {}} onRemove={() => stops.setAdding(false)} removeLabel="Cancel" autoFocus={!props.touch} />
-        )}>
-          {(grip) => [
-            <SearchBox key="a" index={places} badge="A" color={PIN_COLORS[0]} placeholder="From: search or tap the map" value={labels[0]}
-              onPick={(p) => setPin(0, p)} onClear={() => setPin(0, null)} grip={grip(0)} />,
-            ...stops.labels.map((label, i) => (
-              <SearchBox key={i} index={places} badge={<i className="bbn-via" />} placeholder="Stop: search or tap the map" value={label}
-                onPick={(p) => stops.move(i, p)} onClear={() => stops.remove(i)} onRemove={() => stops.remove(i)} removeLabel="Remove this stop"
-                grip={grip(i + 1)} />
-            )),
-            <SearchBox key="b" index={places} badge="B" color={PIN_COLORS[1]} placeholder="To: search or tap the map" value={labels[1]}
-              onPick={(p) => setPin(1, p)} onClear={() => setPin(1, null)} grip={grip(stops.labels.length + 1)} />,
-          ]}
-        </StopList>
-        <div className="bbn-fromto-ctl">
-          {!pins[0] && <button className="bbn-link" onClick={locate}>Use my location</button>}
-          {both && !stops.adding && stops.labels.length < stops.max && (
-            <button className="bbn-link" onClick={() => stops.setAdding(true)}>+ Add stop</button>
-          )}
-          {any && <button className="bbn-link" onClick={swap}>⇅ Swap</button>}
-          {any && <button className="bbn-link" onClick={() => { setPin(0, null); setPin(1, null); }}>Clear</button>}
-        </div>
-        {locateMsg && <div className="bbn-muted bbn-small">{locateMsg}</div>}
-        {status === "loading" && <div className="bbn-muted bbn-small">Loading the street network…</div>}
-        {status === "error" && <div className="bbn-empty">Couldn't load the street network. Reload to try again.</div>}
-        {status === "ready" && both && !R && <div className="bbn-empty">No route found between these points.</div>}
-      </div>
+      {!both && !phone && <p className="bbn-prompt">How would your ride change?</p>}
+      {phone ? message : <FromTo {...props} boxRef={setFrom}>{message}</FromTo>}
       {R && routes && (
         <div className="bbn-ride">
           <PlanSwitch {...switchProps} pickRef={pickRef} />

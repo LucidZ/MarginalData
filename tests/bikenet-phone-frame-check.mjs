@@ -21,14 +21,15 @@ const check = async (tag) => {
   await page.screenshot({ path: `${out}/peek-${tag}.png` });
 };
 for (let i = 0; i < 4; i++) {
-  const c = page.getByRole("button", { name: "Clear", exact: true });
+  const c = page.getByRole("button", { name: "Clear the ride" });
   if (await c.count()) await c.click();
   await loadRide(page, i);
   await check(`example${i}`);
 }
-// User zooms out with the buttons, then the switch changes the card: no re-frame (the page opens on the plan)
-await page.locator(".leaflet-control-zoom-out").click();
-await page.waitForTimeout(500);
+// User zooms out (wheel: phones have no zoom buttons), then the switch changes the card: no re-frame (the page opens on the plan)
+await page.mouse.move(195, 300);
+await page.mouse.wheel(0, 300);
+await page.waitForTimeout(900);
 const z0 = await page.evaluate(() => document.querySelector(".leaflet-proxy")?.style.transform);
 await page.getByRole("radio", { name: /^Today/ }).click();
 await page.waitForTimeout(800);

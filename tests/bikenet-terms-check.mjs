@@ -55,6 +55,8 @@ async function run(viewport, tag, touch) {
   await page.waitForTimeout(150);
   check((await popText(page)).length === 0, `${tag}: closes on ${touch ? "tap elsewhere" : "mouse out"}`);
 
+  // Phone: the key is behind the layers button
+  if (touch) await page.getByRole("button", { name: "Map layers" }).click();
   const key = page.locator(".bbn-maplegend .bbn-term");
   if ((await key.count()) && (await key.first().isVisible())) {
     console.log(`${tag} key terms:`, await key.allInnerTexts());

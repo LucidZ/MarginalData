@@ -68,7 +68,7 @@ export function useStreetViewPeg(map: L.Map | null, target: PhotoTarget | null, 
       const overMap = (ev: PointerEvent) => {
         const r = box.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
         if (x < 0 || y < 0 || x > r.width || y > r.height) return null;
-        if (document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".leaflet-control, .bbn-maplegend, .bbn-photo")) return null;
+        if (document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".leaflet-control, .bbn-maplegend, .bbn-photo, .bbn-top, .bbn-round, .bbn-layers")) return null;
         return L.point(x, y);
       };
       const update = () => {

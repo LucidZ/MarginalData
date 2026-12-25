@@ -33,12 +33,12 @@ async function open(viewport, touch) {
 }
 
 // A spot on the map, clear of the sheet: `d` px to the side of the ride, near the top of what's visible
-async function spotBeside({ page, line, px }, d) {
+async function spotBeside({ page, line, px }, d, from = 0) {
   const top = (await page.locator(".bbn-panel").boundingBox()).y;
   const ln = await line();
   for (let i = 3; i < ln.length - 3; i++) {
     const [x, y] = await px(ln[i]);
-    if (y > 120 && y < top - 60 && x > 60 && x < 330) return [x + d, y];
+    if (y > Math.max(120, from + 15) && y < top - 60 && x > 60 && x < 330) return [x + d, y];
   }
   return null;
 }
@@ -47,6 +47,9 @@ async function spotBeside({ page, line, px }, d) {
 {
   const P = await open({ width: 390, height: 844 }, true);
   const { page } = P;
+  // From/To is in the search card: tap the bar to open it
+  const top = async () => { const r = await page.locator(".bbn-top").boundingBox(); return r.y + r.height; };
+  await page.locator(".bbn-top-bar").click();
   const add = page.getByRole("button", { name: "+ Add stop" });
   ok("phone: + Add stop under From/To", (await add.count()) === 1);
   await add.click();
@@ -54,7 +57,7 @@ async function spotBeside({ page, line, px }, d) {
   ok("phone: an empty stop row opens", (await row.count()) === 1);
   ok("phone: no keyboard pop (row not focused)", !(await row.evaluate((el) => el === document.activeElement)));
   await page.screenshot({ path: `${out}/stops-phone-empty-row.png` });
-  const spot = await spotBeside(P, 60);
+  const spot = await spotBeside(P, 60, await top());
   ok("phone: found a map spot clear of the sheet", !!spot, JSON.stringify(spot));
   await page.touchscreen.tap(...spot);
   await page.waitForTimeout(800);
@@ -68,7 +71,7 @@ async function spotBeside({ page, line, px }, d) {
   await page.screenshot({ path: `${out}/stops-phone-one.png` });
 
   // A long press (the contextmenu Leaflet raises on touch) adds a second stop
-  const spot2 = await spotBeside(P, -70);
+  const spot2 = await spotBeside(P, -70, await top());
   await page.evaluate(([x, y]) => {
     document.querySelector(".bbn-map").dispatchEvent(new MouseEvent("contextmenu", { clientX: x, clientY: y, bubbles: true, cancelable: true }));
   }, spot2);

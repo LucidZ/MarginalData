@@ -22,8 +22,10 @@ const where = (page) =>
   page.evaluate(() => {
     const pick = document.querySelector(".bbn-pick");
     const from = document.querySelector(".bbn-fromto");
+    if (pick?.closest(".bbn-ride")) return "ride";
+    // Phone: From/To is in the search bar over the map, so the switch is on its own in the sheet
+    if (pick && document.querySelector(".bbn-top-bar")) return "above";
     if (!pick || !from) return "none";
-    if (pick.closest(".bbn-ride")) return "ride";
     return pick.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING ? "above" : "other";
   });
 
@@ -68,7 +70,7 @@ async function run(viewport, tag) {
   const selCol = await page.evaluate(() => [...document.querySelectorAll(".bbn-split th")].find((t) => t.classList.contains("sel"))?.textContent);
   console.log(`${tag}: bold column after switching: ${selCol}`);
 
-  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await page.getByRole("button", { name: /^Clear( the ride)?$/ }).click();
   await page.waitForTimeout(1000);
   check((await where(page)) === "above", `${tag}: switch back above From/To after Clear`);
   await shot("5-cleared");

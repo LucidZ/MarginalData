@@ -1085,6 +1085,16 @@ b.bbn-green {
   cursor: grabbing !important;
 }
 
+/* For screen readers only */
+.bbn-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Phone: full-height map with the panel as a bottom sheet over it (peek / half / full, set in App) */
 @media (max-width: 760px) {
   .bbn-root {
@@ -1147,16 +1157,289 @@ b.bbn-green {
     padding-top: 0;
   }
 
-  /* The sheet covers the bottom; the key sits at the top */
-  .bbn-maplegend {
-    top: 10px;
-    right: auto;
-    left: 10px;
+  /* At peek the whole sheet drags; past it the title row still does */
+  .bbn-panel.at-peek .bbn-panel-body {
+    overflow: hidden;
+    touch-action: none;
   }
 
-  /* Street View card sits at the top so the sheet never covers it (zoom buttons are bottom-right) */
-  .bbn-photo {
+  .bbn-title {
+    touch-action: none;
+  }
+
+  .bbn-icon {
+    width: 38px;
+    height: 36px;
+  }
+
+  .bbn-lede {
+    margin: 2px 0 8px;
+    font-size: 14px;
+  }
+
+  /* The full line, under the switch: clear of the peek's edge */
+  .bbn-pick ~ .bbn-lede {
+    margin-top: 18px;
+  }
+
+  /* With a ride, its time and length head the sheet */
+  .bbn-sum {
+    flex: 1;
+    font-size: 16px;
+    color: var(--bbn-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bbn-sum b {
+    font-size: 19px;
+    color: var(--bbn-ink);
+    margin-right: 5px;
+  }
+
+  .bbn-ride {
+    margin-top: 6px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .bbn-pick-row {
+    padding: 10px;
+  }
+
+  .bbn-pick-head {
+    font-size: 14px;
+  }
+
+  .bbn-pick-label .bbn-sw {
+    margin-right: 8px;
+  }
+
+  .bbn-split,
+  .bbn-pref {
+    font-size: 14px;
+  }
+
+  /* Pinch and double-tap zoom the map, like the maps apps; the credits stay on one line */
+  .bbn-map .leaflet-control-zoom {
+    display: none;
+  }
+
+  .bbn-map .leaflet-control-attribution {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .bbn-peg-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* A full sheet leaves no map for them */
+  .bbn-panel.at-full ~ .bbn-mapwrap .leaflet-bottom,
+  .bbn-panel.at-full ~ .bbn-mapwrap .bbn-round {
+    visibility: hidden;
+  }
+
+  /* Search over the map's top edge: one line, or open into From/To (TopSearch) */
+  .bbn-top {
+    position: absolute;
     top: 10px;
+    left: 10px;
+    right: 10px;
+    z-index: 1002;
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    box-sizing: border-box;
+    background: var(--bbn-bg);
+    border-radius: 23px;
+    box-shadow: 0 1px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  .bbn-top-bar {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 46px;
+    padding: 0 14px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 16px;
+    color: var(--bbn-ink);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .bbn-top-bar .bbn-via {
+    flex: none;
+    cursor: inherit;
+  }
+
+  /* The ride's two ends share the line; a long name is cut, and is whole in the open card */
+  .bbn-top-end {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  .bbn-top-end > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bbn-top > .bbn-stop-x {
+    width: 40px;
+    height: 46px;
+    margin: 0 4px 0 -8px;
+  }
+
+  .bbn-top-open {
+    display: block;
+    padding: 12px 12px 6px;
+    border-radius: 16px;
+  }
+
+  .bbn-top-open .bbn-fromto {
+    margin: 0;
+  }
+
+  /* 16px: under that, iOS zooms the page in when a box is tapped */
+  .bbn-top .bbn-search input {
+    font-size: 16px;
+    padding: 9px 10px;
+  }
+
+  .bbn-top .bbn-results {
+    max-height: 230px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    font-size: 15px;
+  }
+
+  .bbn-top .bbn-results li {
+    padding: 10px;
+  }
+
+  .bbn-top .bbn-fromto-ctl {
+    gap: 18px;
+    padding-right: 48px; /* Done's corner */
+  }
+
+  .bbn-top .bbn-link {
+    padding: 8px 0;
+    font-size: 14px;
+  }
+
+  .bbn-top-done {
+    position: absolute;
+    right: 14px;
+    bottom: 6px;
+    font-weight: 600;
+  }
+
+  /* Round map button (layers), under the search bar */
+  .bbn-round {
+    position: absolute;
+    top: 66px;
+    right: 10px;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--bbn-ink);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.24);
+    cursor: pointer;
+  }
+
+  .bbn-round.on {
+    background: var(--bbn-ink);
+    color: #fff;
+  }
+
+  /* The map key in a sheet of its own, over the other, so each row's effect shows on the map */
+  .bbn-layers {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1003;
+    padding: 12px 16px 18px;
+    background: var(--bbn-bg);
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.16);
+  }
+
+  .bbn-layers-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+
+  .bbn-layers-head h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--bbn-ink);
+  }
+
+  .bbn-layers-head .bbn-stop-x {
+    width: 40px;
+    height: 36px;
+    margin: 0 -10px 0 0;
+    font-size: 16px;
+  }
+
+  .bbn-layers .bbn-maplegend {
+    position: static;
+    width: auto;
+    padding: 0;
+    box-shadow: none;
+    font-size: 15px;
+  }
+
+  .bbn-layers .bbn-check {
+    gap: 10px;
+    margin: 0;
+    min-height: 40px;
+  }
+
+  .bbn-layers .bbn-check input {
+    width: 20px;
+    height: 20px;
+  }
+
+  .bbn-layers .bbn-sw-dot {
+    margin: 0 4px; /* centred in the line samples' width */
+  }
+
+  .bbn-layers .bbn-maplegend-sub {
+    min-height: 26px;
+    margin-top: -6px;
+    padding-left: 56px;
+  }
+
+  .bbn-layers .bbn-maplegend-range {
+    width: calc(100% - 30px);
+    height: 28px;
+    margin: 0 0 0 30px;
+  }
+
+  /* Street View card sits at the top, under the search bar, so the sheet never covers it */
+  .bbn-photo {
+    top: 66px;
     bottom: auto;
     left: 10px;
     right: 10px;

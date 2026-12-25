@@ -1,6 +1,6 @@
 // /2026/BoulderBikeNet app shell: on desktop, scrolling the panel never scrolls the page (map stays put);
 // on a phone the panel is a bottom sheet over a full-height map (peek / half / full, tap or drag the handle).
-// The peek fits the title and the Today / plan switch; From/To is reachable at half.
+// The peek fits the title and the Today / plan switch; From/To is in the search card over the map (bikenet-phone-check).
 //   node tests/bikenet-shell-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
 import { graphReady, loadRide } from "./bikenet-rides.mjs";
@@ -57,7 +57,7 @@ console.log("phone map", await rect(phone, ".bbn-mapwrap"), "sheet (peek)", awai
 await phone.screenshot({ path: `${out}/shell-2-phone-peek.png` });
 await phone.locator(".bbn-handle").click();
 await phone.waitForTimeout(400);
-console.log("tap -> half", await sheet(), "| From/To in half:", await inSheet(".bbn-fromto"), "(want true)");
+console.log("tap -> half", await sheet(), "| switch still in it:", await inSheet(".bbn-pick"), "(want true)");
 await phone.screenshot({ path: `${out}/shell-3-phone-half.png` });
 await phone.locator(".bbn-handle").click();
 await phone.waitForTimeout(400);
