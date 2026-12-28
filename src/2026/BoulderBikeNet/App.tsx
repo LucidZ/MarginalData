@@ -26,6 +26,7 @@ import RoutePanel, { type FromToProps, type GraphStatus, type PlanInfo, type Sto
 import TopSearch from "./TopSearch";
 import StreetViewPanel from "./StreetViewPanel";
 import About from "./About";
+import { NO_STOPS, cardHeight, sheetStops } from "./sheetStops";
 import Term from "./Term";
 import { count, useStayCount } from "./stats";
 import Explainer, { EXPLAIN, EXPLAIN_MI, EXPLAIN_TOOL, explainSteps, type ExplainStep, type ExStep, type Playing } from "./Explainer";
@@ -33,7 +34,7 @@ import "./App.css";
 
 const CARD_COUNT: Record<ExplainStep, string> = { extend: "Grow", fix: "Fix", link: "Link" }; // in the usage counts (stats.ts)
 
-type Snap = "peek" | "half" | "full"; // phone bottom-sheet stops
+type Snap = "min" | "peek" | "half" | "full"; // phone bottom-sheet stops (sheetStops)
 type Pane = "main" | "about" | "network"; // the card's views: the ride, ⓘ and how the plan is picked
 
 // Desktop: the panel is a card floating over the map's top-left corner (width + margin, see App.css)
@@ -71,7 +72,6 @@ const LayersIcon = () => (
 );
 
 const PHONE = "(max-width: 760px)";
-const SNAPS: Snap[] = ["peek", "half", "full"];
 const TOP_BAR = 66; // phone: the search bar over the map's top edge, with its margin (App.css)
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Today's route has to leave the planned one for about a block before the legend names its dashed line
@@ -108,7 +108,7 @@ export default function App() {
   const phone = useMedia(PHONE);
   const coarse = useMedia("(pointer: coarse)");
   const [rootH, setRootH] = useState(0);
-  const [peekH, setPeekH] = useState(170);
+  const [stops, setStops] = useState<Record<Snap, number>>(NO_STOPS);
   useLayoutEffect(() => {
     const html = document.documentElement;
     html.classList.add("bbn-shell");
@@ -117,7 +117,7 @@ export default function App() {
     const measure = () => {
       root.style.setProperty("--bbn-header-h", `${header?.getBoundingClientRect().height ?? 0}px`);
       setRootH(root.clientHeight);
-      measurePeek.current();
+      measureStops.current();
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -128,32 +128,31 @@ export default function App() {
       ro.disconnect();
     };
   }, []);
-  // Phone peek: down to the Today/Plan rows, so the answer is in view and no row is cut in half
-  const measurePeek = useRef(() => {});
-  measurePeek.current = () => {
-    const bottom = (el: HTMLElement | null | undefined) => (el ? el.offsetTop + el.offsetHeight + 12 : null);
-    const pick = bottom(rootRef.current?.querySelector<HTMLElement>(".bbn-pick"));
-    if (pick !== null) setPeekH(pick);
-  };
-  const [snap, setSnap] = useState<Snap>("peek");
+  const [pane, setPane] = useState<Pane>("main");
+  const [explaining, setExplaining] = useState<ExplainStep | null>(null); // a method's "how it works" card
+  const measureStops = useRef(() => {}); // set below, once the view is known
+  const [wantSnap, setSnap] = useState<Snap>("peek");
   const [dragH, setDragH] = useState<number | null>(null);
-  const stops: Record<Snap, number> = {
-    peek: Math.min(peekH, Math.round(rootH * 0.45)),
-    half: Math.round(rootH * 0.5),
-    full: Math.max(rootH - 56, 0),
-  };
+  // The stops this view uses, lowest first. The ride's home is its peek, the other views' is half. A stop that would
+  // barely move the sheet (its content ends there) is left out.
+  const home: Snap = pane === "main" && explaining === null ? "peek" : "half";
+  const order = (home === "peek" ? (["min", "peek", "half", "full"] as Snap[]) : (["min", "half", "full"] as Snap[]))
+    .reduce<Snap[]>((kept, s) => (s === home || !kept.length || stops[s] >= stops[kept[kept.length - 1]] + 24 ? [...kept, s] : kept), []);
+  const snap = order.includes(wantSnap) ? wantSnap : home;
   const sheetH = phone ? dragH ?? stops[snap] : 0;
+  // What a tap on the handle does: up a stop, from the top back home, and from a home that is the top down to the title row
+  const next = order[order.indexOf(snap) + 1] ?? (snap === home ? "min" : home);
   const dragRef = useRef<{ y0: number; h0: number; moved: boolean; handle: boolean } | null>(null);
   const onHandleDown = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = { y0: e.clientY, h0: sheetH, moved: false, handle: true };
   };
-  // The sheet also drags by its title row, and by anything on it at peek (nothing scrolls there). A press
+  // The sheet also drags by its title row, and by anything on it at peek or below (nothing scrolls there). A press
   // that doesn't move is still a tap on whatever is under it.
   const swallowClick = useRef(false);
   const onBodyDown = (e: React.PointerEvent) => {
     swallowClick.current = false;
-    if (snap === "peek" || (e.target as Element).closest(".bbn-title"))
+    if (snap === "min" || snap === "peek" || (e.target as Element).closest(".bbn-title"))
       dragRef.current = { y0: e.clientY, h0: sheetH, moved: false, handle: false };
   };
   const onHandleMove = (e: React.PointerEvent) => {
@@ -167,39 +166,41 @@ export default function App() {
         e.currentTarget.setPointerCapture(e.pointerId);
       }
     }
-    if (d.moved) setDragH(Math.min(Math.max(d.h0 - dy, 48), stops.full));
+    if (!d.moved) return;
+    // Past the top stop there's nothing more to show: it gives a little, then springs back
+    const h = Math.max(d.h0 - dy, 48), top = stops[order[order.length - 1]];
+    setDragH(h > top ? top + (h - top) * 0.15 : h);
   };
   const onHandleUp = () => {
     const d = dragRef.current;
     dragRef.current = null;
     if (!d) return;
     if (!d.moved) {
-      if (d.handle) setSnap(snap === "peek" ? "half" : snap === "half" ? "full" : "peek"); // tap cycles
+      if (d.handle) setSnap(next);
     } else if (dragH !== null) {
-      let near = SNAPS.reduce((a, b) => (Math.abs(stops[b] - dragH) < Math.abs(stops[a] - dragH) ? b : a));
+      let near = order.reduce((a, b) => (Math.abs(stops[b] - dragH) < Math.abs(stops[a] - dragH) ? b : a));
       // A short pull still moves it one stop
       const by = dragH - d.h0;
-      if (near === snap && Math.abs(by) > 30) near = SNAPS[Math.min(2, Math.max(0, SNAPS.indexOf(snap) + Math.sign(by)))];
+      if (near === snap && Math.abs(by) > 30) near = order[order.indexOf(snap) + Math.sign(by)] ?? snap;
       setSnap(near);
     }
     setDragH(null);
   };
-  // Back at peek, the sheet shows its top
+  // Back at peek or below, the sheet shows its top
   useEffect(() => {
-    if (phone && snap === "peek") rootRef.current?.querySelector(".bbn-panel-body")?.scrollTo({ top: 0 });
+    if (phone && (snap === "peek" || snap === "min")) rootRef.current?.querySelector(".bbn-panel-body")?.scrollTo({ top: 0 });
   }, [phone, snap]);
   // Map framing keeps clear of the sheet and, on a phone, the search bar (`top`); a full sheet drops to half so
   // the framed spot is visible
-  const reveal = (top = TOP_BAR): L.FitBoundsOptions => {
+  const reveal = (top = TOP_BAR, sheet?: number): L.FitBoundsOptions => {
     if (!phone) return { paddingTopLeft: [CARD_EDGE + 40, 40], paddingBottomRight: [50, 40] };
     const s = snap === "full" ? "half" : snap;
     if (s !== snap) setSnap(s);
     // The right margin clears the round buttons there, the bottom one the attribution line
-    return { paddingTopLeft: [28, top + 14], paddingBottomRight: [68, stops[s] + 28] };
+    return { paddingTopLeft: [28, top + 14], paddingBottomRight: [68, (sheet ?? stops[s]) + 28] };
   };
 
   const { data, error } = useJsonData<NetworkData>("/data/boulder-bikenet/network.json");
-  const [pane, setPane] = useState<Pane>("main");
   // The network pane draws the whole plan, interactive (rank badges, tooltips, clicks select)
   const showNetwork = pane === "network";
   // The page opens on the plan, drawn at the default miles (no grow-in on load)
@@ -249,7 +250,6 @@ export default function App() {
   // Dashed line on the map: with the plan, today's route where it differs; on today's network, none
   // The Today / plan switch, page-wide: Today hides the green suggestions and routes on today's network
   const [planOn, setPlanOn] = useState(true);
-  const [explaining, setExplaining] = useState<ExplainStep | null>(null); // a method's "how it works" card
   const [exStep, setExStep] = useState(0); // the card's step
   // An explainer returns to the panel as it was: watching a method doesn't make it the plan
   const beforeExplain = useRef<NetworkView | null>(null);
@@ -549,10 +549,16 @@ export default function App() {
   // The last pins framed, until the user moves the map: on a phone, once their ride is routed (it can swing
   // wide of the pins) and the sheet has settled at its new height, the whole ride is framed above it
   const lastFrame = useRef<{ a: LatLng | null; b: LatLng | null; ride: boolean } | null>(null);
-  // Leaflet drops a new framing while a zoom is still animating: wait for it to land
+  // Leaflet drops a new framing while a zoom is still animating, and of two in one frame can land on the first: wait
+  // for the zoom to land, and keep only the latest
+  const fitRaf = useRef(0);
   const fitNext = (to: L.LatLngBounds, opts: L.FitBoundsOptions) => {
-    if ((map as unknown as { _animatingZoom?: boolean })?._animatingZoom) map!.once("zoomend", () => map!.fitBounds(to, opts));
-    else map?.fitBounds(to, opts);
+    cancelAnimationFrame(fitRaf.current);
+    const go = () => {
+      if ((map as unknown as { _animatingZoom?: boolean })?._animatingZoom) fitRaf.current = requestAnimationFrame(go);
+      else map?.fitBounds(to, opts);
+    };
+    fitRaf.current = requestAnimationFrame(go);
   };
   const frame = (a: LatLng | null, b: LatLng | null) => {
     if (!map || !(a || b)) return;
@@ -619,6 +625,7 @@ export default function App() {
 
   // List click: highlight it on the map and frame it
   const fitPick = (p: ToolProps) => {
+    cityShown.current = false;
     if (map && data) map.fitBounds(L.geoJSON(data.geoms[p.g]).getBounds(), { maxZoom: 17, ...reveal() });
   };
   const pick = (k: Pick | null) => {
@@ -642,7 +649,7 @@ export default function App() {
     if (!map || !data) return 0;
     const p = s.at ? toolFeatures(data, DEFAULT_VERSION, EXPLAIN_TOOL[card])[s.at - 1] : null;
     const to = p ? L.geoJSON(data.geoms[p.g]).getBounds() : s.jump ? biggestJump(data)?.bounds : null;
-    return glide(map, to ?? CITY, { ...(to && { maxZoom: 17 }), ...reveal(26) }); // the search bar steps aside for a card
+    return glide(map, to ?? CITY, { ...(to && { maxZoom: 17 }), ...reveal(26, cardHeight(rootH)) }); // the search bar steps aside for a card
   };
   // Set a card's step on the map. Played (Next, or opening the card): start from the previous step's end and animate
   // its miles or picks up to this one's. A step with a length (`ms`) first frames the map, then pauses. Otherwise (Back, reduced
@@ -755,6 +762,7 @@ export default function App() {
     beforeExplain.current = null;
     if (back) setViewRaw(back);
     if (pins[0] || pins[1]) frame(pins[0], pins[1]);
+    else if (phone) cityShown.current = true; // framed once the sheet is back at the algorithms' height (below)
     else fitCity();
   };
   useEffect(() => () => {
@@ -798,8 +806,18 @@ export default function App() {
     setSearching(false);
     if (pane === "main") setSnap("peek");
   }, [hasRide]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => cancelAnimationFrame(growRaf.current), []);
-  useLayoutEffect(() => measurePeek.current(), [routes, planOn, profile, pane, explaining, graphStatus, data, todayShare, rootH]);
+  useEffect(() => () => {
+    cancelAnimationFrame(growRaf.current);
+    cancelAnimationFrame(fitRaf.current);
+  }, []);
+  measureStops.current = () => {
+    const root = rootRef.current, panel = root?.querySelector<HTMLElement>(".bbn-panel");
+    // Not while the plan grows in: the line counting its miles along would move the sheet
+    if (!phone || !root || !panel || growMi !== null) return;
+    const s = sheetStops(panel, root.clientHeight, explaining !== null ? "card" : pane);
+    setStops((was) => (s.min === was.min && s.peek === was.peek && s.half === was.half && s.full === was.full ? was : s));
+  };
+  useLayoutEffect(() => measureStops.current(), [phone, routes, planOn, profile, pane, explaining, graphStatus, data, error, methodStats, todayShare, rootH, hasRide, growMi]);
   useEffect(() => {
     if (!map) return;
     // The user took over the map (drag, pinch, wheel, zoom buttons); a tap that drops a pin changes the pins anyway
@@ -817,18 +835,27 @@ export default function App() {
   }, [map]);
   useEffect(() => {
     const f = lastFrame.current, R = routes?.byProfile[profile];
-    if (!map || !graph || !phone || snap !== "peek" || !f || !f.a || !f.b || f.a !== pins[0] || f.b !== pins[1] || !R) return;
-    if (f.ride && framedPeek.current === stops.peek) return; // a new plan or preference redraws the ride without moving the map
+    if (!map || !graph || !phone || pane !== "main" || (snap !== "peek" && snap !== "min") || !f || !f.a || !f.b || f.a !== pins[0] || f.b !== pins[1] || !R) return;
+    if (f.ride && framedAt.current === stops[snap]) return; // a new plan or preference redraws the ride without moving the map
     f.ride = true;
-    framedPeek.current = stops.peek;
+    framedAt.current = stops[snap];
     const both = [today, planned].flatMap((x) => x?.byProfile[profile]?.steps.flatMap((r) => graph.edgeCoords(r)) ?? []);
     fitNext(L.latLngBounds([f.a, f.b, ...both]), reveal());
-  }, [stops.peek, routes, snap]); // eslint-disable-line react-hooks/exhaustive-deps
-  const framedPeek = useRef(0);
-  // Phone: the sheet's rows fill in as the data loads (and go back when a ride is cleared): keep the town clear of it
+  }, [stops[snap], routes, snap, pane]); // eslint-disable-line react-hooks/exhaustive-deps
+  const framedAt = useRef(0); // the sheet's height then
+  // Every method's numbered links: one frame for all three, so picking another doesn't move the map
+  const numbered = useMemo(() => {
+    const all = L.latLngBounds([]);
+    if (data) for (const t of TOOL_ORDER) for (const p of toolFeatures(data, DEFAULT_VERSION, t).slice(0, 10)) all.extend(L.geoJSON(data.geoms[p.g]).getBounds());
+    return all;
+  }, [data]);
+  // Phone: until the user moves the map, the town fills what the sheet leaves of it, as the rows load and pulled
+  // down. The algorithms leave too little for the whole town, so there it's their numbered links. ⓘ is for reading:
+  // it leaves the map alone.
   useEffect(() => {
-    if (map && phone && snap === "peek" && pane === "main" && cityShown.current) fitNext(CITY, reveal());
-  }, [stops.peek]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!map || !phone || snap === "full" || pane === "about" || explaining !== null || !cityShown.current) return;
+    fitNext(pane === "network" && snap === "half" && numbered.isValid() ? numbered : CITY, reveal());
+  }, [stops[snap], pane, explaining]); // eslint-disable-line react-hooks/exhaustive-deps
   // Frame the town once the map exists (the card covers part of it on desktop)
   const framed = useRef(false);
   useEffect(() => {
@@ -921,13 +948,13 @@ export default function App() {
   // Phone: with a ride, its time and length take the title's place
   const summary = phone && atRide && hasRide ? routes?.byProfile[profile] : undefined;
   const lede = (
-    <p className="bbn-lede">
+    <>
       This tool compares Boulder's <b className="bbn-blue">protected bike network today</b> in blue to the network if we
       built <b className="bbn-green">{grow && shownView.mi ? `the next ${shownView.mi} miles of protected paths` : "the protected paths"}</b>{" "}
       suggested in green by{" "}
       <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning tools
       from Copenhagen.
-    </p>
+    </>
   );
 
   return (
@@ -935,7 +962,7 @@ export default function App() {
       <aside className={`bbn-panel${dragH !== null ? " dragging" : ""}${phone && dragH === null && snap !== "half" ? ` at-${snap}` : ""}`} style={phone ? { height: sheetH } : undefined}>
         <button
           className="bbn-handle"
-          aria-label={snap === "full" ? "Collapse the panel" : "Expand the panel"}
+          aria-label={order.indexOf(next) < order.indexOf(snap) ? "Collapse the panel" : "Expand the panel"}
           onPointerDown={onHandleDown}
           onPointerMove={onHandleMove}
           onPointerUp={onHandleUp}
@@ -973,11 +1000,11 @@ export default function App() {
             </button>
           </div>
           {atRide && !hasRide && (phone ? (
-            // Short enough to leave the map in view; the full line is under the switch
+            // Short enough to leave the map in view; the full line is in ⓘ
             <p className="bbn-lede">
               What if Boulder built <b className="bbn-green">{grow && shownView.mi ? `the next ${shownView.mi} miles of protected paths` : "these protected paths"}</b>?
             </p>
-          ) : lede)}
+          ) : <p className="bbn-lede">{lede}</p>)}
           {explaining !== null && data ? (
             <Explainer
               id={explaining}
@@ -991,11 +1018,12 @@ export default function App() {
               data={data}
             />
           ) : pane === "about" ? (
-            <About />
+            <About intro={phone && lede} />
           ) : pane === "network" ? (
             <div className="bbn-network">
               {data && (
                 <NetworkPanel
+                  phone={phone}
                   data={data}
                   view={view}
                   setView={setView}
@@ -1036,7 +1064,6 @@ export default function App() {
                   share: todayShare !== null && planShare !== null ? { today: todayShare, plan: planShare } : null,
                 } satisfies PlanInfo}
               />
-              {phone && !hasRide && lede}
             </>
           )}
         </div>
