@@ -139,13 +139,13 @@ async function run(name, engine) {
   await shot("5-corner");
 
   // Panels
-  for (const [label, sel] of [["How the plan is picked", ".bbn-network"], ["About this map", ".bbn-about"]]) {
+  for (const [label, sel] of [["Explore the algorithms", ".bbn-network"], ["About this map", ".bbn-about"]]) {
     await page.getByRole("button", { name: label }).tap();
     await page.waitForTimeout(400);
     const p = await box(".bbn-panel");
     ok(`"${label}" opens at half height`, (await page.locator(sel).count()) === 1 && p.height > 280);
   }
-  await page.getByRole("button", { name: "Back to your route" }).tap();
+  await page.getByRole("button", { name: "Explore your route" }).tap();
   await page.waitForTimeout(400);
   ok("and back to the ride", (await page.locator(".bbn-sum").count()) === 1);
   ok("nothing wider than the screen", (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);

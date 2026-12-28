@@ -62,7 +62,7 @@ const page = await open({ width: 1400, height: 900 });
 
 // ---- Network pane, whole plan: rank badges ----
 console.log("glance (no ride): rank badges", await page.locator(".bbn-rank").count(), "| key", flat(await page.locator(".bbn-maplegend").innerText()));
-const settings = () => page.getByRole("button", { name: "How the plan is picked" }).click();
+const settings = () => page.getByRole("button", { name: "Explore the algorithms" }).click();
 await settings();
 await page.waitForTimeout(1200);
 console.log("rank badges on map:", await page.locator(".bbn-rank").count());

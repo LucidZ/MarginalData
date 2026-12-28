@@ -958,13 +958,13 @@ export default function App() {
           <div className="bbn-title">
             <h1 className={summary ? "bbn-vh" : undefined}>Boulder's Bike Network</h1>
             {summary && <div className="bbn-sum"><b>{rideMin(summary.sec)} min</b> {fmtMi(summary.m)} mi</div>}
-            <button className={`bbn-icon${atRide ? " on" : ""}`} aria-label="Back to your route" aria-pressed={atRide}
-              title="Back to your route" onClick={goRide}>
+            <button className={`bbn-icon${atRide ? " on" : ""}`} aria-label="Explore your route" aria-pressed={atRide}
+              title="Explore your route" onClick={goRide}>
               <RouteIcon />
             </button>
             {/* The two working views side by side; the page's own story last */}
-            <button className={`bbn-icon${pane === "network" ? " on" : ""}`} aria-label="How the plan is picked" aria-pressed={pane === "network"}
-              title="How the green paths are picked" onClick={() => togglePane("network")}>
+            <button className={`bbn-icon${pane === "network" ? " on" : ""}`} aria-label="Explore the algorithms" aria-pressed={pane === "network"}
+              title="Explore the algorithms" onClick={() => togglePane("network")}>
               <NetworkIcon />
             </button>
             <button className={`bbn-icon${pane === "about" ? " on" : ""}`} aria-label="About this map" aria-pressed={pane === "about"}

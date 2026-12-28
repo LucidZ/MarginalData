@@ -194,7 +194,7 @@ await page.getByRole("button", { name: "About this map" }).click();
 const about = (await page.locator(".bbn-about").innerText()).replace(/\s+/g, " ");
 console.log("about:", about.slice(0, 200));
 check(about.split(" ").length < 125 && about.includes("isn't the City's plan") && about.includes("There may be mistakes"), `About is short, and says whose plan this isn't (${about.split(" ").length} words)`);
-check((await page.locator(".bbn-title button").evaluateAll((b) => b.map((x) => x.getAttribute("aria-label")))).join() === "Back to your route,How the plan is picked,About this map", "ⓘ is the last icon");
+check((await page.locator(".bbn-title button").evaluateAll((b) => b.map((x) => x.getAttribute("aria-label")))).join() === "Explore your route,Explore the algorithms,About this map", "ⓘ is the last icon");
 {
   const [note] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name: "send me a note" }).click()]);
   await note.locator("#contact").waitFor();
@@ -203,11 +203,11 @@ check((await page.locator(".bbn-title button").evaluateAll((b) => b.map((x) => x
   await note.close();
 }
 await page.screenshot({ path: `${out}/5a-about.png` });
-await page.getByRole("button", { name: "Back to your route" }).click();
+await page.getByRole("button", { name: "Explore your route" }).click();
 
 // Network pane: the whole plan on the map, its list; a list click selects it (no Street View card)
 await clear();
-await page.getByRole("button", { name: "How the plan is picked" }).click();
+await page.getByRole("button", { name: "Explore the algorithms" }).click();
 await page.waitForSelector(".bbn-picks tbody tr");
 check(await page.locator(".bbn-maplegend-range").count() === 1, "map key (and its slider) stays up in the network pane");
 check(await page.locator(".bbn-maplegend-plan input").isDisabled() && await page.locator(".bbn-maplegend-plan input").isChecked(), "the plan's checkbox is on and locked there");

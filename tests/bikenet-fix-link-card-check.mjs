@@ -25,7 +25,7 @@ async function open(name, viewport, opts = {}) {
   page.on("console", (x) => x.type() === "error" && page.errors.push(x.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
   await graphReady(page);
-  await page.getByRole("button", { name: "How the plan is picked" }).click();
+  await page.getByRole("button", { name: "Explore the algorithms" }).click();
   await page.getByRole("button", { name: `How it works: ${name}` }).click();
   page.press = (b) => page.getByRole("button", { name: b, exact: true }).click();
   page.phase = (p) => page.locator(`.bbn-replay.${p}`).waitFor({ timeout: 15000 });
@@ -183,7 +183,7 @@ async function hurried() {
   await page.press("Next");
   await page.phase("play");
   await page.waitForTimeout(1500);
-  await page.getByRole("button", { name: "How the plan is picked" }).click();
+  await page.getByRole("button", { name: "Explore the algorithms" }).click();
   await page.waitForTimeout(700);
   check(await page.riders() === 0 && await page.ink("bbn-seeds") === 0 && await page.ink("bbn-mesh") === 0 && (await page.ranks()).length === 10, "hurried fix: closing mid-rides leaves just the plan");
   await page.getByRole("button", { name: "How it works: Connect the pieces" }).click();

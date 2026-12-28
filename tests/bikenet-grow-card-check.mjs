@@ -24,7 +24,7 @@ async function open(viewport, opts = {}) {
   page.on("console", (x) => x.type() === "error" && page.errors.push(x.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
   await graphReady(page);
-  await page.getByRole("button", { name: "How the plan is picked" }).click();
+  await page.getByRole("button", { name: "Explore the algorithms" }).click();
   await page.getByRole("button", { name: "How it works: Grow from what's there" }).click();
   page.next = () => page.getByRole("button", { name: "Next", exact: true }).click();
   page.back = () => page.getByRole("button", { name: "Back", exact: true }).click();
@@ -189,7 +189,7 @@ async function hurried() {
   await page.next();
   await page.phase("play");
   await page.waitForTimeout(400);
-  await page.getByRole("button", { name: "How the plan is picked" }).click(); // mid-turn, by the header icon
+  await page.getByRole("button", { name: "Explore the algorithms" }).click(); // mid-turn, by the header icon
   await page.waitForTimeout(2600);
   check(await page.locator(".bbn-tour").count() === 0 && await page.canvases() === 0 && await page.locator(".leaflet-marker-pane .bbn-rank").count() === 10,
     "hurried: closing mid-step leaves the plan as it was");

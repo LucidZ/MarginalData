@@ -28,7 +28,7 @@ async function run(tag, viewport, m) {
   page.on("console", (x) => x.type() === "error" && errors.push(x.text()));
   await page.goto(`${base}/2026/BoulderBikeNet`);
   await graphReady(page);
-  await page.getByRole("button", { name: "How the plan is picked" }).click();
+  await page.getByRole("button", { name: "Explore the algorithms" }).click();
   await page.getByRole("radio", { name }).click();
   const picked = async () => flat(await page.locator('.bbn-network [aria-checked="true"] .bbn-pick-label').innerText());
   check(await picked() === name, `${id}: picked in the switch`);
@@ -80,7 +80,7 @@ async function run(tag, viewport, m) {
   await page.keyboard.press("ArrowRight");
   check(await step() === `2 of ${steps}`, `${id}: arrow keys step`);
   if (m === "link") await page.keyboard.press("Escape");
-  else if (m === "fix") await page.getByRole("button", { name: "How the plan is picked" }).click(); // the header icon
+  else if (m === "fix") await page.getByRole("button", { name: "Explore the algorithms" }).click(); // the header icon
   else await page.getByRole("button", { name: `Close ${name}` }).click();
   await page.waitForTimeout(500);
   check(await page.locator(".bbn-tour").count() === 0 && await picked() === other, `${id}: closing returns to the pane, plan unchanged (${other})`);
@@ -88,13 +88,13 @@ async function run(tag, viewport, m) {
     await page.getByRole("button", { name: `How it works: ${name}` }).click();
     await page.getByRole("button", { name: "About this map" }).click();
     check(await page.locator(".bbn-tour").count() === 0 && await page.getByRole("button", { name: "About this map" }).getAttribute("aria-pressed") === "true", `${id}: ⓘ closes the card and opens About`);
-    await page.getByRole("button", { name: "How the plan is picked" }).click();
+    await page.getByRole("button", { name: "Explore the algorithms" }).click();
     check(await picked() === METHODS.grow[0], `${id}: the pane is back on the plan in use`);
   }
   // Rows only preview: leaving without "Use this plan" goes back to Grow; with it, the pick stays
   if (m !== "grow") {
-    const use = page.getByRole("button", { name: "Use this plan" }), route = page.getByRole("button", { name: "Back to your route" });
-    const pane = page.getByRole("button", { name: "How the plan is picked" });
+    const use = page.getByRole("button", { name: "Use this plan" }), route = page.getByRole("button", { name: "Explore your route" });
+    const pane = page.getByRole("button", { name: "Explore the algorithms" });
     const planRow = async () => flat(await page.locator('.bbn-pick .bbn-pick-label:has-text("BikeNetKit")').innerText());
     check(await use.count() === 0, `${id}: Grow is in use, no button`);
     await page.getByRole("radio", { name }).click();

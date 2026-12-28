@@ -32,7 +32,7 @@ async function actions() {
   check((await sent(page)).length === 0, "nothing is counted before the reader does something");
   await page.getByRole("button", { name: "About this map" }).click();
   await page.getByRole("button", { name: "About this map" }).click(); // closes it
-  await page.getByRole("button", { name: "How the plan is picked" }).click();
+  await page.getByRole("button", { name: "Explore the algorithms" }).click();
   for (const [name, short] of [["Grow from what's there", "Grow"], ["Close the gaps", "Fix"], ["Connect the pieces", "Link"]]) {
     await page.getByRole("button", { name: `How it works: ${name}` }).click();
     await page.getByRole("button", { name: "Step 4", exact: true }).click();
@@ -43,7 +43,7 @@ async function actions() {
   await page.getByRole("radio", { name: /Close the gaps/ }).click();
   check(!(await sent(page)).some((n) => n.startsWith("used")), "previewing a plan isn't using it");
   await page.getByRole("button", { name: "Use this plan" }).click();
-  await page.getByRole("button", { name: "Back to your route" }).click();
+  await page.getByRole("button", { name: "Explore your route" }).click();
   for (const i of [0, 1]) {
     await loadRide(page, i);
     await page.waitForSelector(".bbn-split-dist");
