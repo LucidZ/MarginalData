@@ -1095,7 +1095,7 @@ b.bbn-green {
   white-space: nowrap;
 }
 
-/* Phone: full-height map with the panel as a bottom sheet over it (peek / half / full, set in App) */
+/* Phone: full-height map with the panel as a bottom sheet over it (min / peek / half / full, set in App) */
 @media (max-width: 760px) {
   .bbn-root {
     display: block;
@@ -1157,10 +1157,28 @@ b.bbn-green {
     padding-top: 0;
   }
 
-  /* At peek the whole sheet drags; past it the title row still does */
+  /* A sheet tall enough for all of it ends right under the last line (sheetStops) */
+  .bbn-panel-body > :last-child,
+  .bbn-panel .bbn-about > p:last-child {
+    margin-bottom: 0;
+  }
+
+  /* At peek and below the whole sheet drags; past it the title row still does */
+  .bbn-panel.at-min .bbn-panel-body,
   .bbn-panel.at-peek .bbn-panel-body {
     overflow: hidden;
     touch-action: none;
+  }
+
+  /* Pulled down to its title row: nothing else of it shows, or takes focus, once it's there */
+  .bbn-panel.at-min .bbn-panel-body > :not(.bbn-title) {
+    visibility: hidden;
+    transition: visibility 0s 0.25s;
+  }
+
+  /* Says the plan is in use, so there's nothing to keep in reach; pinned, it would look like the sheet's last line */
+  .bbn-use.in-use {
+    position: static;
   }
 
   .bbn-title {
@@ -1175,11 +1193,6 @@ b.bbn-green {
   .bbn-lede {
     margin: 2px 0 8px;
     font-size: 14px;
-  }
-
-  /* The full line, under the switch: clear of the peek's edge */
-  .bbn-pick ~ .bbn-lede {
-    margin-top: 18px;
   }
 
   /* With a ride, its time and length head the sheet */

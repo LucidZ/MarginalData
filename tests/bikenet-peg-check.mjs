@@ -134,8 +134,10 @@ async function run(name, vp, touch) {
   await page.close();
 }
 
-await run("desktop", { width: 1400, height: 900 }, false);
-await run("phone", { width: 390, height: 844 }, true);
+await Promise.all([
+  run("desktop", { width: 1400, height: 900 }, false),
+  run("phone", { width: 390, height: 844 }, true),
+]);
 await browser.close();
 if (failed) {
   console.log(`${failed} check(s) failed`);

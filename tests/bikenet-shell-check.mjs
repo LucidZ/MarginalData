@@ -1,6 +1,7 @@
 // /2026/BoulderBikeNet app shell: on desktop, scrolling the panel never scrolls the page (map stays put);
-// on a phone the panel is a bottom sheet over a full-height map (peek / half / full, tap or drag the handle).
-// The peek fits the title and the Today / plan switch; From/To is in the search card over the map (bikenet-phone-check).
+// on a phone the panel is a bottom sheet over a full-height map (title row / peek / half / full, tap or drag the handle;
+// the stops themselves are bikenet-sheet-check's). The peek fits the title and the Today / plan switch; From/To is in the
+// search card over the map (bikenet-phone-check).
 //   node tests/bikenet-shell-check.mjs <base_url> <shot_dir>
 import { chromium } from "playwright";
 import { graphReady, loadRide } from "./bikenet-rides.mjs";
@@ -55,16 +56,16 @@ const inSheet = async (sel) => {
 console.log("phone map", await rect(phone, ".bbn-mapwrap"), "sheet (peek)", await sheet(),
   "| switch in peek:", await inSheet(".bbn-pick"), "(want true)");
 await phone.screenshot({ path: `${out}/shell-2-phone-peek.png` });
+// Before a ride the peek shows all there is, so a tap puts the sheet away and the next brings it back
 await phone.locator(".bbn-handle").click();
 await phone.waitForTimeout(400);
-console.log("tap -> half", await sheet(), "| switch still in it:", await inSheet(".bbn-pick"), "(want true)");
-await phone.screenshot({ path: `${out}/shell-3-phone-half.png` });
+console.log("tap -> title row", await sheet());
+await phone.screenshot({ path: `${out}/shell-3-phone-min.png` });
 await phone.locator(".bbn-handle").click();
 await phone.waitForTimeout(400);
-console.log("tap -> full", await sheet());
-await phone.screenshot({ path: `${out}/shell-4-phone-full.png` });
+console.log("tap -> back", await sheet(), "| switch still in it:", await inSheet(".bbn-pick"), "(want true)");
 
-// Drag the handle down to peek
+// Drag the handle down to the title row
 const h = await phone.locator(".bbn-handle").boundingBox();
 await phone.mouse.move(h.x + h.width / 2, h.y + 10);
 await phone.mouse.down();
@@ -79,6 +80,13 @@ await phone.waitForTimeout(1500);
 console.log("ride -> sheet", await sheet(), "| switch in sheet:", await inSheet(".bbn-pick"), "| panel scrollTop",
   await phone.evaluate(() => document.querySelector(".bbn-panel-body").scrollTop));
 await phone.screenshot({ path: `${out}/shell-5-phone-route.png` });
+// This tall, one stop up fits the whole ride card, so the next tap goes back to the peek
+for (const [tag, what] of [["up", "the whole card"], ["back", "peek"]]) {
+  await phone.locator(".bbn-handle").click();
+  await phone.waitForTimeout(400);
+  console.log(`tap -> ${what}`, await sheet());
+  await phone.screenshot({ path: `${out}/shell-6-phone-${tag}.png` });
+}
 console.log("attribution bottom", await rect(phone, ".leaflet-bottom.leaflet-right"), "| scrollY", await phone.evaluate(() => window.scrollY));
 
 console.log("errors:", errors.length ? errors : "none");

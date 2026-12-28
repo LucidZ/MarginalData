@@ -11,6 +11,7 @@ export interface MethodStats {
 }
 
 interface Props {
+  phone: boolean; // a shorter opening line, so all three methods fit in the sheet as it opens
   data: NetworkData;
   view: NetworkView;
   setView: (v: NetworkView) => void;
@@ -38,21 +39,26 @@ export function growMax(data: NetworkData, view: NetworkView) {
  * switch, one row per method with its headline number, then a table about the picked one. The whole plan is on
  * the map, interactive, while this is open. Picking a row previews it; "Use this plan" keeps it for the ride. Miles are set by the map key's slider.
  */
-export default function NetworkPanel({ data, view, setView, stats, selected, onPick, explain, inUse, use }: Props) {
+export default function NetworkPanel({ phone, data, view, setView, stats, selected, onPick, explain, inUse, use }: Props) {
   const tool = view.tool;
   const feats = toolFeatures(data, view.version, tool).slice(0, 10);
   const ex = EXPLAIN[tool];
   const paper = ex && PAPERS[ex];
+  const key = <p className="bbn-muted bbn-small"><b>Connected</b>: share of protected paths that join up.</p>;
 
   return (
     <>
       {/* Same voice and look as the route panel's opening text (App) */}
-      <p className="bbn-lede">
-        This panel compares three algorithms from{" "}
-        <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning tools
-        from Copenhagen. Each gives an alternative answer to the question "Where should we build{" "}
-        <b className="bbn-green">new paths</b>?"
-      </p>
+      {phone ? (
+        <p className="bbn-lede">Three ways to choose where <b className="bbn-green">new paths</b> go.</p>
+      ) : (
+        <p className="bbn-lede">
+          This panel compares three algorithms from{" "}
+          <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a>, open-source planning tools
+          from Copenhagen. Each gives an alternative answer to the question "Where should we build{" "}
+          <b className="bbn-green">new paths</b>?"
+        </p>
+      )}
       <div className="bbn-pick" role="radiogroup" aria-label="Plan method">
         {TOOL_ORDER.filter((t) => data.tools[view.version][t]).map((t) => {
           const on = t === tool, s = stats[t];
@@ -81,14 +87,16 @@ export default function NetworkPanel({ data, view, setView, stats, selected, onP
           );
         })}
       </div>
-      <p className="bbn-muted bbn-small"><b>Connected</b>: share of protected paths that join up.</p>
+      {!phone && key}
 
       {/* The rows only preview. One slot, same size either way, so nothing moves; aria-disabled keeps the focus */}
-      <div className="bbn-use">
+      <div className={`bbn-use${inUse ? " in-use" : ""}`}>
         <button className={`bbn-btn${inUse ? "" : " bbn-btn-go"}`} aria-disabled={inUse} onClick={() => !inUse && use()}>
           {inUse ? "✓ Plan in use" : "Use this plan"}
         </button>
       </div>
+      {/* Phone: the button's slot comes right under the rows, where the sheet's edge pins it, so it never covers one */}
+      {phone && key}
 
       <table className="bbn-split bbn-picks">
         <thead>

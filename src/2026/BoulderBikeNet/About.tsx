@@ -1,8 +1,12 @@
+import type { ReactNode } from "react";
+
 /** The ⓘ view: who made this, why, and how far to trust it. How to use the page is left to the page itself, and each
- *  number or class explains itself where it shows (Term, the network pane). */
-export default function About() {
+ *  number or class explains itself where it shows (Term, the network pane). `intro`: what the page compares, on a phone,
+ *  where the main view only has room for the question. */
+export default function About({ intro }: { intro?: ReactNode }) {
   return (
     <div className="bbn-about">
+      {intro && <p>{intro}</p>}
       <p>
         I came across <a href="https://bikenetkit.org" target="_blank" rel="noopener noreferrer">BikeNetKit</a> and was
         curious what its tools would suggest for Boulder. Once I'd run them, I wanted a more hands-on way to explore the
