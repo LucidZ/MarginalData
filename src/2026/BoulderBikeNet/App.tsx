@@ -251,7 +251,7 @@ export default function App() {
   // The Today / plan switch, page-wide: Today hides the green suggestions and routes on today's network
   const [planOn, setPlanOn] = useState(true);
   const [exStep, setExStep] = useState(0); // the card's step
-  // An explainer returns to the panel as it was: watching a method doesn't make it the plan
+  // An explainer returns to the panel as it was, on the method watched: a preview, like any picked row, not the plan
   const beforeExplain = useRef<NetworkView | null>(null);
   // The method the plan uses. In the network pane view.tool is only a preview: "Use this plan" keeps it, leaving
   // the pane without that puts this one back.
@@ -742,10 +742,10 @@ export default function App() {
     if (!step) return;
     count(`opened ${CARD_COUNT[step]} card`);
     if (phone) setSnap("half");
-    beforeExplain.current = view;
+    beforeExplain.current = { ...view, tool };
     goExplain(step, 0, true);
   };
-  // Closing an explainer puts the plan back as it was
+  // Closing an explainer puts the panel's view back, on the method just watched
   const closeExplain = () => {
     cancelAnimationFrame(anim.current);
     clearTimeout(exTimer.current);

@@ -39,14 +39,17 @@ async function run(tag, viewport, m) {
     check(trips[0] > 0 && trips.every((n, i) => !i || n <= trips[i - 1]), `${id}: trips fall in rank order (${trips.join(" ")})`);
   }
 
-  // Each row has its own card. Watch it with another method picked: that must not change the plan
+  // Each row has its own card. Watch it with another method picked: that picks its row, as a preview
   check(await page.locator(".bbn-how").count() === 3, `${id}: every method has its own "How it works"`);
   const fits = await page.locator(".bbn-pick-item").evaluateAll((els) => els.every((e) => {
-    const r = document.createRange();
-    r.selectNodeContents(e.querySelector(".bbn-pick-desc"));
-    return r.getBoundingClientRect().right <= e.querySelector(".bbn-how").getBoundingClientRect().left;
+    const left = e.querySelector(".bbn-how").getBoundingClientRect().left;
+    return [...e.querySelectorAll(".bbn-pick-label, .bbn-pick-desc")].every((x) => {
+      const r = document.createRange();
+      r.selectNodeContents(x);
+      return r.getBoundingClientRect().right <= left;
+    });
   }));
-  check(fits, `${id}: the link clears the row's text`);
+  check(fits, `${id}: the play button clears the row's text`);
   const over = await page.locator(".bbn-network .bbn-pick-head").evaluateAll((els) => els.map((e) => e.scrollWidth - e.clientWidth));
   check(over.every((x) => x <= 0), `${id}: names and numbers fit their rows (${over.join(" ")})`);
   const other = METHODS[m === "grow" ? "fix" : "grow"][0];
@@ -83,7 +86,8 @@ async function run(tag, viewport, m) {
   else if (m === "fix") await page.getByRole("button", { name: "Explore the algorithms" }).click(); // the header icon
   else await page.getByRole("button", { name: `Close ${name}` }).click();
   await page.waitForTimeout(500);
-  check(await page.locator(".bbn-tour").count() === 0 && await picked() === other, `${id}: closing returns to the pane, plan unchanged (${other})`);
+  check(await page.locator(".bbn-tour").count() === 0 && await picked() === name, `${id}: closing returns to the pane, on the method watched`);
+  check(await page.getByRole("button", { name: "Use this plan" }).count() === (m === "grow" ? 0 : 1), `${id}: watching only previews, the plan is unchanged`);
   if (m === "fix") {
     await page.getByRole("button", { name: `How it works: ${name}` }).click();
     await page.getByRole("button", { name: "About this map" }).click();
@@ -96,6 +100,7 @@ async function run(tag, viewport, m) {
     const use = page.getByRole("button", { name: "Use this plan" }), route = page.getByRole("button", { name: "Explore your route" });
     const pane = page.getByRole("button", { name: "Explore the algorithms" });
     const planRow = async () => flat(await page.locator('.bbn-pick .bbn-pick-label:has-text("BikeNetKit")').innerText());
+    await page.getByRole("radio", { name: METHODS.grow[0] }).click();
     check(await use.count() === 0, `${id}: Grow is in use, no button`);
     await page.getByRole("radio", { name }).click();
     check(await use.count() === 1, `${id}: a preview offers "Use this plan"`);

@@ -1219,6 +1219,12 @@ b.bbn-green {
     padding: 10px;
   }
 
+  /* Three lines a row: tighter, so all three methods fit above the plan button */
+  .bbn-pick-item .bbn-pick-row {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
   .bbn-pick-head {
     font-size: 14px;
   }
@@ -1620,13 +1626,56 @@ b.bbn-green {
   position: relative;
 }
 
-/* On the row's second line, at its right end; the padding is the tap target */
+.bbn-pick-item .bbn-pick-row {
+  padding-right: 98px; /* the play button's column */
+}
+
+.bbn-pick-desc b {
+  font-size: inherit;
+}
+
+/* The row's right end, full height: its own target beside the row's, with its own hover */
 .bbn-how {
   position: absolute;
+  top: 0;
   right: 0;
   bottom: 0;
-  padding: 8px 10px;
+  width: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
   font-size: 12px;
+  line-height: 1.3;
+  color: var(--bbn-link);
+  cursor: pointer;
+}
+
+.bbn-how-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #dbe7f5;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.bbn-how:hover .bbn-how-play {
+  background: var(--bbn-link);
+  color: #fff;
+}
+
+.bbn-how:focus-visible {
+  outline: 2px solid #2457a6;
+  outline-offset: -2px;
 }
 
 /* "Use this plan": under the rows, or held at the sheet's bottom edge when they run past it (phone) */

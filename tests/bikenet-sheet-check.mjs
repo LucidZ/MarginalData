@@ -85,8 +85,8 @@ async function run(browser, engine, size) {
   const rows = async () => {
     const use = page.locator(".bbn-use:not(.in-use)");
     const floor = (await use.count()) ? (await use.boundingBox()).y : height; // the pinned button's top
-    // Down to the row's name and number, at least
-    return (await Promise.all((await page.locator(".bbn-network .bbn-pick-head").all()).map((r) => r.boundingBox()))).filter((b) => b.y + b.height <= floor).length;
+    // Whole rows, except on the smallest phone: there, the last one's name at least
+    return (await Promise.all((await page.locator(size === "small" ? ".bbn-network .bbn-pick-head" : ".bbn-network .bbn-pick-row").all()).map((r) => r.boundingBox()))).filter((b) => b.y + b.height <= floor).length;
   };
   const algos = await sheet();
   ok("the algorithms open with all three in view", (await rows()) === 3, `${Math.round(algos)} px, ${Math.round((100 * algos) / (height - 52))}% of the page`);
