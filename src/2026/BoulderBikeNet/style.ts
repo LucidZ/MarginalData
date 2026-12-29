@@ -42,12 +42,12 @@ export const CLASS_DEF: Partial<Record<BikeClass, ClassDef>> = {
 export const REC_COLOR = "#16a34a";
 export const REC_DARK = "#0f6b30"; // agree: stretches every method picked
 
-// desc: how it ranks, read after its miles ("20 mi, busiest links first"). Plain-language names; the BikeNetKit tool is named in the "how it works" cards and the pane's source line
+// desc: how it ranks, on its own line under the name. Plain-language names; the BikeNetKit tool is named in the "how it works" cards and the pane's source line
 export const TOOLS: Record<ToolId, { label: string; listTitle: string; desc: string; color: string }> = {
   grow_existing: {
     label: "Grow from what's there",
     listTitle: "First to build",
-    desc: "busiest links first",
+    desc: "Busiest links first",
     color: REC_COLOR,
   },
   grow: {
@@ -59,13 +59,13 @@ export const TOOLS: Record<ToolId, { label: string; listTitle: string; desc: str
   fix: {
     label: "Close the gaps",
     listTitle: "Top gaps",
-    desc: "busiest gaps first",
+    desc: "Busiest gaps first",
     color: REC_COLOR,
   },
   link: {
     label: "Connect the pieces",
     listTitle: "First to join",
-    desc: "shortest links first",
+    desc: "Shortest links first",
     color: REC_COLOR,
   },
   agree: {

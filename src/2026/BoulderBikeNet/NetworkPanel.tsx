@@ -68,19 +68,28 @@ export default function NetworkPanel({ phone, data, view, setView, stats, select
                 onClick={() => !on && setView({ ...view, tool: t })}>
                 <span className="bbn-pick-head">
                   <span className="bbn-pick-label">{TOOLS[t].label}</span>
-                  {s && s.share !== null && (
-                    <span className="bbn-pick-net" title="Share of the protected paths that join up into one network">
-                      <b className="bbn-up">{Math.round(100 * s.share)}%</b> connected
-                    </span>
-                  )}
                 </span>
-                <span className="bbn-pick-desc">{s && `${Math.round(s.mi)} mi, `}{TOOLS[t].desc}</span>
+                <span className="bbn-pick-desc">{TOOLS[t].desc}</span>
+                {/* What it builds, then what that gets */}
+                {s && (
+                  <span className="bbn-pick-desc">
+                    {Math.round(s.mi)} mi
+                    {s.share !== null && (
+                      <span className="bbn-pick-net" title="Share of the protected paths that join up into one network">
+                        {" → "}<b className="bbn-up">{Math.round(100 * s.share)}%</b> connected
+                      </span>
+                    )}
+                  </span>
+                )}
               </button>
-              {/* In every row, over its corner (a button can't hold a button): each method has its own card, and
-                  watching one doesn't pick it */}
+              {/* In every row, over its right end (a button can't hold a button): each method has its own card, and
+                  watching one picks its row too */}
               {EXPLAIN[t] && (
-                <button className="bbn-link bbn-how" onClick={() => explain(t)} aria-label={`How it works: ${TOOLS[t].label}`}>
-                  ▶ How it works
+                <button className="bbn-how" onClick={() => explain(t)} aria-label={`How it works: ${TOOLS[t].label}`}>
+                  <span className="bbn-how-play" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="16" height="16"><path d="M4.5 2.2v11.6a.6.6 0 0 0 .92.5l9-5.8a.6.6 0 0 0 0-1l-9-5.8a.6.6 0 0 0-.92.5z" fill="currentColor" /></svg>
+                  </span>
+                  How it works
                 </button>
               )}
             </div>
